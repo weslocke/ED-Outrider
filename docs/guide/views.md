@@ -65,7 +65,8 @@ The **header** across the top of the page shows:
 - any core module under your level (`module_warn`, 80%). It is as of the last Loadout or repair, since the journal logs
   nothing in between;
 - your carrier (the Carrier tile, below);
-- the nearest places to sell (your carrier and your squadron's among them while its UC or Vista is on);
+- the nearest places to sell (your carrier and your squadron's among them while its UC or Vista is on, and the DSSA's
+  carriers; UC at a carrier that is not yours pays 75%);
 - the last backup.
 
 ### The Carrier tile

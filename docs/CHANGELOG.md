@@ -2,6 +2,29 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-03 · Issue #28: DSSA carriers as places to sell, UC at 75 % at a carrier
+Hiner399 (issue #28): far out (Achilles's Altar), Now's sell line named Prua Dryou PU-R c7-9, a colony 9,492 ly away,
+while he sold at a DSSA carrier much nearer; and his UC sale there paid 49.357M against 57.3M estimated (Vista: 678.8M
+of 680.5M).
+- **The sell line:** `sellers_summary` counts the DSSA's carriers (the kept copy of EDAstro's list, `dssa_sellers`)
+  as places to fly to, as stations: `dssa`, Spansh's report of one giving way (its id64 kept for 🎯 when both put it
+  in the same system), one away on a restock run left out, its services the list's or Spansh's. `maybe_find_sellers`
+  asks for the list with the Spansh lookups (`dssa_list`: at most hourly, only when changed; a failure keeps the last
+  copy and never stops the lookup). Now's line marks it "DSSA"; the sell lists "(DSSA carrier)".
+- **UC at 75 %:** `CARRIER_UC_SHARE` (Hiner's sale, Pioneer's figure; Vista pays in full): `uc_share` on every carrier
+  that is not yours or your squadron's; Now's line marks "UC 75%" when UC is part of the pick, its title with what the
+  cartographics aboard would bring there; the sell lists "pays 75%" for UC. The figure aboard stays the full value.
+- **Checked:** Spansh today lists Greenstein Prospect in Prua Dryou PU-R c7-9, a Coriolis starport with UC, Vista and
+  large pads (docked at today), so that pick holds now. The estimate against the author's 28 sales: 2.0 % over
+  `BaseValue` (the efficiency bonus on: 23.9 % over), so the model stays; Hiner's gap (about 13 % under his full value)
+  waits on his sale lines. The author's NPC pilot (fired 2026-09-26) took 9.0 % of each cartographic sale; the
+  calibration compares `BaseValue`, before the cut, and the payout ratio follows the crew count.
+- **A test's time bomb:** `test_in_the_dock_finder` hid its fixture's stranger carrier as an old report once its
+  2026-10-30 date passed 30 days (failed on HEAD too): the finder's clock is pinned a day after the fixture.
+- **README:** a line under the credits for ideas and cross-checks with no code taken (Pioneer, SrvSurvey, EDEngineer).
+- Tests: `DssaSellers` (4) and the DSSA ask in `test_all_carriers_nearest`; page unit "nowSellPart, sellerTxt: a DSSA
+  carrier…". Docs: now.md, views.md, plot-route.md, whats-new.md's next release, DESIGN_NOTES, AGENT_GUIDE.
+
 ## 2026-11-22 · EDDiscovery credited for the value model
 - **Credits:** the exploration value model in `outrider/unsold.py` is ported from EDDiscovery's EliteDangerousCore
   `EstimatedValues.cs` (Apache 2.0), and said so only in a one-line comment. It now carries EDDiscovery's copyright

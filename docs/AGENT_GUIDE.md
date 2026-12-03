@@ -723,7 +723,7 @@ should show it. Check `JOURNAL_REFERENCE.md` for the event's quirks.
   "probably full"; Outrider's own record (rig marks) is labelled as such, not as the game's.
 - Alerts are for the out of the ordinary. Routine systems stay quiet.
 - Nothing is uploaded unless the player switches EDDN, EDSM or Inara on (Settings → Uploads); a key's Check (S45) only reads. Other outside calls are read-only lookups (Spansh, EDSM, GitHub for rules and the update check
-  (`[server] update_check`), Hugging Face for voices (Piper's repository and the community voices' pinned ones; Piper's samples site or the community voice's repository for a voice's ▶ sample, played by the page), EDAstro for the DSSA carrier list, on demand, and its Galactic Encyclopedia Catalog once a day (`outrider/sights.py`; never with `[server] sights_range` 0); Canonn's codex reference once a day for the
+  (`[server] update_check`), Hugging Face for voices (Piper's repository and the community voices' pinned ones; Piper's samples site or the community voice's repository for a voice's ▶ sample, played by the page), EDAstro for the DSSA carrier list, when the Nearest finder opens and with the nearest sellers' lookup (at most hourly, only when changed), and its Galactic Encyclopedia Catalog once a day (`outrider/sights.py`; never with `[server] sights_range` 0); Canonn's codex reference once a day for the
   checklists' picture links, `State.watch_codex_images` into data/codex_images.json, and a landable body's known sites
   when its panel opens (`State.canonn_sites`, only the system's id64 or name sent), and on each live arrival the
   system's reported phenomena (`State.nsp_report`, the name only; never with `[server] canonn_reports` off); PyPI for PyQt6 when the in-game

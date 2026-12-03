@@ -304,7 +304,8 @@ upstream project's choices, not rules of the game.
   are the only uploads. Every other outside call is a read-only lookup: Spansh, EDSM, GitHub (the bio rules, ExploData's
   colour tables and the update check), Hugging Face for voices (Piper's repository, and a community voice's own pinned
   one; the page plays a voice's ▶ sample from Piper's samples site, or a community voice's from its repository), Canonn (its codex reference once a day; the page loads the checklists' pictures from Canonn's storage), EDAstro
-  for the DSSA carrier list when the Nearest finder opens and its catalogued sights once a day (off with `[server]
+  for the DSSA carrier list when the Nearest finder opens or the nearest places to sell are looked up (at most hourly)
+  and its catalogued sights once a day (off with `[server]
   sights_range = 0`), Canonn on each live arrival for the system's reported phenomena (its name only; off with `[server]
   canonn_reports = false`). The one exception is the AI layer (off by default, `[assistant]`): it sends the question and the
   read-only tools' answers to the endpoint the player configures, so it is not a read-only lookup. This is the one
@@ -1658,7 +1659,18 @@ upstream project's choices, not rules of the game.
 - **Now's at-risk line names a place you would fly to** (the review's #11, 2026-10-27; `sellers_summary`'s `sell`): the
   nearest permanent station, your own carrier or your squadron's, never another player's carrier (it may have moved or
   be closed), with a large pad when your ship needs one. When the nearest places Spansh lists for UC or Vista are all
-  other players' carriers, the nearest permanent stations are asked for too (review 8).
+  other players' carriers, the nearest permanent stations are asked for too (review 8). A DSSA carrier counts as a
+  station does (issue #28, Hiner399, 2026-12-01: far out, the line named a colony 9,492 ly away past a DSSA carrier
+  he sold at): stationed for explorers for months, it stays put. Its place is the kept DSSA list's, Spansh's report of
+  it giving way (with Spansh's id64 for 🎯 when both put it in the same system); one the list says is away on a
+  restock run is left out. The list's services, or Spansh's when Spansh lists it for the service.
+- **Universal Cartographics at another player's carrier pays 75 %** (`CARRIER_UC_SHARE`, issue #28): Hiner399's sale
+  at a DSSA carrier paid 49.357M where the estimate's 57.3M at 75 % would be 43M and the full value about 65.8M, and
+  Pioneer uses 75 % (the owner's 12.5 % and the rest lost); his Vista sale there paid in full (678.8M of 680.5M). Your
+  own carrier pays in full (the author's two sales there, 2026-10-08); your squadron's is not known, so nothing is
+  said. The figure aboard stays the full value; the sell line and the sell lists mark "UC 75%" at a carrier that is
+  not yours, the title with what the cartographics aboard would bring there. Hiner's full value against the estimate
+  (about 13 % under) waits on his sale lines: the author's 28 sales put the estimate 2.0 % over `BaseValue`.
 - **"Nearest scoopable star?" answers, nothing more** (the review's #7, 2026-10-27; the read-only tool
   `nearest_scoopable`, so the MCP bridge and the AI layer have it too): the nearest known star in Nearby that scoops,
   "within one jump" by the range with the fuel and cargo aboard now (`jump_range_now`), the star you are at said first
@@ -1675,7 +1687,8 @@ upstream project's choices, not rules of the game.
   getting there is just a destination, so "Plot here" fills To and the Highway's plotters, following, 🎯 and auto-target
   do the rest. Docking other than "All" is a warning, never a reason to hide (friends, squadron, or not reported:
   Outrider cannot see the owner's lists, and Spansh has no setting for some carriers). The DSSA list (EDAstro) is
-  fetched only when the finder opens, at most hourly and conditionally, its last copy kept; the voice and the AI's tool
+  fetched when the finder opens or the nearest places to sell are looked up (issue #28), at most hourly and
+  conditionally, its last copy kept; the voice and the AI's tool
   never fetch it (`cached=1`). DSSA carriers carry a badge (the author's ask). Reports older than 30 days are hidden by
   default, with the count said: carriers move, and Spansh keeps reports years old.
 - **Material traders are Spansh's word, never a guess** (S54, probed 2026-10-12: `scripts/trader_probe.py`): a station's

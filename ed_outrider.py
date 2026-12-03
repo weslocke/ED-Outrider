@@ -402,6 +402,9 @@ LOOKUP_DOWN_S = 10 * 60      # s: Spansh or EDSM unavailable this long gets a ca
 BIO_TAGS_SHOWN = 40          # the surface map draws about this many tagged plants (tags_shown: nearest first)
 SELLER_REFRESH_LY = 100      # look for the nearest places to sell again after moving this far
 SELLER_REFRESH_S = 6 * 3600  # ...or this long (carriers move)
+# Universal Cartographics at another player's carrier pays this share (the rest is the carrier's tariff): Hiner399's
+# sale at a DSSA carrier (issue #28, 2026-12-01: 49.357M paid of about 65.8M) and Pioneer's 75 %. Vista pays in full.
+CARRIER_UC_SHARE = 0.75
 EDSM_SYSTEM = "https://www.edsm.net/api-v1/system"
 EDSM_SPHERE = "https://www.edsm.net/api-v1/sphere-systems"
 EDSM_BODIES = "https://www.edsm.net/api-system-v1/bodies"   # ?systemName=: {name, bodyCount, bodies: [{type...}]}
@@ -9555,6 +9558,7 @@ class State:
         self.backup_done_at = None  # time.monotonic() when the last backup ended
         self.seller_task = None
         self.seller_retry_at = None
+        self._dssa_sellers = (None, [])   # (the DSSA copy's checked time, its rows): sellers_summary reads it at each payload
         self._sampling_key = None
         self.unsold = None         # compute_unsold() result
         self.unsold_log = []       # [(finished at, result)]: the last few good estimates (sale estimates)
@@ -18991,7 +18995,9 @@ class State:
 
     def maybe_find_sellers(self):
         """Keep the nearest Universal Cartographics / Vista Genomics stations known (Spansh), refreshed after
-        SELLER_REFRESH_LY of travel or SELLER_REFRESH_S. One small request per service."""
+        SELLER_REFRESH_LY of travel or SELLER_REFRESH_S. One small request per service. The DSSA carrier list too
+        (issue #28, Hiner399: they are where explorers sell far out), as the Nearest finder asks for it: at most hourly
+        and only when it changed; a failure keeps the last copy."""
         pos = self.journals.pos
         if not pos or (self.seller_task and not self.seller_task.done()):
             return
@@ -19002,6 +19008,10 @@ class State:
             return
 
         async def go():
+            try:
+                await self.dssa_list()
+            except Exception as e:  # noqa: BLE001 -- never stops the Spansh lookup below
+                print(f"DSSA carrier list not checked ({type(e).__name__}: {e})", file=sys.stderr)
             try:
                 uc = await self.spansh.stations("Universal Cartographics", pos)
                 vista = await self.spansh.stations("Vista Genomics", pos)
@@ -22798,7 +22808,12 @@ class State:
         carrier jumps would bring it to you. `sell` (the review's #11, Now's at-risk line): the nearest you would fly to,
         a permanent station or your own carrier (another player's may have moved or be closed), with a large pad when
         your ship needs one. Your squadron's carrier (plan 2026-10-30) is in them the same way: the journal's place, its
-        services the newer of a Docked there and Spansh's (`squadron`, never `yours`: it cannot come to you)."""
+        services the newer of a Docked there and Spansh's (`squadron`, never `yours`: it cannot come to you). The DSSA's
+        carriers (issue #28: the kept copy of EDAstro's list, `dssa_sellers`) count as places to fly to as stations do:
+        stationed for explorers, they stay put; Spansh's report of one gives way to the list's (`dssa`). `uc_share`: what
+        Universal Cartographics pays at another player's carrier, 75 % (Hiner399's sale at a DSSA carrier, 2026-12-01,
+        and Pioneer's figure; Vista Genomics paid in full there); None for a station, your carrier (paid in full: the
+        author's sales) and your squadron's (unknown)."""
         cur, pos = meta_get(self.db, "sellers"), self.journals.pos
         if not pos:
             return None
@@ -22822,8 +22837,17 @@ class State:
         cur = cur or {"pos": dict(pos), "uc": [], "vista": []}
         large = outrider.cargo.SHIP_PAD.get(((self.journals.ship or {}).get("type") or "").lower()) == outrider.cargo.LARGE
 
-        def mine(lst, on, sq_on):
-            lst = [x for x in lst if not (c.get("callsign") and x.get("name") == c.get("callsign")) and not is_squad(x)]
+        dssa = [d for d in self.dssa_sellers() if d["name"] != c.get("callsign") and not is_squad(d)]
+        dssa_calls = {d["name"] for d in dssa}
+
+        def mine(lst, on, sq_on, svc):
+            spansh = {x.get("name"): x for x in lst if x.get("type") == outrider.cargo.CARRIER_TYPE}
+            lst = [x for x in lst if not (c.get("callsign") and x.get("name") == c.get("callsign")) and not is_squad(x)
+                   and x.get("name") not in dssa_calls]
+            for d in dssa:   # the list's services, or Spansh's (the game's own, from a dock there) when it named this one
+                s = spansh.get(d["name"])
+                if svc in d["services"] or s is not None:
+                    lst.append(dict(d, id64=s.get("id64") if s and s.get("system") == d["system"] else None))
             return lst + ([own] if own and on else []) + ([squad] if squad and sq_on else [])
 
         def pick(lst):
@@ -22837,18 +22861,34 @@ class State:
                 x["carrier"] = "Carrier" in (x.get("type") or "")
                 x["yours"] = bool(c.get("callsign") and x.get("name") == c.get("callsign"))
                 x["squadron"] = is_squad(x)
+                x["dssa"] = bool(x.get("dssa"))
+                x["uc_share"] = CARRIER_UC_SHARE if x["carrier"] and not x["yours"] and not x["squadron"] else None
                 out.append(x)
             out.sort(key=lambda x: x["distance"])
             # a carrier reported under ~an hour ago has age_days 0.0: only None (no date) means unknown
-            fresh = next((x for x in out if x["yours"] or x["squadron"] or not x["carrier"]
+            fresh = next((x for x in out if x["yours"] or x["squadron"] or x["dssa"] or not x["carrier"]
                           or (x["age_days"] if x["age_days"] is not None else 99) <= 14), None)
             station = next((x for x in out if not x["carrier"]), None)
-            sell = next((x for x in out if (x["yours"] or x["squadron"] or not x["carrier"])
+            sell = next((x for x in out if (x["yours"] or x["squadron"] or x["dssa"] or not x["carrier"])
                          and (not large or x["carrier"] or x.get("large_pad"))), None)
             return {"nearest": out[0] if out else None, "fresh": fresh, "station": station, "sell": sell}
         return {"from": cur["pos"].get("name"), "moved": round(dist(pos, cur["pos"]), 1),
-                "uc": pick(mine(cur["uc"], cs.get("has_uc"), sq.get("has_uc"))),
-                "vista": pick(mine(cur["vista"], cs.get("has_vista"), sq.get("has_vista")))}
+                "uc": pick(mine(cur["uc"], cs.get("has_uc"), sq.get("has_uc"), "UC")),
+                "vista": pick(mine(cur["vista"], cs.get("has_vista"), sq.get("has_vista"), "Vista"))}
+
+    def dssa_sellers(self):
+        """The kept DSSA list (meta dssa) as sellers_summary's places: operational carriers at home (one away on a
+        restock run is not where the list puts it), each with its services ("UC", "Vista"). Read again only when the
+        copy was checked anew."""
+        d = meta_get(self.db, "dssa") or {}
+        if self._dssa_sellers[0] != d.get("checked"):
+            rows = [{"name": r["callsign"], "carrier_name": r["name"] or None, "system": r["system"], "id64": None,
+                     "type": outrider.cargo.CARRIER_TYPE, "x": r["x"], "y": r["y"], "z": r["z"], "distance": 0,
+                     "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(r["seen"])) if r["seen"] else None,
+                     "large_pad": True, "dssa": True, "until": r["until"] or None, "services": sorted(r["services"])}
+                    for r in outrider.dock.dssa_rows(d.get("data")) if not r["away"]]
+            self._dssa_sellers = (d.get("checked"), rows)
+        return self._dssa_sellers[1]
 
     def maybe_unsold(self):
         """Re-estimate unsold data in a worker thread once the journal has settled a little."""

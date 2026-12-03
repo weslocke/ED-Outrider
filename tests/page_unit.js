@@ -499,6 +499,32 @@ t("settingsUnsaved: a fresh page has nothing unsaved (round 10's S1), and Done w
 // round 10's suggestions, batch 6: what the CMDR tab and the Unsold tile draw from the server's answers
 const html = src => { const box = w.document.createElement("div"); box.innerHTML = ev(src) || ""; return box; };
 const words = box => box.textContent.replace(/\s+/g, " ").trim();
+t("nowSellPart, sellerTxt: a DSSA carrier as the place to sell, UC there at 75 % (issue #28, Hiner399)", () => {
+  const dssa = {name: "TFF-34Z", carrier_name: "DSSA Sleeper Service", system: "Oorb", id64: null, distance: 120, carrier: true,
+                dssa: true, until: "December 31, 2030", age_days: 6, uc_share: 0.75};
+  const port = {name: "Port", system: "Colony", id64: "9", distance: 9492, carrier: false, dssa: false, uc_share: null};
+  ev(`window.__d28 = data`);
+  try {
+    const set = (uc, vista, where) => ev(`data = ${JSON.stringify({position: {id: "1", name: where || "Deep"}, sellers: {uc: {sell: uc}, vista: {sell: vista}}})}`);
+    const u = `{carto: {estimated_payout: 57.3e6}, bio: {estimated_value: 1e6}}`;
+    set(dssa, dssa);
+    let box = html(`nowSellPart(${u})`), span = box.querySelector(".nowsell");
+    assert.strictEqual(words(span), "sell (UC + Vista): Oorb DSSA · UC 75% 120 ly");
+    for (const part of ["the DSSA carrier DSSA Sleeper Service (TFF-34Z)", "stationed until December 31, 2030", "last seen there 6 days ago",
+                        "pays 75%: about 43.0M of the 57.3M aboard"]) assert.ok(span.title.includes(part), span.title);
+    // Vista holding most: UC's share is no matter (Vista pays in full at a carrier)
+    set(port, dssa);
+    box = html(`nowSellPart({carto: {estimated_payout: 1e6}, bio: {estimated_value: 57.3e6}})`);
+    assert.strictEqual(words(box.querySelector(".nowsell")), "sell (Vista): Oorb DSSA 120 ly");
+    set(port, port);   // a station: as it was
+    assert.strictEqual(words(html(`nowSellPart(${u})`).querySelector(".nowsell")), "sell (UC + Vista): Colony 9,492 ly");
+    set(dssa, dssa, "Oorb");   // there already (no id64 for a carrier Spansh has not placed: by name)
+    assert.strictEqual(ev(`nowSellPart(${u})`), "");
+    const txt = svc => words(html(`sellerTxt(${JSON.stringify(dssa)}, ${JSON.stringify(svc)})`)).replace(/ ≈ \d+ jumps?/, "");
+    assert.deepStrictEqual([txt("uc"), txt("vista")], ["DSSA Sleeper Service (DSSA carrier) · Oorb · 120 ly (seen 6 d ago) · pays 75%",
+                                                       "DSSA Sleeper Service (DSSA carrier) · Oorb · 120 ly (seen 6 d ago)"]);
+  } finally { ev(`data = __d28`); }
+});
 t("missionKillsHtml: a massacre's kills 'counted', a wing's yours only, ✓ done once redirected, nothing for others (S8)", () => {
   const one = html(`missionKillsHtml({massacre: true, kills: 7, count: 18, wing: false})`);
   assert.deepStrictEqual([words(one), /^kills counted from your journal/.test(one.querySelector("b").title), /yours only|own kills/.test(one.querySelector("b").title)],

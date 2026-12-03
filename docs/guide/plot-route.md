@@ -485,8 +485,9 @@ This is key-press automation like auto honk (and tools such as Auto_Neutron). Wh
     hidden (raise Data under to see them).
   - The **[Deep Space Support Array](https://inara.cz/elite/squadron-about/13586/)'s** carrier list, as
     [EDAstro](https://edastro.com) publishes it. These are carriers stationed for years in the black for explorers,
-    open to all, each marked **🛰 DSSA** with how long it stays. The list is fetched only when you open the finder, at
-    most once an hour, and only downloaded when it has changed. The last copy is kept, so the finder works offline.
+    open to all, each marked **🛰 DSSA** with how long it stays. The list is fetched when you open the finder (and
+    when Outrider looks up the nearest places to sell, which count DSSA carriers too), at most once an hour, and only
+    downloaded when it has changed. The last copy is kept, so the finder works offline.
   - Your own carrier, and your squadron's, from your journal (your squadron's name and services from Spansh too).
 - **From the Materials tab:** a material you are short of offers **⇄ nearest raw trader** (or manufactured,
   encoded). It opens the finder with that trader asked for, and leaves your own saved filters as they were.

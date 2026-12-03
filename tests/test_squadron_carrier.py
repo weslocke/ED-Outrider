@@ -427,7 +427,9 @@ class Summary(unittest.TestCase):
         mine = [r for r in rows if r["callsign"] == "7738"]
         self.assertEqual(len(mine), 1)
         self.assertEqual((mine[0]["own"], mine[0]["squadron"], mine[0]["source"]), (True, True, "journal"))
-        out = dock.nearest(rows, self.j.pos, need=("UC",), age_days=30)
+        # the clock a day after the fixture's report (2026-12-03: past its 30 days the stranger's row was hidden as old)
+        now = dock._secs(spansh_record()["updated_at"]) + 86400
+        out = dock.nearest(rows, self.j.pos, need=("UC",), age_days=30, now=now)
         got = {r["callsign"]: r for r in out["rows"]}
         # never hidden as an old report, and no "squadron only" warning: you may dock there
         self.assertEqual(got["7738"]["warn"], [])

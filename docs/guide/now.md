@@ -81,8 +81,12 @@ The nearest catalogued sight: "Nearest sight: 📜 The Ammonia Lyceum · Athaip 
 What is aboard against your rebuy: "792M 🗺 380M · 🧬 412M · 3.2× rebuy · 4 d unsold", with "sell (UC + Vista): Far
 Sys 412 ly" under it. The row shows only once that is over your amber level or rebuy multiple.
 
-- **Where to sell:** the nearest station (or your own carrier, or your squadron's) for whichever of the two holds most,
-  with a large pad when your ship needs one. Another player's carrier is never named: it may have moved or be closed.
+- **Where to sell:** the nearest station (or your own carrier, your squadron's, or a DSSA carrier) for whichever of
+  the two holds most, with a large pad when your ship needs one. Another player's carrier is never named: it may have
+  moved or be closed. DSSA carriers are stationed for explorers for months, so they count (marked **DSSA**; the list is
+  [EDAstro's](plot-route.md), fetched at most hourly).
+- **UC 75%:** Universal Cartographics at a carrier that is not yours pays 75% of the value (the carrier keeps the
+  rest); Vista Genomics pays in full. The line says so, and its tooltip what the cartographics aboard would bring there.
 - **🎯** targets it, and from 250 ly **🛣** plots an exact route there at once (asking first when you follow a route).
 - **Docked** where your data sells, it says what selling here pays ("💰 sell here: 380M").
 - **On a high-g approach** it shows that approach's stakes instead.

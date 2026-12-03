@@ -16,6 +16,11 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 - **Linux with a Python newer than Piper supports** (Fedora 45's Python 3.15, for one): when your system already has
   Piper from its own packages (Fedora: `sudo dnf install python3-piper-tts`), the launcher now uses it instead of
   saying Piper cannot be installed. Already set up without Piper? Delete the `.venv` folder and start again.
+- **DSSA carriers as places to sell** (Hiner399's idea): Now's "sell" line and the nearest places to sell now count
+  the Deep Space Support Array's carriers, marked **DSSA**, as they do stations. Far out in the black they are often
+  the nearest place by thousands of light years.
+- **UC pays 75% at a carrier:** Universal Cartographics at a carrier that is not yours keeps a quarter; the sell line
+  marks it ("UC 75%") and its tooltip says what your cartographics would bring there. Vista Genomics pays in full.
 
 ---
 

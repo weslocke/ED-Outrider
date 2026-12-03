@@ -141,6 +141,10 @@ The project's history is in the [changelog](docs/CHANGELOG.md). Contributors and
 | Exploration value estimates; synthesis recipe names | [EDDiscovery](https://github.com/EDDiscovery/EliteDangerousCore)'s EstimatedValues.cs and RecipesSynthesis.cs | Apache 2.0 | the value model ported, with its notice: `outrider/unsold.py` (the licence: `outrider/LICENSE-apache-2.0.txt`); the recipes' journal names in `outrider/materials.py` |
 | The overlay window's code | [EDMC Modern Overlay](https://github.com/SweetJonnySauce/EDMCModernOverlay) | GPL v3 | adapted, with its notice: `outrider/overlay_tracking.py`, `outrider/overlay_window.py` |
 
+Ideas and cross-checks, no code taken: [Pioneer](https://github.com/Silarn/EDMC-Pioneer) (the per-system export,
+star descriptions, its value rules compared), [SrvSurvey](https://github.com/njthomson/SrvSurvey) (where a rig
+lands), [EDEngineer](https://github.com/msarilar/EDEngineer) (synthesis recipes, checked against EDDiscovery's).
+
 The tablet themes' emblems (`static/emblems/`, each under the terms in its `CREDITS.txt`, not the GPL): the Explorer
 Elite badge under Frontier's media usage rules; the Babylon 5 emblems (© Warner Bros.), public-domain redrawings from
 the Babylon 5 Wiki; the Sith emblem, Gameposo's, vectorised by Marnanel (Wikimedia Commons, CC BY-SA 4.0); the Rebel

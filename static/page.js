@@ -1997,8 +1997,9 @@ function nowRiskLine() {
           short: [`⚠ <b>${credits(u.total)}</b> aboard`, ...after], sell: nowSellPart(u)};
 }
 // the review's #11: where to sell what is at risk, with 🎯 and (from SELL_PLOT_MIN_LY) 🛣: the nearest place for the
-// service holding most of it (sellers_summary's `sell`: a station, or your own carrier, with a pad for your ship); one
-// name when that place does both. 🛣 replaces a route you follow only once you say so (NS.ask), as the carrier's does
+// service holding most of it (sellers_summary's `sell`: a station, your own carrier or a DSSA carrier (issue #28), with
+// a pad for your ship); one name when that place does both. At another player's carrier (a DSSA one) Universal
+// Cartographics pays `uc_share` (75 %): marked, with what the cartographics aboard would bring there in the title. 🛣 replaces a route you follow only once you say so (NS.ask), as the carrier's does
 const SELL_PLOT_MIN_LY = CARRIER_PLOT_MIN_LY;
 const NS = {ask: false};
 function nowSell(u) {
@@ -2014,14 +2015,21 @@ function nowSell(u) {
 function nowSellPart(u) {
   const x = nowSell(u);
   if (!x) return "";
-  const hw = data && data.highway, far = x.distance >= SELL_PLOT_MIN_LY, here = x.id64 != null && String(x.id64) === posId();
+  const hw = data && data.highway, far = x.distance >= SELL_PLOT_MIN_LY;
+  // a DSSA carrier Spansh has not placed has no id64: by name
+  const here = x.id64 != null ? String(x.id64) === posId() : !!(data.position && x.system === data.position.name);
   if (here) return "";
-  const title = `${x.yours ? "your carrier" : x.squadron ? `your squadron's carrier ${x.carrier_name || x.name}` : x.name} (${x.what})` +
-    `${x.age_days != null && !x.yours && !x.squadron ? `, reported ${x.age_days} days ago` : ""}`;
+  const carto = (u.carto || {}).estimated_payout || 0, share = /UC/.test(x.what) && x.uc_share ? x.uc_share : null;
+  const title = `${x.yours ? "your carrier" : x.squadron ? `your squadron's carrier ${x.carrier_name || x.name}` :
+    x.dssa ? `the DSSA carrier ${x.carrier_name ? `${x.carrier_name} (${x.name})` : x.name}` : x.name} (${x.what})` +
+    `${x.dssa && x.until ? `, stationed until ${x.until}` : ""}` +
+    `${x.age_days != null && !x.yours && !x.squadron ? `, ${x.dssa ? "last seen there" : "reported"} ${x.age_days} days ago` : ""}` +
+    (share ? `. Universal Cartographics at a carrier pays ${Math.round(share * 100)}%: about ${credits(carto * share)} of the ${credits(carto)} aboard` : "");
+  const tag = [x.dssa && "DSSA", share && `UC ${Math.round(share * 100)}%`].filter(Boolean).join(" · ");
   const plot = !far ? "" : NS.ask && hw && !hw.complete
     ? ` <span class="cpask">replace your route to ${esc(hw.destination || "its end")}? <button type="button" class="mini" data-nowsellplot="yes">Replace</button> <button type="button" class="mini" data-nowsellplot="no">Keep</button></span>`
     : ` <button type="button" class="mini" data-nowsellplot="go" data-system="${esc(x.system)}" title="plot an exact route there now (Plot Route's exact options)">🛣</button>`;
-  return `<span class="nowsell" title="${esc(title)}">sell (${esc(x.what)}): <b>${esc(x.system)}</b> ${Math.round(x.distance).toLocaleString()} ly</span>` +
+  return `<span class="nowsell" title="${esc(title)}">sell (${esc(x.what)}): <b>${esc(x.system)}</b>${tag ? ` <span class="unk">${tag}</span>` : ""} ${Math.round(x.distance).toLocaleString()} ly</span>` +
     sysAimBtn(x.system, x.id64) + plot;
 }
 document.addEventListener("click", e => {
@@ -4968,16 +4976,18 @@ function firstsSeenLine(w) {
   return ` · <span class="seen" title="Someone else has scanned ${w.seen === 1 ? "one system" : w.seen + " systems"} holding your unsold first discoveries since you were there (their scans reached Spansh). Sell to keep your name on what you found first. See My firsts.${w.on ? ` Checked ${w.checked} of ${w.of}; each is looked at once a day.` : " (the firsts watch is off: this is from before)"}">👁 <b>${w.seen}</b> scanned by someone else</span>`;
 }
 // The nearest places to sell (Spansh station search): the nearest trustworthy one of each kind.
-// Your own carrier is the journal's (where it is now, S55): with how many carrier jumps would bring it to you
-const sellerTxt = x => !x ? "" : `${x.squadron && !(x.carrier_name || x.name) ? "your squadron's carrier" : `${esc(x.carrier_name || x.name)}${x.yours ? " (your carrier)" : x.squadron ? " (your squadron's carrier)" : x.carrier ? " (carrier)" : ""}`} · ${esc(x.system)} · ${x.distance.toLocaleString("en-US", {maximumFractionDigits: 0})} ly` +
+// Your own carrier is the journal's (where it is now, S55): with how many carrier jumps would bring it to you. svc
+// "uc": what Universal Cartographics pays at another player's carrier (uc_share, issue #28)
+const sellerTxt = (x, svc) => !x ? "" : `${x.squadron && !(x.carrier_name || x.name) ? "your squadron's carrier" : `${esc(x.carrier_name || x.name)}${x.yours ? " (your carrier)" : x.squadron ? " (your squadron's carrier)" : x.dssa ? " (DSSA carrier)" : x.carrier ? " (carrier)" : ""}`} · ${esc(x.system)} · ${x.distance.toLocaleString("en-US", {maximumFractionDigits: 0})} ly` +
   (effRange() && x.distance ? ` ≈ ${jumpsFor(x.distance)} jump${jumpsFor(x.distance) > 1 ? "s" : ""}` : "") +
   (x.yours && x.carrier_jumps ? ` · ≈ ${x.carrier_jumps} carrier jump${x.carrier_jumps === 1 ? "" : "s"} to you` : "") +
-  (x.carrier && !x.yours && !x.squadron && x.age_days != null ? ` <span class="unk">(seen ${x.age_days < 1 ? "today" : Math.round(x.age_days) + " d ago"})</span>` : "");
+  (x.carrier && !x.yours && !x.squadron && x.age_days != null ? ` <span class="unk">(seen ${x.age_days < 1 ? "today" : Math.round(x.age_days) + " d ago"})</span>` : "") +
+  (svc === "uc" && x.uc_share ? ` · pays ${Math.round(x.uc_share * 100)}%` : "");
 function sellersLine() {
   const s = data.sellers; if (!s || !s.uc) return "";
   const uc = s.uc.fresh || s.uc.nearest, vi = s.vista.fresh || s.vista.nearest;
   const d = x => x ? `${x.distance.toLocaleString("en-US", {maximumFractionDigits: 0})} ly` : "?";
-  return `<div class="ln" title="nearest Universal Cartographics: ${uc ? sellerTxt(uc).replace(/<[^>]+>/g, "") : "none known"}\nnearest Vista Genomics: ${vi ? sellerTxt(vi).replace(/<[^>]+>/g, "") : "none known"}">sell: UC <b>${d(uc)}</b> · Vista <b>${d(vi)}</b>${uc && uc.yours ? " <span class=\"unk\">(your carrier)</span>" : uc && uc.squadron ? " <span class=\"unk\">(your squadron's carrier)</span>" : ""}</div>`;
+  return `<div class="ln" title="nearest Universal Cartographics: ${uc ? sellerTxt(uc, "uc").replace(/<[^>]+>/g, "") : "none known"}\nnearest Vista Genomics: ${vi ? sellerTxt(vi).replace(/<[^>]+>/g, "") : "none known"}">sell: UC <b>${d(uc)}</b> · Vista <b>${d(vi)}</b>${uc && uc.yours ? " <span class=\"unk\">(your carrier)</span>" : uc && uc.squadron ? " <span class=\"unk\">(your squadron's carrier)</span>" : ""}</div>`;
 }
 // how the exobiology aboard is priced: x5 per run where nobody had set foot on the body when you scanned it, and
 // the runs whose body's scan is not in your journals at the share of your past sales that earned the x5
@@ -5019,9 +5029,9 @@ function unsoldHtml(u) {
     ((u.top_bodies || []).length ? `<div class="sec"><div class="lbl">Most valuable aboard</div><ul>` +
       u.top_bodies.map(t => `<li><span class="bn">${esc(t.body)} · ${esc(t.type)}${t.first_discovered ? " 🏁" : ""}${t.mapped ? " 🗺" : ""}</span><b>${cr(t.value)}</b></li>`).join("") + `</ul></div>` : "") +
     (data.sellers && data.sellers.uc ? `<div class="sec"><div class="lbl">Nearest places to sell</div><ul>` +
-      [["Universal Cartographics", data.sellers.uc], ["Vista Genomics", data.sellers.vista]].map(([k, g]) =>
-        `<li><span class="bn">${k}: ${sellerTxt(g.fresh || g.nearest) || "none known"}</span></li>` +
-        (g.station && g.station !== (g.fresh || g.nearest) ? `<li><span class="bn">&nbsp;&nbsp;nearest station: ${sellerTxt(g.station)}</span></li>` : "")).join("") +
+      [["Universal Cartographics", data.sellers.uc, "uc"], ["Vista Genomics", data.sellers.vista, "vista"]].map(([k, g, svc]) =>
+        `<li><span class="bn">${k}: ${sellerTxt(g.fresh || g.nearest, svc) || "none known"}</span></li>` +
+        (g.station && g.station !== (g.fresh || g.nearest) ? `<li><span class="bn">&nbsp;&nbsp;nearest station: ${sellerTxt(g.station, svc)}</span></li>` : "")).join("") +
       `</ul></div>` : "") +
     vouchersPopHtml(data.vouchers) +
     `<div class="adv ${lvl}">${advice}</div>` +
