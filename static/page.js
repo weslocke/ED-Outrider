@@ -31,6 +31,10 @@ const store = {
   },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (SHARED_LEVELS.includes(k)) shareLevels({[k]: v}); },
 };
+// this device's text size (Settings > Display; setTextScale below): up here, as the maps draw before that is read
+const TEXT_SCALES = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
+const textScale = () => { const v = store.get("textScale", 1); return TEXT_SCALES.includes(v) ? v : 1; };
+const tpx = n => Math.round(n * textScale());   // a canvas label's px at this device's text size
 // The warning levels a tablet takes from the PC (the author, 2026-11-09: the unsold levels set on the PC did not reach
 // the Ship page): a desktop page sends them to the server as it saves them (POST api/levels, data.levels), and a tablet
 // uses the server's over its own. Every other setting stays per device.
@@ -2190,7 +2194,7 @@ function surfaceGrid(g, L, C, small) {
     g.beginPath(); g.moveTo(c + Math.sin(a) * R, c - Math.cos(a) * R); g.lineTo(c + Math.sin(a) * (R - len), c - Math.cos(a) * (R - len)); g.stroke();
   }
   if (!small) {
-    const font = Math.max(10, Math.round(L.S / 46));
+    const font = tpx(Math.max(10, Math.round(L.S / 46)));
     g.fillStyle = C.muted; g.font = `${font}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
     for (const [deg, t] of [[90, "E"], [180, "S"], [270, "W"]]) {
       const a = L.north + deg * Math.PI / 180; g.fillText(t, c + Math.sin(a) * (R - 22), c - Math.cos(a) * (R - 22));
@@ -2204,7 +2208,7 @@ function drawSurface(canvas, L, small) {
   if (canvas.width !== Math.round(S * dpr)) { canvas.width = canvas.height = Math.round(S * dpr); }
   const g = canvas.getContext && canvas.getContext("2d");
   if (!g) return;   // no canvas (a test page): the layout is what is checked
-  const C = surfColours(), c = L.c, R = L.rimR, font = small ? 10 : Math.max(11, Math.round(S / 40));
+  const C = surfColours(), c = L.c, R = L.rimR, font = small ? 10 : tpx(Math.max(11, Math.round(S / 40)));
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, S, S);
   if (!(R > 4)) return;   // a box too small to draw in (a squeezed pane): nothing, rather than a negative radius
   g.fillStyle = C.panel; g.strokeStyle = C.line; g.lineWidth = 1;
@@ -8813,7 +8817,7 @@ function drawMap() {
     }
   line(proj(-R, 0, 0), proj(R, 0, 0)); line(proj(0, 0, -R), proj(0, 0, R));
   g.stroke();
-  g.font = "11px system-ui, sans-serif"; g.fillStyle = C.muted;
+  g.font = `${tpx(11)}px system-ui, sans-serif`; g.fillStyle = C.muted;
   for (let r = step; r <= R + 0.01; r += step) { const q = proj(r, 0, 0); if (q.ok) g.fillText(`${r} ly`, q.sx + 3, q.sy - 3); }
   const lbl = (x, z, text) => {
     const q = proj(x, 0, z); if (!q.ok) return;
@@ -8953,7 +8957,7 @@ function drawMap() {
       labels.push([q, pt.name + (id === prevId ? " (previous)" : id === targetId ? " (target)" : "")]);
   }
   if (M.hover) labels.push([M.hover, M.hover.pt.name]);
-  g.font = "12px system-ui, sans-serif";
+  g.font = `${tpx(12)}px system-ui, sans-serif`;
   const placed = [];
   for (const [q, text] of labels) {
     const tw = g.measureText(text).width + 6;
@@ -9460,7 +9464,7 @@ function sysDraw(inst) {
   if (!m || !m.nodes.some(n => n.body)) return;
   const cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim() || "#888";
   const C = {line: col("--line"), muted: col("--muted"), text: col("--text"), accent: col("--accent"), info: col("--info"), bg: col("--bg"), bad: col("--bad")};
-  const proj = sysCamera(inst, W, H), byId = new Map(m.nodes.map(n => [n.id, n])), font = Math.round(Math.max(12, Math.min(17, W / 60)));
+  const proj = sysCamera(inst, W, H), byId = new Map(m.nodes.map(n => [n.id, n])), font = tpx(Math.max(12, Math.min(17, W / 60)));
   const zoomK = Math.max(0.7, Math.min(2.2, inst.cam.zoom ** 0.35));
   // the scale rings at the root, on the orbits' plane
   g.font = `500 ${font - 2}px system-ui, sans-serif`; g.textBaseline = "middle";
@@ -10929,14 +10933,14 @@ function drawHwyBackground(g, v, w, h, C, dpr) {
   if (c && c.x != null && c.z != null) marks.push({name: c.name || c.callsign || "your carrier", x: c.x, z: c.z, copy: c.system, carrier: true});
   // kept clear of region names: the legend and buttons along the top, the scale bar and toggles along the bottom
   const placed = [[0, 0, w, w < 520 ? 60 : 40], [0, h - 26, w, h]];
-  g.font = "11px system-ui, sans-serif";
+  g.font = `${tpx(11)}px system-ui, sans-serif`;
   for (const m of marks) {
     [m.sx, m.sy] = S(m.x, m.z);
     m.on = !(m.sx < -10 || m.sy < -10 || m.sx > w + 10 || m.sy > h + 10);
     if (m.on && hwyLayers.labels) placed.push([m.sx - 6, m.sy - 8, m.sx + 9 + g.measureText(m.name).width, m.sy + 8]);
   }
   if (hwyLayers.labels && RG.labels) {   // region names at their label points, sized by zoom; one that does not fit its region on screen, or would overlap a bigger region's or a landmark, is left out
-    const fs = Math.round(Math.max(10, Math.min(15, 11 + 1.5 * Math.log2(v.scale / 0.01))));
+    const fs = tpx(Math.max(10, Math.min(15, 11 + 1.5 * Math.log2(v.scale / 0.01))));
     g.font = `600 ${fs}px system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 3;
     for (const L of RG.labels) {
       let [sx, sy] = S(L.x, L.z);
@@ -10955,7 +10959,7 @@ function drawHwyBackground(g, v, w, h, C, dpr) {
     g.globalAlpha = 1; g.textBaseline = "alphabetic";
   }
   // landmarks: a ringed dot each, your carrier a small square; names with the labels
-  g.font = "11px system-ui, sans-serif"; g.textAlign = "left";
+  g.font = `${tpx(11)}px system-ui, sans-serif`; g.textAlign = "left";
   for (const m of marks) {
     const {sx, sy} = m;
     if (!m.on) continue;
@@ -11050,7 +11054,7 @@ function drawHwyMap() {
       if (x.refuel) { g.strokeStyle = x.i <= doneTo ? C.muted : C.good; g.lineWidth = 1.6; g.beginPath(); g.arc(sx, sy, 5.5, 0, 7); g.stroke(); }
     }
     const label = (sx, sy, text, colour, dy = -10) => {
-      g.font = "12px system-ui, sans-serif"; g.textAlign = "center"; g.lineWidth = 3; g.strokeStyle = C.bg; g.fillStyle = colour;
+      g.font = `${tpx(12)}px system-ui, sans-serif`; g.textAlign = "center"; g.lineWidth = 3; g.strokeStyle = C.bg; g.fillStyle = colour;
       const tx = Math.max(40, Math.min(w - 40, sx)), ty = Math.max(14, Math.min(h - 6, sy + dy));
       g.strokeText(text, tx, ty); g.fillText(text, tx, ty);
     };
@@ -11079,12 +11083,12 @@ function drawHwyMap() {
   if (pos && pos.x != null) {
     const [sx, sy] = S(pos.x, pos.z);
     g.fillStyle = C.accent; g.strokeStyle = C.bg; g.lineWidth = 2; g.beginPath(); g.arc(sx, sy, 5.5, 0, 7); g.fill(); g.stroke();
-    if (!r) { g.font = "12px system-ui, sans-serif"; g.textAlign = "center"; g.fillStyle = C.text; g.fillText(pos.name || "you", sx, sy - 12); }
+    if (!r) { g.font = `${tpx(12)}px system-ui, sans-serif`; g.textAlign = "center"; g.fillStyle = C.text; g.fillText(pos.name || "you", sx, sy - 12); }
   }
   // the scale bar, bottom left
   const ly = hwyNiceLy(v.scale), len = ly * v.scale, y = h - 14;
   g.strokeStyle = C.muted; g.lineWidth = 1.5; g.beginPath(); g.moveTo(12, y - 4); g.lineTo(12, y); g.lineTo(12 + len, y); g.lineTo(12 + len, y - 4); g.stroke();
-  g.font = "11px system-ui, sans-serif"; g.textAlign = "left"; g.fillStyle = C.muted;
+  g.font = `${tpx(11)}px system-ui, sans-serif`; g.textAlign = "left"; g.fillStyle = C.muted;
   const lyText = `${ly >= 1 ? ly.toLocaleString() : ly} ly`;
   g.fillText(lyText, 16 + len, y + 1);
   // the region under the middle of the map, beside the scale bar (its label may be off screen when zoomed in)
@@ -16016,6 +16020,26 @@ if (!TABLET) {
   sel.value = TB.themes.includes(store.get("desktopTheme", "")) ? store.get("desktopTheme", "") : "";
   sel.onchange = () => deskTheme(sel.value);
 } else document.getElementById("deskTheme").closest("label").hidden = true;
+// Text size on this device (AivarasAK, Discussion #2): "textScale" in this browser's store, in neither settings list
+// (a PC's and a tablet's differ), set on <html> as --text-scale, which every CSS font size is multiplied by (page.css
+// :root; page.html's head sets it before the first paint, from the same TEXT_SCALES). Text only, never CSS zoom: the
+// page mixes clientWidth with getBoundingClientRect (the surface map's fit, tooltips, map clicks), which disagree
+// under zoom. The canvas maps' labels follow it through tpx().
+function showTextScale(v) {
+  if (v === 1) document.documentElement.style.removeProperty("--text-scale");
+  else document.documentElement.style.setProperty("--text-scale", String(v));
+  for (const id of ["textScale", "tabTextScale"]) document.getElementById(id).value = String(v);
+}
+function setTextScale(v) {
+  v = TEXT_SCALES.includes(v) ? v : 1;
+  store.set("textScale", v);
+  showTextScale(v);
+  if (data) render();   // the fitted tables and the maps measure their text
+  try { drawMap(); } catch {}
+  try { drawHwyMap(); } catch {}
+}
+showTextScale(textScale());
+for (const id of ["textScale", "tabTextScale"]) document.getElementById(id).onchange = e => setTextScale(Number(e.target.value));
 // ---- Server settings: the config file's keys that have no section of their own (GET api/config's groups: the rest,
 // config_edit.homed, are set in their sections), saved into it (POST api/config) and used from Outrider's next start.
 // Grouped by purpose (config_edit.GROUPS), each folding, each row with its [section]; the password and the AI key are

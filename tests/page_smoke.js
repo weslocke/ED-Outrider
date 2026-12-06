@@ -6918,7 +6918,8 @@ const releasePayloads = async () => {
                    /Theme/.test(ctl.textContent) && /Text Size/.test(ctl.textContent) && /Scale/.test(ctl.textContent) &&
                    ctl.querySelector("[data-ov=panel_scale]").value === "60" && !box.querySelector(".mod:not(.ovctl) [data-ovact]"),
                  rowCss: (s => s.flexBasis + " " + s.marginLeft)(w.getComputedStyle(ctl.querySelector(".ovbtns"))) + " " +
-                   w.getComputedStyle(ctl.querySelector("[data-ov=panel_scale]")).width,
+                   // its width in em: jsdom keeps a calc() font size (the text size's) as text and takes em as 16 px
+                   (s => parseFloat(s.width) / (parseFloat(s.fontSize) || 16) + "em")(w.getComputedStyle(ctl.querySelector("[data-ov=panel_scale]"))),
                  rowFind: ctl ? ctl.dataset.find : "",
                  ctrlWheel: /Ctrl \+ wheel for all panels/.test(d.querySelector("ul.ovhelp").textContent),
                  off: !box.querySelector('[data-ovpanel="body"]').checked, theme: box.querySelector('[data-ov="theme"]').value,
@@ -6998,7 +6999,7 @@ const releasePayloads = async () => {
     w.eval(`data.overlay = JSON.parse(${JSON.stringify(saved)}); overlayNote = ""; overlayDrawn = ""; renderOverlay();`);
     const want = {rows: 7, body: "20", figures: "≈ 26 px text|held at 9 px|", heldTip: true,
                   heldLine: "Target: held at 9 px: your screen is too small to go lower", sizeMin: "20",
-                  text: "large:large :as all panels :as all panels", row: true, rowCss: "100% 0 60px",
+                  text: "large:large :as all panels :as all panels", row: true, rowCss: "100% 0 5em",
                   rowFind: "overlay.theme overlay.text_size overlay.panel_scale text size all panels", ctrlWheel: true,
                   off: true, theme: "elite", nowin: true, nowName: true, inRows: true, tip: true,
                   target: true, analysis: "system body radar strip now bio✓ alerts",
@@ -7201,6 +7202,37 @@ const releasePayloads = async () => {
     const goodClock = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && goodClock;
     console.log(goodClock ? "OK" : "FAIL", "| header clock |", goodClock ? "UTC by default, local, off; the other in its hover" : JSON.stringify(got), errors.slice(before));
+  }
+  // the text size (AivarasAK, Discussion #2): Settings > Display and the tablet's sheet set one per-device value on
+  // <html> as --text-scale (every CSS font size multiplies by it), remembered, the two selects kept in step; the canvas
+  // maps' labels follow (tpx); 100 % removes it; a stored value not offered reads as 100 %; page.html's head script
+  // applies the stored one before the first paint
+  text_size: { if (skip("text_size")) break text_size;
+    const w = dom.window, before = errors.length;
+    const got = JSON.parse(w.eval(`(() => { const was = localStorage.getItem("textScale"), html = document.documentElement;
+      const sel = document.getElementById("textScale"), tab = document.getElementById("tabTextScale"), o = {};
+      const prop = () => html.style.getPropertyValue("--text-scale");
+      o.opts = [[...sel.options].map(x => x.value), [...tab.options].map(x => x.value)];
+      sel.value = "1.25"; sel.dispatchEvent(new Event("change"));
+      o.on = [prop(), localStorage.getItem("textScale"), tab.value, tpx(12), tpx(11)];
+      tab.value = "0.8"; tab.dispatchEvent(new Event("change"));
+      o.tab = [prop(), sel.value, tpx(15)];
+      sel.value = "1"; sel.dispatchEvent(new Event("change"));
+      o.off = [html.style.cssText.includes("--text-scale"), localStorage.getItem("textScale"), tpx(12)];
+      localStorage.setItem("textScale", "1.33"); o.bad = [textScale(), tpx(12)];
+      localStorage.setItem("textScale", "1.5"); html.style.removeProperty("--text-scale");
+      const head = [...document.head.querySelectorAll("script")].map(s => s.textContent).join("\\n");
+      new Function(head)(); o.head = prop();
+      localStorage.setItem("textScale", "\\"big\\""); html.style.removeProperty("--text-scale"); new Function(head)(); o.headBad = prop();
+      if (was === null) localStorage.removeItem("textScale"); else localStorage.setItem("textScale", was);
+      showTextScale(textScale());
+      return JSON.stringify(o); })()`));
+    const v = ["0.8", "0.9", "1", "1.1", "1.25", "1.5"];
+    const want = {opts: [v, v], on: ["1.25", "1.25", "1.25", 15, 14], tab: ["0.8", "0.8", 12], off: [false, "1", 12], bad: [1, 12],
+                  head: "1.5", headBad: ""};
+    const goodTs = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
+    allOk = allOk && goodTs;
+    console.log(goodTs ? "OK" : "FAIL", "| text size |", goodTs ? "Display and the tablet's sheet set --text-scale, remembered, in step; the maps' labels follow; 100 % removes it; the head script applies it" : JSON.stringify(got), errors.slice(before));
   }
   // a newer release (payload update, [server] update_check): the Update pill shows it, opens how to update for this
   // install (Docker here) with GitHub's link, "Skip this version" hides it for that version only; none: no pill

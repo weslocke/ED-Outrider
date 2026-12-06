@@ -2,6 +2,21 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-06 · Text size: a per-device setting for the font size
+AivarasAK (Discussion #2) asked how to change the font size: there was nothing but the browser's zoom.
+- **The setting:** Settings > Display "Text size on this device" (`#textScale`) and the tablet sheet's Text size
+  (`#tabTextScale`), 80 / 90 / 100 / 110 / 125 / 150 % (`TEXT_SCALES`), one per-device store key `textScale` (in neither
+  settings list); `setTextScale` keeps both selects in step and redraws; page.html's head applies a stored one before
+  the first paint.
+- **The CSS:** every font size in page.css, tablet.css and the themes is now `calc(<size> * var(--text-scale))` (page.css
+  `:root` sets 1), the `font` shorthands' sizes too; form controls the page does not size get a base rule at the
+  browser's own 13.33 px. **The maps:** canvas label sizes go through `tpx()` (the surface map, the system order map, the
+  galaxy and route maps' labels).
+- Why not CSS `zoom`: DESIGN_NOTES "Text size scales the fonts, not the page".
+- Tests: `test_tablet.test_text_size_reaches_every_font` (every CSS font size scaled, the selects and the head script
+  from `TEXT_SCALES`; fails on HEAD), smoke block `text_size`. Checked in Chromium at 100 % and 150 %: desktop Nearby,
+  Here, CMDR, Now, Settings; tablet Now, Nearby, Ship. Docs: AGENT_GUIDE, DESIGN_NOTES, whats-new.md.
+
 ## 2026-12-06 · Issue #29: Plot a route blocked by the hidden trade hold
 AivarasAK: Exact or Neutron, every field filled, Plot did nothing; the console said "An invalid form control with
 name='' is not focusable" for `#tradeCargo`. Not Spansh: nothing was sent. A ship with no cargo rack gave

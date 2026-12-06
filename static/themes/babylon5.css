@@ -40,7 +40,7 @@
   border-left: 6px solid var(--b5-steel); }
 [data-theme="babylon5"] .tb-head .tb-bar { border-top: 6px solid var(--b5-steel); background: linear-gradient(180deg, #0D1B2C, transparent); }
 [data-theme="babylon5"] .tb-title { font-family: "B5 Display", "B5 Heading", sans-serif; background: var(--b5-steel); color: var(--b5-navy);
-  padding: 4px 34px 4px 14px; font-size: 17px; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
+  padding: 4px 34px 4px 14px; font-size: calc(17px * var(--text-scale)); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
 [data-theme="babylon5"] .tb-foot .tb-bar { border-top: 2px solid var(--b5-line); }
 [data-theme="babylon5"] .tb-foot .tb-corner { border-left: 6px solid var(--b5-steel); border-bottom: 2px solid var(--b5-line); }
 [data-theme="babylon5"] .tb-chip, [data-theme="babylon5"] .tb-link { border: 1px solid var(--b5-line); }
@@ -56,17 +56,17 @@
 [data-theme="babylon5"] body.tablet th { color: var(--b5-grey); }
 [data-theme="babylon5"] body.tablet tr.target td { background: rgba(111, 211, 255, .12); }
 [data-theme="babylon5"] body.tablet #nowView .now-sys { color: var(--b5-text); font-family: var(--tb-font-display); text-transform: uppercase;
-  letter-spacing: 2px; font-size: 32px; }
+  letter-spacing: 2px; font-size: calc(32px * var(--text-scale)); }
 [data-theme="babylon5"] .tb-sheet h2 { color: var(--b5-cyan); }
 /* a wide display face: smaller sizes where room is short */
-[data-theme="babylon5"] .tb-chip .tb-k { font-size: 11px; letter-spacing: 1px; }
-[data-theme="babylon5"] .tb-chip .tb-v { font-size: 17px; }
-[data-theme="babylon5"] .tb-link { font-size: 12px; letter-spacing: 1px; }
-[data-theme="babylon5"] .tb-railtitle { font-size: 13px; }
-[data-theme="babylon5"] .tb-rbl b { font-size: 12.5px; letter-spacing: .5px; }
-[data-theme="babylon5"] .tb-rbs { font-size: 11px; letter-spacing: .5px; }
-[data-theme="babylon5"] .tb-group { font-size: 15px; } [data-theme="babylon5"] .tb-page { font-size: 13px; }
-[data-theme="babylon5"] .tb-btn { font-size: 12px; } [data-theme="babylon5"] .tb-voice { font-size: 12px; }
+[data-theme="babylon5"] .tb-chip .tb-k { font-size: calc(11px * var(--text-scale)); letter-spacing: 1px; }
+[data-theme="babylon5"] .tb-chip .tb-v { font-size: calc(17px * var(--text-scale)); }
+[data-theme="babylon5"] .tb-link { font-size: calc(12px * var(--text-scale)); letter-spacing: 1px; }
+[data-theme="babylon5"] .tb-railtitle { font-size: calc(13px * var(--text-scale)); }
+[data-theme="babylon5"] .tb-rbl b { font-size: calc(12.5px * var(--text-scale)); letter-spacing: .5px; }
+[data-theme="babylon5"] .tb-rbs { font-size: calc(11px * var(--text-scale)); letter-spacing: .5px; }
+[data-theme="babylon5"] .tb-group { font-size: calc(15px * var(--text-scale)); } [data-theme="babylon5"] .tb-page { font-size: calc(13px * var(--text-scale)); }
+[data-theme="babylon5"] .tb-btn { font-size: calc(12px * var(--text-scale)); } [data-theme="babylon5"] .tb-voice { font-size: calc(12px * var(--text-scale)); }
 /* the faction's emblem under the page list (a public-domain fan redrawing: static/emblems/CREDITS.txt) */
 [data-theme="babylon5"] .tb-emblem { display: block; background-image: url("../emblems/babylon5.webp"); }
 

@@ -45,6 +45,13 @@ Beside the title is the time in UTC: the game's own clock, the one every journal
 **Clock beside the title** switches it to your local time or off, on this device; its hover gives the other. It is
 never on the tablet.
 
+### Text size
+
+⚙ Settings → Display → **Text size on this device** makes the text smaller or bigger, from 80 % to 150 %, the labels
+on the maps too. The layout keeps its widths, so at the larger sizes some lines wrap or end in "…". Each device keeps
+its own; on the tablet it is in its ⚙ sheet. To make everything bigger, the browser's own zoom (Ctrl + and Ctrl −,
+Ctrl 0 to go back) works as well, and the browser remembers it for Outrider.
+
 ### Themes
 
 ⚙ Settings → Display → **Theme on this browser** dresses the page in one of the tablet's themes: LCARS, Elite,

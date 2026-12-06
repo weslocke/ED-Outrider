@@ -58,23 +58,23 @@
 [data-theme="elite"] .tb-foot .tb-corner { border-top: 0; }
 [data-theme="elite"] .tb-head .tb-bar { border-bottom: 2px solid var(--el-orange); }
 [data-theme="elite"] .tb-foot .tb-bar { border-top: 2px solid var(--el-orange); }
-[data-theme="elite"] .tb-title { font-size: 18px; letter-spacing: 2px; }
+[data-theme="elite"] .tb-title { font-size: calc(18px * var(--text-scale)); letter-spacing: 2px; }
 /* the views: orange tables with cyan headings of what is selected */
 [data-theme="elite"] body.tablet th { color: var(--el-orange2); }
 [data-theme="elite"] body.tablet tr.target td { background: rgba(63, 200, 244, .12); }
 [data-theme="elite"] body.tablet #nowView .now-sys { color: var(--el-orange); font-family: var(--tb-font-display); text-transform: uppercase;
-  letter-spacing: 2px; font-size: 32px; }
+  letter-spacing: 2px; font-size: calc(32px * var(--text-scale)); }
 [data-theme="elite"] .tb-sheet h2 { color: var(--el-orange); }
 /* a wide display face: smaller sizes where room is short */
-[data-theme="elite"] .tb-chip .tb-k { font-size: 11px; letter-spacing: 1px; }
-[data-theme="elite"] .tb-chip .tb-v { font-size: 17px; }
-[data-theme="elite"] .tb-link { font-size: 12px; letter-spacing: 1px; }
-[data-theme="elite"] .tb-railtitle { font-size: 13px; }
-[data-theme="elite"] .tb-rbl b { font-size: 12.5px; letter-spacing: .5px; }
-[data-theme="elite"] .tb-rbs { font-size: 11px; letter-spacing: .5px; }
-[data-theme="elite"] .tb-group { font-size: 15px; } [data-theme="elite"] .tb-page { font-size: 12px; letter-spacing: .5px; }
-[data-theme="elite"] .tb-btn { font-size: 12px; } [data-theme="elite"] .tb-voice { font-size: 12px; }
-[data-theme="elite"] .tb-rbl b { font-family: var(--tb-font); font-size: 15px; font-weight: 600; letter-spacing: 1px; }
+[data-theme="elite"] .tb-chip .tb-k { font-size: calc(11px * var(--text-scale)); letter-spacing: 1px; }
+[data-theme="elite"] .tb-chip .tb-v { font-size: calc(17px * var(--text-scale)); }
+[data-theme="elite"] .tb-link { font-size: calc(12px * var(--text-scale)); letter-spacing: 1px; }
+[data-theme="elite"] .tb-railtitle { font-size: calc(13px * var(--text-scale)); }
+[data-theme="elite"] .tb-rbl b { font-size: calc(12.5px * var(--text-scale)); letter-spacing: .5px; }
+[data-theme="elite"] .tb-rbs { font-size: calc(11px * var(--text-scale)); letter-spacing: .5px; }
+[data-theme="elite"] .tb-group { font-size: calc(15px * var(--text-scale)); } [data-theme="elite"] .tb-page { font-size: calc(12px * var(--text-scale)); letter-spacing: .5px; }
+[data-theme="elite"] .tb-btn { font-size: calc(12px * var(--text-scale)); } [data-theme="elite"] .tb-voice { font-size: calc(12px * var(--text-scale)); }
+[data-theme="elite"] .tb-rbl b { font-family: var(--tb-font); font-size: calc(15px * var(--text-scale)); font-weight: 600; letter-spacing: 1px; }
 /* the Explorer "Elite" rank badge under the page list, recoloured to two dark oranges (the wings #A04C00, the ring
    #6A3000: dark enough to read as decoration at full opacity), about 140 px wide (Frontier's media rules:
    static/emblems/CREDITS.txt) */

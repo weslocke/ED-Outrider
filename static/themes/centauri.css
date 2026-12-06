@@ -67,8 +67,8 @@
 [data-theme="centauri"] body.tablet { font-size-adjust: 0.47; }
 [data-theme="centauri"] :is(.tb-title, .tb-chip .tb-k, .tb-link, .tb-group, .tb-page, .tb-railtitle, .tb-rb, .tb-voice, .tb-btn,
   .tb-sheethead h2, .tb-facts dt, body.tablet th, body.tablet #nowView .now-sys) { font-size-adjust: none; }
-[data-theme="centauri"] .tb-chip .tb-k { font-size: 12px; } [data-theme="centauri"] .tb-link { font-size: 13px; }
-[data-theme="centauri"] .tb-rbl b { font-size: 14px; } [data-theme="centauri"] .tb-group { font-size: 15px; }
+[data-theme="centauri"] .tb-chip .tb-k { font-size: calc(12px * var(--text-scale)); } [data-theme="centauri"] .tb-link { font-size: calc(13px * var(--text-scale)); }
+[data-theme="centauri"] .tb-rbl b { font-size: calc(14px * var(--text-scale)); } [data-theme="centauri"] .tb-group { font-size: calc(15px * var(--text-scale)); }
 /* the faction's emblem under the page list (a public-domain fan redrawing: static/emblems/CREDITS.txt) */
 [data-theme="centauri"] .tb-emblem { display: block; background-image: url("../emblems/centauri.webp"); }
 

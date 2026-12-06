@@ -2040,6 +2040,17 @@ upstream project's choices, not rules of the game.
   leaving line, Nearby, the approach briefing, the unsold list, the value alert). A genus the codex names that the
   rules rule out there is not added.
 
+### Text size scales the fonts, not the page (2026-12-06)
+AivarasAK asked (Discussion #2) how to make the text bigger. Settings > Display's Text size (80-150 %, per device)
+multiplies every CSS font size by `--text-scale`; boxes, widths and paddings keep their px, so at 150 % more wraps or
+ends in "…", and the fitted tables switch to their narrow columns sooner. CSS `zoom` on `<html>` would scale the whole
+page as Ctrl + does, but the page mixes `clientWidth`/`offsetWidth` (unzoomed) with `getBoundingClientRect` and pointer
+coordinates (zoomed) in the surface map's fit, the tooltips' placement and the maps' clicks, which would land off by
+the zoom factor. The browser's own zoom has no such problem (it changes the pixel ratio, so every figure agrees), and
+the setting's hint points to it for scaling everything. The Now page's sizes, already set from the window's width,
+are scaled too: at 150 % a long system name there takes two lines. 150 % is the top: past it the header tiles cut
+most of their text.
+
 ## Known limits
 
 - **Phenomena in a system are said from Canonn's reports, your record or the FSS, once a visit** (the author,

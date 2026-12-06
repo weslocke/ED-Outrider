@@ -109,6 +109,37 @@ class Tablet(unittest.TestCase):
         self.assertIn('localStorage.getItem("desktopTheme")', head)   # before the stylesheets apply: no flash
         self.assertLess(head.index('localStorage.getItem("desktopTheme")'), head.index('static/page.css'))
 
+    def test_text_size_reaches_every_font(self):
+        """Text size (AivarasAK, Discussion #2): every font size in page.css, tablet.css and the themes is multiplied by
+        --text-scale, so none stays at its own size; only em, % and keywords (which follow their parent) are left
+        alone. The head script applies a stored size before page.css, from page.js' TEXT_SCALES, as both selects do."""
+        static = ed_outrider.STATIC_DIR
+        files = ["page.css"] + list(ed_outrider.TABLET_STYLES)
+        follows = re.compile(r"^(inherit|initial|unset|0|[0-9.]+(em|%))(\s*!important)?$")
+        missed = []
+        for name in files:
+            with open(os.path.join(static, name), encoding="utf-8") as f:
+                css = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+            for m in re.finditer(r"(?<![-\w])font-size:\s*([^;}]+?)\s*(?=[;}])", css):
+                if not follows.match(m.group(1)) and "var(--text-scale)" not in m.group(1):
+                    missed.append(f"{name}: font-size: {m.group(1)}")
+            for m in re.finditer(r"(?<![-\w])font:\s*([^;}]+)", css):   # the shorthand: its size, if it has one
+                if re.search(r"(?<![\w.(-])\d+(\.\d+)?(px|rem|vw|vh)\b", re.sub(r"calc\([^;]*?var\(--text-scale\)\)", "", m.group(1))):
+                    missed.append(f"{name}: font: {m.group(1)}")
+        self.assertEqual(missed, [])
+        with open(os.path.join(static, "page.html"), encoding="utf-8") as f:
+            html = f.read()
+        with open(os.path.join(static, "page.js"), encoding="utf-8") as f:
+            js = f.read()
+        scales = re.search(r"const TEXT_SCALES = \[([^\]]*)\]", js).group(1).replace(" ", "").split(",")
+        for sel in ("textScale", "tabTextScale"):
+            block = re.search(rf'<select id="{sel}">(.*?)</select>', html).group(1)
+            self.assertEqual(re.findall(r'<option value="([^"]+)">', block), scales, sel)
+        head = html[:html.index("</head>")]
+        listed = re.search(r'\[([0-9., ]+)\]\.indexOf\(s\)', head).group(1).replace(" ", "").split(",")
+        self.assertEqual(listed, [s for s in scales if s != "1"])   # 100 % is the stylesheet's own
+        self.assertLess(head.index('localStorage.getItem("textScale")'), head.index("static/page.css"))
+
     def test_theme_text_contrast(self):
         """Every theme's text colours read on its background and its panels (WCAG 4.5:1), the desktop page's Default
         too: the page writes small text in each of them (Sith's crimson as text was 3.5:1)."""

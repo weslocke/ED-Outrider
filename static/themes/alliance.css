@@ -45,8 +45,8 @@
 [data-theme="alliance"] body.tablet tr.target td { background: rgba(79, 163, 217, .14); }
 [data-theme="alliance"] body.tablet #nowView .now-sys { color: var(--al-orange); font-family: var(--tb-font-display); text-transform: uppercase; letter-spacing: 1px; }
 [data-theme="alliance"] .tb-sheet h2 { color: var(--al-orange); }
-[data-theme="alliance"] .tb-chip .tb-k { font-size: 12px; } [data-theme="alliance"] .tb-link { font-size: 13px; }
-[data-theme="alliance"] .tb-rbl b { font-size: 15px; } [data-theme="alliance"] .tb-page { font-size: 15px; }
+[data-theme="alliance"] .tb-chip .tb-k { font-size: calc(12px * var(--text-scale)); } [data-theme="alliance"] .tb-link { font-size: calc(13px * var(--text-scale)); }
+[data-theme="alliance"] .tb-rbl b { font-size: calc(15px * var(--text-scale)); } [data-theme="alliance"] .tb-page { font-size: calc(15px * var(--text-scale)); }
 /* the faction's emblem under the page list, one colour drawn in the theme's accent (static/emblems/CREDITS.txt) */
 [data-theme="alliance"] .tb-emblem { display: block; background-color: var(--accent); opacity: .55;
   -webkit-mask: url("../emblems/alliance.svg") center / contain no-repeat; mask: url("../emblems/alliance.svg") center / contain no-repeat; }

@@ -49,14 +49,14 @@
 [data-theme="sith"] .tb-head .tb-bar { border-bottom: 1px solid var(--sh-line); }
 [data-theme="sith"] .tb-foot .tb-corner { border-bottom: 2px solid var(--sh-red); border-left: 2px solid var(--sh-red); margin: 0 0 6px; }
 [data-theme="sith"] .tb-foot .tb-bar { border-top: 1px solid var(--sh-line); }
-[data-theme="sith"] .tb-title { letter-spacing: 4px; font-size: 20px; }
+[data-theme="sith"] .tb-title { letter-spacing: 4px; font-size: calc(20px * var(--text-scale)); }
 [data-theme="sith"] body.tablet th { color: #8B919B; font-family: var(--tb-font-display); }
 [data-theme="sith"] body.tablet tr.target td { background: rgba(208, 2, 27, .14); }
 [data-theme="sith"] body.tablet #nowView .now-sys { color: var(--sh-steel); font-family: var(--tb-font-display); text-transform: uppercase; letter-spacing: 3px; }
 [data-theme="sith"] .tb-sheet h2 { color: var(--sh-steel); }
-[data-theme="sith"] .tb-chip .tb-k { font-size: 12px; } [data-theme="sith"] .tb-link { font-size: 13px; letter-spacing: 1px; }
-[data-theme="sith"] .tb-rbl b { font-size: 14px; letter-spacing: 1px; } [data-theme="sith"] .tb-page { font-size: 15px; }
-[data-theme="sith"] .tb-btn, [data-theme="sith"] .tb-voice { font-size: 13px; }
+[data-theme="sith"] .tb-chip .tb-k { font-size: calc(12px * var(--text-scale)); } [data-theme="sith"] .tb-link { font-size: calc(13px * var(--text-scale)); letter-spacing: 1px; }
+[data-theme="sith"] .tb-rbl b { font-size: calc(14px * var(--text-scale)); letter-spacing: 1px; } [data-theme="sith"] .tb-page { font-size: calc(15px * var(--text-scale)); }
+[data-theme="sith"] .tb-btn, [data-theme="sith"] .tb-voice { font-size: calc(13px * var(--text-scale)); }
 /* the faction's emblem under the page list, one colour drawn in the theme's accent (static/emblems/CREDITS.txt) */
 [data-theme="sith"] .tb-emblem { display: block; background-color: var(--sh-red); opacity: .55;
   -webkit-mask: url("../emblems/sith.svg") center / contain no-repeat; mask: url("../emblems/sith.svg") center / contain no-repeat; }

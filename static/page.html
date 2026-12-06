@@ -5,7 +5,10 @@
 <link rel="icon" type="image/svg+xml" href="static/favicon.svg">
 <script>/* this browser's desktop theme, set before the first paint (the tablet's comes from the server) */
 try { var d = document.documentElement, t = JSON.parse(localStorage.getItem("desktopTheme") || "null");
-  if (!d.dataset.theme && typeof t === "string" && /^[a-z0-9]+$/.test(t)) d.dataset.theme = t; } catch (e) {}</script>
+  if (!d.dataset.theme && typeof t === "string" && /^[a-z0-9]+$/.test(t)) d.dataset.theme = t; } catch (e) {}
+/* this device's text size (page.js TEXT_SCALES), also before the first paint */
+try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
+  if ([0.8, 0.9, 1.1, 1.25, 1.5].indexOf(s) >= 0) document.documentElement.style.setProperty("--text-scale", String(s)); } catch (e) {}</script>
 <link rel="stylesheet" href="static/page.css"></head>
 <body>
 <svg width="0" height="0" style="position:absolute">
@@ -617,6 +620,7 @@ try { var d = document.documentElement, t = JSON.parse(localStorage.getItem("des
   <form method="dialog">
     <div class="tb-sheethead"><h2 id="tabSetTitle">This tablet</h2><button type="button" data-close class="tb-btn" aria-label="close">✕</button></div>
     <label class="tb-row">Theme <select id="tabTheme"><option value="lcars">LCARS</option><option value="elite">Elite (cockpit HUD)</option><option value="babylon5">Babylon 5 - Earthforce</option><option value="narn">Babylon 5 - Narn</option><option value="minbari">Babylon 5 - Minbari</option><option value="centauri">Babylon 5 - Centauri</option><option value="vorlon">Babylon 5 - Vorlon</option><option value="shadow">Babylon 5 - Shadows</option><option value="sith">Sith (Star Wars)</option><option value="alliance">Rebel Alliance (Star Wars)</option><option value="dark">Dark (modern)</option></select></label>
+    <label class="tb-row">Text size <select id="tabTextScale"><option value="0.8">80 %</option><option value="0.9">90 %</option><option value="1">100 %</option><option value="1.1">110 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option></select></label>
     <label class="tb-row"><input type="checkbox" id="tabDim"> Dim the screen</label>
     <label class="tb-row" id="tabEmblemRow"><input type="checkbox" id="tabEmblem"> Show the theme's emblem</label>
     <label class="tb-row" id="tabRailRow"><input type="checkbox" id="tabRailOn"> Show the game controls <span class="tb-note">the ship, SRV and on-foot buttons on the right; off gives the pages the whole width (a second tablet, say)</span></label>
@@ -1051,9 +1055,11 @@ try { var d = document.documentElement, t = JSON.parse(localStorage.getItem("des
         in your journal folder (<code>.outrider/</code>) so another Outrider can see it; EDMC on this PC is checked too.
         See the guide's Uploads page.</div>
     </details>
-    <details class="setsec" data-sec-key="display" data-chip="Display"><summary>Display <span class="sum-note">this device: theme, header tiles</span></summary>
+    <details class="setsec" data-sec-key="display" data-chip="Display"><summary>Display <span class="sum-note">this device: theme, text size, header tiles</span></summary>
       <label class="mod">Theme on this browser <select id="deskTheme"><option value="">Default - Outrider</option></select>
         <span class="hint">the tablet's themes, for this page too (dark; only the Default follows your system's light mode). The tablet chooses its own</span></label>
+      <label class="mod">Text size on this device <select id="textScale"><option value="0.8">80 %</option><option value="0.9">90 %</option><option value="1">100 %</option><option value="1.1">110 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option></select>
+        <span class="hint">the font size only, the layout keeps its widths (the maps' labels too); Ctrl + and Ctrl − in the browser zoom everything instead</span></label>
       <label class="mod">Clock beside the title <select id="clockMode"><option value="utc">UTC (the game's time)</option><option value="local">local time</option><option value="off">off</option></select>
         <span class="hint">this device only; its hover gives the other one</span></label>
       <label class="mod">Header tiles on this device <select id="tilesMode">
