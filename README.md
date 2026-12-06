@@ -143,7 +143,7 @@ The project's history is in the [changelog](docs/CHANGELOG.md). Contributors and
 
 Ideas and cross-checks, no code taken: [Pioneer](https://github.com/Silarn/EDMC-Pioneer) (the per-system export,
 star descriptions, its value rules compared), [SrvSurvey](https://github.com/njthomson/SrvSurvey) (where a rig
-lands), [EDEngineer](https://github.com/msarilar/EDEngineer) (synthesis recipes, checked against EDDiscovery's).
+lands, the brightest star deciding a plant's colour), [EDEngineer](https://github.com/msarilar/EDEngineer) (synthesis recipes, checked against EDDiscovery's).
 
 The tablet themes' emblems (`static/emblems/`, each under the terms in its `CREDITS.txt`, not the GPL): the Explorer
 Elite badge under Frontier's media usage rules; the Babylon 5 emblems (© Warner Bros.), public-domain redrawings from

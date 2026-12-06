@@ -2,6 +2,10 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-05 · README: SrvSurvey's credit names the colour idea
+- **README:** the "ideas and cross-checks, no code taken" line now says what SrvSurvey gave besides where a rig lands:
+  the brightest star deciding a plant's colour (95387ef).
+
 ## 2026-12-05 · Colour variants: the brightest star decides
 SrvSurvey's pull request #1019 (davidtang123) colours a star-keyed species by the brightest star seen from the body;
 Outrider tried only the nearest parent star and stayed unsure when a system's stars gave different colours. The idea
