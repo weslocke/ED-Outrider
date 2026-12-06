@@ -31,6 +31,18 @@ class UnsoldEstimate(unittest.TestCase):
                 open(os.path.join(d, name), "w").close()
             self.assertEqual([os.path.basename(f) for f in outrider.unsold.journal_files([d])], ["Journal.2026-10-01T100000.01.log"])
 
+    def test_no_journals_is_a_message_not_a_traceback(self):
+        """2026-12-05: the CLI (asked of a player in issue #28) raised FileNotFoundError with a traceback when the folder
+        held no journals; now it says so, names the way out, and exits 2, for --calibrate and the estimate alike."""
+        import contextlib, io, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for extra in ([], ["--calibrate"]):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(outrider.unsold.main(["--dir", d] + extra), 2)
+                self.assertIn("no Journal.*.log files found in: " + d, err.getvalue())
+                self.assertIn("--dir", err.getvalue())
+
     def test_a_rebuy_after_the_last_sale_is_warned(self):
         """Complete review 2026-10-30: the CLI's "you died after the last sale" compared the death with the cuts, which a
         rebuy had already moved to the death itself: no warning exactly when the most was lost."""

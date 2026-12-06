@@ -1216,7 +1216,11 @@ def main(argv=None):
             p.error("--since must look like 2026-09-01 or 2026-09-01T00:00:00Z")
 
     dirs = args.dir or DEFAULT_DIRS
-    events = read_events(dirs)
+    try:
+        events = read_events(dirs)
+    except FileNotFoundError as e:   # a plain message, not a traceback: a player runs this from a support reply
+        print(f"{e}\nPass your journal folder with --dir, or set ED_JOURNALS.", file=sys.stderr)
+        return 2
 
     if args.calibrate:
         calibrate(events, args)

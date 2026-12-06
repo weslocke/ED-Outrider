@@ -2,6 +2,12 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-05 · The unsold CLI: no journals is a message, not a traceback
+- **`outrider.unsold.main`:** a folder with no `Journal.*.log` (or none found by default) raised `FileNotFoundError`
+  with a traceback; it now prints which folders it looked in and to pass `--dir` or set `ED_JOURNALS`, and exits 2.
+  Found while asking Hiner399 (issue #28) to run `--calibrate` on his journals.
+- Test: `UnsoldEstimate.test_no_journals_is_a_message_not_a_traceback` (fails on HEAD).
+
 ## 2026-12-05 · README: SrvSurvey's credit names the colour idea
 - **README:** the "ideas and cross-checks, no code taken" line now says what SrvSurvey gave besides where a rig lands:
   the brightest star deciding a plant's colour (95387ef).
