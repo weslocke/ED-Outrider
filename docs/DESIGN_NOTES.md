@@ -906,6 +906,20 @@ upstream project's choices, not rules of the game.
   rules are reloaded and the bases' guesses worked out again). Whether they are there is judged by
   `colours_available()`, never by the file, and a failed fetch no longer writes one with no colours in it. BioScan's rules (GPL v2 or later) and the region map (MIT) still ship. The colony distances
   are the game's (the Genetic Sampler shows them), kept in `outrider/bio.py`.
+- **The brightest star seen from a body sets a colour the stars disagree on** (2026-12-05; the idea from SrvSurvey's
+  pull request #1019, no code taken, credited in `bio._brightest`). A species keyed by star class takes the colour of
+  the star with the most light at the body: (R T²)² over the distance squared, the distance squared the sum of the
+  squared semi-major axes from the body up to the common parent and down to the star (the time average for independent
+  orbits). Before, only the nearest parent star was tried and a system whose stars gave different colours stayed
+  unsure. Checked on a copy of the author's database through `bio_context` and `predict`: of 715 colour-variant runs,
+  412 right and 303 unsure before, 709 right and 6 unsure (two systems not fully scanned) after, none wrong either
+  way. Against the codex codes, the nearest parent star was right in 257 of 318 runs in systems of mixed classes, the
+  most luminous star ignoring distance 208, a random star 148; a full orbit-sampled average of 1/d² did no better than
+  the sum of squares, so the simple one. A star with no colour for the species is passed over (the next brightest
+  decides; one run, Stratum Araneamus, logged an F code under a brighter A star, Emerald either way). Needs every
+  star's radius and temperature and every orbit's axis on the way, barycentres included: those come from your own
+  ScanBaryCentre lines (`barycentre_axes`), so a system known only from Spansh stays unsure where a barycentre is in
+  the way. Still only once every body is known (`complete`).
 - **The in-game overlay is our own window** (the author, 2026-10-08 and 2026-10-10; the author's plan,
   project/done/plans/PLAN-overlay-build-2026-10-10.md, is private and git-ignored).
   EDMC will not be running, so Modern Overlay (an EDMC plugin) is not used; its code for finding Elite's window,

@@ -531,8 +531,9 @@ class BioColours(unittest.TestCase):
         v = outrider.bio.variant_names
         self.assertEqual(v(aur, b(["K"]), s("K")), ["Bacterium Aurasus - Teal"])           # K parent
         self.assertEqual(v(aur, b(["K_OrangeGiant"]), s("K_OrangeGiant")), ["Bacterium Aurasus - Teal"])
-        self.assertEqual(v(aur, b([None]), s("K")), [])                  # nearest parent not a known star
-        self.assertEqual(v(aur, b([]), s("K")), [])                      # only barycentres above it
+        # every star known and only one could colour it: that one, whatever the body orbits
+        self.assertEqual(v(aur, b([None]), s("K")), ["Bacterium Aurasus - Teal"])
+        self.assertEqual(v(aur, b([]), s("K")), ["Bacterium Aurasus - Teal"])        # only barycentres above it
         self.assertEqual(v(aur, b(None), s("K")), ["Bacterium Aurasus - Teal"])   # complete, one star: that one
         self.assertEqual(v(aur, b(None), s("K", "M")), [])               # parents unknown, two stars
         self.assertEqual(v(aur, b(["K"]), s("K", complete=False)), [])   # a star not found yet may colour it
@@ -547,6 +548,73 @@ class BioColours(unittest.TestCase):
                          ["Fungoida Setisis - Yellow", "Fungoida Setisis - Grey"])   # two materials: two names
         self.assertEqual(v(fung, b(["K"], None), s("K")), [])            # materials unknown
         self.assertEqual(v({"name": "Frutexa Acus", "colors": None}, b(["K"]), s("K")), [])   # no table
+
+    # The brightest star seen from the body decides a colour the system's stars disagree on (an idea from SrvSurvey;
+    # 710 of the author's 711 colour-variant runs). A system of a root barycentre 0 with an F star (1) and a Y dwarf (2)
+    # round it, 100 ls out each; planet 3 orbits the Y dwarf at 5 ls, planet 4 the barycentre at 300 ls
+    AUR = {"name": "Bacterium Aurasus", "colors": {"star": {"K": "Teal", "M": "Green", "F": "Lime", "Y": "Mauve", "L": "Red"}}}
+
+    def system(self, **changes):
+        s = {"main": {"type": "F"}, "complete": True,
+             "stars": [{"type": "F", "body_id": 1, "radius": 700000, "temperature": 6500},
+                       {"type": "Y", "body_id": 2, "radius": 50000, "temperature": 400}],
+             "orbits": {0: {"up": [], "sma": None}, 1: {"up": [0], "sma": 100}, 2: {"up": [0], "sma": 100},
+                        3: {"up": [2, 0], "sma": 5}, 4: {"up": [0], "sma": 300}}}
+        s.update(changes)
+        return s
+
+    def test_brightest_star_colours(self):
+        v = lambda bid, s: outrider.bio.variant_names(self.AUR, {"parents": None, "materials": None, "body_id": bid}, s)
+        # the Y dwarf's own moon takes the F star's colour (the case in the author's journals that the nearest parent
+        # star got wrong): (R T^2)^2 / d^2 is about 4e22 for the F star 200 ls away against 3e18 for the dwarf at 5 ls
+        self.assertEqual(v(3, self.system()), ["Bacterium Aurasus - Lime"])
+        self.assertEqual(v(4, self.system()), ["Bacterium Aurasus - Lime"])   # round the barycentre: no parent star
+        # but a dwarf close enough wins: an L dwarf at 0.5 ls against an M star 2,000 ls away
+        close = self.system(stars=[{"type": "M", "body_id": 1, "radius": 300000, "temperature": 3200},
+                                   {"type": "L", "body_id": 2, "radius": 70000, "temperature": 1500}],
+                            orbits={0: {"up": [], "sma": None}, 1: {"up": [0], "sma": 1000}, 2: {"up": [0], "sma": 1000},
+                                    3: {"up": [2, 0], "sma": 0.5}})
+        self.assertEqual(v(3, close), ["Bacterium Aurasus - Red"])
+        # the brightest star with no colour for the species is passed over (an A star here)
+        a_star = self.system(stars=self.system()["stars"] + [{"type": "A", "body_id": 5, "radius": 900000, "temperature": 9000}])
+        a_star["orbits"][5] = {"up": [2, 0], "sma": 6}
+        self.assertEqual(v(3, a_star), ["Bacterium Aurasus - Lime"])
+
+    def test_brightest_star_unknown_stays_unsure(self):
+        v = lambda bid, s: outrider.bio.variant_names(self.AUR, {"parents": None, "materials": None, "body_id": bid}, s)
+        self.assertEqual(v(None, self.system()), [])                                  # the body's id not known
+        self.assertEqual(v(9, self.system()), [])                                     # not in the orbits
+        self.assertEqual(v(3, self.system(orbits={1: {"up": [0], "sma": 100}, 2: {"up": [0], "sma": 100},
+                                                  3: {"up": [2, 0], "sma": None}})), [])   # an orbit's axis missing
+        no_size = self.system()
+        no_size["stars"][0] = dict(no_size["stars"][0], radius=None)
+        self.assertEqual(v(3, no_size), [])                                           # a star's size not known
+        self.assertEqual(v(3, self.system(complete=False)), [])                       # a star may not be found yet
+
+    def test_bio_context_orbits(self):
+        # the server side: your records' orbits and barycentres (ScanBaryCentre, metres -> ls) reach the rules
+        db = ed_outrider.open_db(":memory:")
+        self.addCleanup(db.close)
+        db.execute("INSERT INTO own_barycentres VALUES (7, 0, ?, '2026-01-01T00:00:00Z')",
+                   (json.dumps({"SemiMajorAxis": 0}),))
+        db.execute("INSERT INTO own_barycentres VALUES (7, 4, ?, '2026-01-01T00:00:00Z')",
+                   (json.dumps({"SemiMajorAxis": 299792458.0 * 50}),))
+        db.execute("INSERT INTO own_barycentres VALUES (7, 5, 'not json', '2026-01-01T00:00:00Z')")
+        bary = ed_outrider.barycentre_axes(db, 7)
+        self.assertEqual(bary, {4: 50.0})   # no axis (the root) and a broken record left out
+        recs = [{"type": "Star", "subtype": "F", "body_id": 1, "radius_km": 700000, "temperature": 6500, "main": True,
+                 "parents_full": [{"kind": "Null", "id": 4}, {"kind": "Null", "id": 0}], "sma_ls": 100},
+                {"type": "Planet", "subtype": "Rocky body", "body_id": 3, "sma_ls": 5,
+                 "parents_full": [{"kind": "Star", "id": 1}, {"kind": "Null", "id": 4}, {"kind": "Null", "id": 0}]}]
+        ctx = ed_outrider.bio_context("S", recs, body_count=2, barycentres=bary)
+        self.assertEqual(ctx["orbits"], {4: {"up": [], "sma": 50.0}, 1: {"up": [4, 0], "sma": 100},
+                                         3: {"up": [1, 4, 0], "sma": 5}})
+        self.assertEqual(ctx["stars"][0]["radius"], 700000)
+        self.assertEqual(ctx["stars"][0]["temperature"], 6500)
+        self.assertEqual(ed_outrider._bio_body(recs[1], None, ctx)["body_id"], 3)
+        facts = outrider.bio._system_facts(ctx, {})
+        self.assertEqual(facts["orbits"], ctx["orbits"])
+        self.assertEqual(facts["stars"][0]["body_id"], 1)
 
     def test_variant_names_real_rules(self):
         # the colour spellings come from ExploData's tables; they match the journal's (e.g. "Ocher", "Grey")

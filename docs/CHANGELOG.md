@@ -2,6 +2,24 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-05 · Colour variants: the brightest star decides
+SrvSurvey's pull request #1019 (davidtang123) colours a star-keyed species by the brightest star seen from the body;
+Outrider tried only the nearest parent star and stayed unsure when a system's stars gave different colours. The idea
+is taken, no code (GPL-3.0); the credit is in `bio._brightest`'s docstring.
+- **`bio._variants`:** every star known and one colour possible: that one, whatever the body orbits (a body round a
+  barycentre in a one-colour system used to stay unsure). Else the brightest star with a colour for the species,
+  `(R T²)² / Σ a²` over the orbits between them (`_brightest`); unsure when a size, temperature or axis is missing.
+- **The facts:** `bio_context` gives each star its body id, radius and temperature and builds `orbits` ({id: up, sma
+  in ls}) from the records and your ScanBaryCentre axes (`barycentre_axes`, passed at every own-data call); `_bio_body`
+  and `body_from_scan` give the body id; the backtest reads ScanBaryCentre lines too (`scan_orbit`).
+- **Checked on a copy of the author's database** (through `bio_context`, `_bio_body`, `predict`): 715 colour-variant
+  runs, 412 right / 303 unsure before, 709 right / 6 unsure after (two systems not fully scanned), none wrong. Against
+  the codex codes in mixed-class systems: nearest parent 257/318, luminosity alone 208, random 148, brightest 317 (the
+  one miss Emerald either way). SrvSurvey's orbit-sampled average of 1/d² scored the same as the sum of squares.
+- Tests: `BioColours` `test_brightest_star_colours`, `test_brightest_star_unknown_stays_unsure`,
+  `test_bio_context_orbits` (all three fail on HEAD); `test_variant_names`' one-colour cases now name the colour.
+  Docs: exploration.md, whats-new.md's next release, DESIGN_NOTES, AGENT_GUIDE.
+
 ## 2026-12-03 · Issue #28: DSSA carriers as places to sell, UC at 75 % at a carrier
 Hiner399 (issue #28): far out (Achilles's Altar), Now's sell line named Prua Dryou PU-R c7-9, a colony 9,492 ly away,
 while he sold at a DSSA carrier much nearer; and his UC sale there paid 49.357M against 57.3M estimated (Vista: 678.8M

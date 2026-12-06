@@ -148,6 +148,8 @@ not promises. Where they show, and how a finished species looks, is under [Here]
 - **What they mean:** until every body is found, nothing is ruled out on what isn't known yet. The genus is usually
   right, the species sometimes not, so values show as "up to".
 - **✦ and ✪:** the ✦ "new to your codex" mark checks the colour variant when it can be told, and names it ("✦ Grey").
+  With several stars in a system, the colour is the brightest star's as seen from the body (a dim brown dwarf's own
+  moons usually take a brighter star's colour); that needs the whole system scanned.
   ✪ is a species or colour in your codex nowhere at all ("✪ Cobalt"), worth more effort.
 - **Bacteria:** a Bacterium's colour comes from a rare element in each body's own materials, so bodies in one system
   can differ.

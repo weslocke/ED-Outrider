@@ -49,11 +49,16 @@ Body dict used by predict():
                   any of them is not known)
     star          arrival star type (journal code) -- used when `system` gives no stars
     materials     surface materials, lower case ("iron", "polonium", ...) (optional; colour check)
+    body_id       its BodyID (optional): finds it in the system's `orbits` for the brightest star (colours)
 
 System dict (optional second argument; everything in it is optional too):
     name, x, y, z   coordinates decide the region, nebulae and Guardian/tuber zones
     region          region number 1-42 if you already know it (else derived from x, y, z)
-    stars           [{"type": "M", "luminosity": "Va", "main": True}, ...]
+    stars           [{"type": "M", "luminosity": "Va", "main": True}, ...]; with "body_id", "radius" and
+                    "temperature" (K) too, the brightest star seen from a body can be told (colour variants)
+    orbits          {body_id: {"up": [BodyIDs it orbits, nearest first], "sma": semi-major axis}} for every body
+                    and barycentre known (the axes in any one unit); with the above, settles a colour that
+                    the system's stars disagree on
     planet_types    PlanetClass of every planet in the system (some species need e.g. a water world);
                     leave it out unless every planet there is known
     complete        True when every body in the system is known (a lone known star is then the one
@@ -895,7 +900,8 @@ def _body_facts(body):
             "composition": ({norm_atmosphere(k): v for k, v in body["atmosphere_composition"].items()}
                             if body.get("atmosphere_composition") is not None else None),
             "parents": [star_code(p) for p in body["parents"]] if body.get("parents") is not None else None,
-            "materials": ({str(m).lower() for m in body["materials"]} if body.get("materials") is not None else None)}
+            "materials": ({str(m).lower() for m in body["materials"]} if body.get("materials") is not None else None),
+            "body_id": body.get("body_id")}
 
 
 def _colour_ok(col, b, s):
@@ -922,6 +928,38 @@ def _colour_ok(col, b, s):
     return True
 
 
+def _brightest(b, s):
+    """The system's stars as seen from the body, brightest first: [(brightness, star type)], or None when it cannot
+    be told (a star's size, temperature or place unknown, an orbit's axis missing, the body not in `orbits`).
+
+    The colour of a star-keyed species is the brightest star's (an idea from SrvSurvey, pull request #1019: no code
+    taken). Brightness is the luminosity, R^2 T^4, over the distance squared, and the distance squared is taken as the
+    sum of the squared semi-major axes of every orbit between the two (body up to the common parent, then down to the
+    star): the time average for independent orbits. On a copy of the author's 711 colour-variant runs it picked the
+    star the codex code names in 710 (the nearest parent star: 257 of the 318 in systems of mixed classes; a random
+    star 148); a full average of 1/d^2 over the orbits did no better."""
+    orbits = s.get("orbits") or {}
+    me = b.get("body_id")
+    if me is None or me not in orbits:
+        return None
+    mine = [me] + list(orbits[me].get("up") or [])
+    out = []
+    for st in s.get("stars") or []:
+        sid, radius, temp = st.get("body_id"), st.get("radius"), st.get("temperature")
+        if sid is None or sid not in orbits or not radius or not temp:
+            return None
+        theirs = [sid] + list(orbits[sid].get("up") or [])
+        common = next((x for x in mine if x in theirs), None)
+        if common is None:
+            return None
+        legs = mine[:mine.index(common)] + theirs[:theirs.index(common)]
+        axes = [(orbits.get(x) or {}).get("sma") for x in legs]
+        if not legs or not all(axes):
+            return None
+        out.append(((radius * temp * temp) ** 2 / sum(a * a for a in axes), st.get("type")))
+    return sorted(out, key=lambda x: -x[0]) or None
+
+
 def _variants(col, b, s):
     """The colours a species with colour table `col` can take on this body, or [] when unsure."""
     if not col:
@@ -936,24 +974,21 @@ def _variants(col, b, s):
     main = (s.get("main") or {}).get("type")
     if main and (main == "H" or main.startswith("SupermassiveBlackHole")):
         return []
-    if b["parents"] is not None:
-        near = b["parents"][0] if b["parents"] else None
-    elif s.get("complete") and len(s.get("stars") or []) == 1 and main:
-        near = main   # every body known and one star: the body can only orbit that one
-    else:
-        near = None
-    if not near:
+    # Only once every star is known: an unscanned one may be the colouring star
+    if not s.get("complete"):
         return []
-    colours = lambda code: {c for q, c in col["star"].items() if star_matches(q, code)}
-    got = colours(near)
-    # Settled only when no other star could colour it. The nearest parent star is not always the one: in the
-    # author's journals a Y dwarf parent never gave its own colour (the system's F star did) and an M parent
-    # once took a neutron star's. So every star of a complete system must agree, else it stays unsure.
-    if len(got) != 1 or not s.get("complete"):
-        return []
-    if any(colours(st["type"]) - got for st in s.get("stars") or [] if st.get("type")):
-        return []
-    return sorted(got)
+    colours = lambda code: {c for q, c in col["star"].items() if star_matches(q, code)} if code else set()
+    every = set().union(*(colours(st.get("type")) for st in s.get("stars") or []))
+    if len(every) == 1:
+        return sorted(every)   # every star that could colour it gives the same one
+    # The stars disagree: the brightest star seen from the body that has a colour for it decides. Not the nearest
+    # parent: in the author's journals a Y dwarf parent never gave its own colour (the system's F star did) and
+    # an M parent once took a neutron star's
+    for _, code in _brightest(b, s) or ():
+        got = colours(code)
+        if got:
+            return sorted(got) if len(got) == 1 else []
+    return []
 
 
 def variant_names(sp, b, s):
@@ -965,7 +1000,8 @@ def variant_names(sp, b, s):
 
 def _system_facts(system, body):
     system = system or {}
-    stars = [{"type": star_code(st.get("type")), "luminosity": st.get("luminosity"), "main": st.get("main")}
+    stars = [{"type": star_code(st.get("type")), "luminosity": st.get("luminosity"), "main": st.get("main"),
+              "body_id": st.get("body_id"), "radius": st.get("radius"), "temperature": st.get("temperature")}
              for st in system.get("stars") or [] if st.get("type")]
     main = next((st for st in stars if st.get("main")), None)
     if main is None and body.get("star"):
@@ -979,7 +1015,8 @@ def _system_facts(system, body):
     pt = system.get("planet_types")
     return {"name": system.get("name") or "", "pos": (x, y, z) if x is not None else None, "region": region,
             "stars": stars, "main": main, "complete": bool(system.get("complete")),
-            "planet_types": [journal_class(t) for t in pt] if pt is not None else None}
+            "planet_types": [journal_class(t) for t in pt] if pt is not None else None,
+            "orbits": system.get("orbits") or {}}
 
 
 def predict(body, system=None):
@@ -1269,7 +1306,12 @@ def body_from_scan(ev, star=None, star_types=None):
             # only when every star it orbits is known (an unscanned companion may be the one)
             "parents": ([star_types[p] for p in parents] or None) if star_types and all(p in star_types for p in parents) else None,
             "materials": [m["Name"] for m in ev["Materials"]] if ev.get("Materials") else None,
-            "star": star}
+            "star": star, "body_id": ev.get("BodyID")}
+
+
+def scan_orbit(ev):
+    """A journal Scan or ScanBaryCentre -> an `orbits` entry: {"up": [BodyIDs it orbits, nearest first], "sma": metres}."""
+    return {"up": [v for p in ev.get("Parents") or [] for v in p.values()], "sma": ev.get("SemiMajorAxis")}
 
 
 # --------------------------------------------------------------------------
@@ -1300,13 +1342,22 @@ def backtest(dirs, verbose=False, since=None):
                         if ev is None:
                             continue
                         sysd = systems.setdefault(ev.get("SystemAddress"), {"stars": {}, "planets": set()})
+                        sysd.setdefault("orbits", {})[ev.get("BodyID")] = scan_orbit(ev)
                         if ev.get("PlanetClass"):
                             scans[(ev.get("SystemAddress"), ev.get("BodyID"))] = ev
                             sysd["planets"].add(ev["PlanetClass"])
                             sysd.setdefault("planet_ids", set()).add(ev.get("BodyID"))
                         elif ev.get("StarType"):
                             sysd["stars"][ev.get("BodyID")] = {"type": ev["StarType"], "luminosity": ev.get("Luminosity"),
-                                                              "main": not ev.get("DistanceFromArrivalLS")}
+                                                              "main": not ev.get("DistanceFromArrivalLS"),
+                                                              "body_id": ev.get("BodyID"), "radius": ev.get("Radius"),
+                                                              "temperature": ev.get("SurfaceTemperature")}
+                    elif '"event":"ScanBaryCentre"' in line:
+                        ev = _json_line(line)
+                        if ev is None:
+                            continue
+                        sysd = systems.setdefault(ev.get("SystemAddress"), {"stars": {}, "planets": set()})
+                        sysd.setdefault("orbits", {}).setdefault(ev.get("BodyID"), scan_orbit(ev))
                     elif '"event":"FSSDiscoveryScan"' in line:
                         ev = _json_line(line)
                         if ev is None:
@@ -1341,7 +1392,7 @@ def backtest(dirs, verbose=False, since=None):
         complete = bool(sysd.get("body_count")) and len(stars) + len(sysd.get("planet_ids", ())) >= sysd["body_count"]
         return ({"name": sysd.get("name"), "x": sysd.get("x"), "y": sysd.get("y"), "z": sysd.get("z"),
                  "stars": stars, "planet_types": sorted(sysd.get("planets", ())) if complete else None,
-                 "complete": complete},
+                 "complete": complete, "orbits": sysd.get("orbits") or {}},
                 {bid: st["type"] for bid, st in sysd.get("stars", {}).items()})
 
     def describe(sc):

@@ -8084,19 +8084,26 @@ def system_curiosities(system, records, raws=None, greens=None):
     return out
 
 
-def bio_context(name, records, x=None, y=None, z=None, star=None, body_count=None):
+def bio_context(name, records, x=None, y=None, z=None, star=None, body_count=None, barycentres=None):
     """What the exobiology rules want to know about a system as a whole: where it is (region,
     nebulae), its stars, and which planet classes it holds. `star` is the arrival star class
     from the journal, used when no star has been scanned yet.
 
     `body_count` (FSS or Spansh) says whether the bodies known are all there are. Until they are,
     the planet list is passed as unknown: a water giant not scanned yet must not rule out the
-    species that need one, and a star not scanned yet may be the one a planet orbits."""
+    species that need one, and a star not scanned yet may be the one a planet orbits.
+
+    `barycentres` ({body_id: semi-major axis in ls}, barycentre_axes): with them and the bodies' orbits, the brightest
+    star seen from a body can be told, which settles a colour variant the system's stars disagree on."""
     records = list(records)
     stars, planet_types, star_types = [], [], {}
+    orbits = {bid: {"up": [], "sma": a} for bid, a in (barycentres or {}).items()}
     for r in records:
+        if r.get("body_id") is not None:
+            orbits[r["body_id"]] = {"up": [p["id"] for p in r.get("parents_full") or []], "sma": r.get("sma_ls")}
         if r.get("type") == "Star":
-            stars.append({"type": r.get("subtype"), "luminosity": r.get("luminosity"), "main": r.get("main")})
+            stars.append({"type": r.get("subtype"), "luminosity": r.get("luminosity"), "main": r.get("main"),
+                          "body_id": r.get("body_id"), "radius": r.get("radius_km"), "temperature": r.get("temperature")})
             if r.get("body_id") is not None:
                 star_types[r["body_id"]] = r.get("subtype")
         elif r.get("type") == "Planet":
@@ -8105,7 +8112,20 @@ def bio_context(name, records, x=None, y=None, z=None, star=None, body_count=Non
     if not any(s.get("main") for s in stars) and star:
         stars.append({"type": star, "luminosity": None, "main": True})
     return {"name": name, "x": x, "y": y, "z": z, "stars": stars, "planet_types": planet_types if complete else None,
-            "complete": complete, "star_types": star_types}
+            "complete": complete, "star_types": star_types, "orbits": orbits}
+
+
+def barycentre_axes(db, id64):
+    """Your ScanBaryCentre orbits in a system as bio_context's `barycentres`: {body_id: semi-major axis in ls}."""
+    out = {}
+    for r in db.execute("SELECT body_id, record FROM own_barycentres WHERE system=?", (id64,)):
+        try:
+            a = json.loads(r["record"]).get("SemiMajorAxis")
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if a:
+            out[r["body_id"]] = a / LIGHT_SPEED
+    return out
 
 
 def surface_materials(m):
@@ -8131,7 +8151,7 @@ def _bio_body(r, star, ctx):
             "temperature": r.get("temperature"), "volcanism": r.get("volcanism"), "dist_ls": r.get("dist_ls"),
             "pressure": pressure, "orbital_period_s": r.get("orbital_period_s"),
             "atmosphere_composition": r.get("atmo_comp"), "parents": parents or None, "star": star,
-            "materials": r.get("materials")}
+            "materials": r.get("materials"), "body_id": r.get("body_id")}
     return body
 
 
@@ -12099,7 +12119,8 @@ class State:
                                                (int(m["system"]),)).fetchone()
                         cnt = self.db.execute("SELECT body_count FROM own_systems WHERE id64=?", (int(m["system"]),)).fetchone()
                         ctxs[m["system"]] = (bio_context(sysname, recs, where[1], where[2], where[3],
-                                                         star["star_class"] if star else None, cnt and cnt[0]),
+                                                         star["star_class"] if star else None, cnt and cnt[0],
+                                                         barycentre_axes(self.db, int(m["system"]))),
                                              star["star_class"] if star else None)
                     ctx, star = ctxs[m["system"]]
                     m["bio_value"], _ = bio_guess(dict(rec, bio=m.get("signals") or 1), star, None, ctx)
@@ -12231,7 +12252,8 @@ class State:
         count = max(counts) if counts else None
         return {"name": name, "records": records, "star": star, "body_count": count, "own_count": own_count,
                 "spansh_old": spansh_old((base or {}).get("records") or []),
-                "base": base is not None, "base_known": base_known(base, source), "ctx": bio_context(name, records, where[1], where[2], where[3], star, count)}
+                "base": base is not None, "base_known": base_known(base, source), "ctx": bio_context(name, records, where[1], where[2], where[3], star, count,
+                                                                                            barycentre_axes(self.db, id64))}
 
     def codex_species_seen(self, id64):
         return codex_species_seen(self.db, id64)
@@ -13578,7 +13600,7 @@ class State:
                     continue
                 if ctx is None:   # only for a system with such a body: the common case stays free
                     ctx = bio_context(c["name"], list(recs.values()), c["x"], c["y"], c["z"], stars.get(id64),
-                                      h and h["body_count"])
+                                      h and h["body_count"], barycentre_axes(self.db, id64))
                 groups = bio_left_groups(dict(rec, bio=n_sig), stars.get(id64), None, ctx, done_set | set(part),
                                          codex_species_seen(self.db, id64).get(bid)) if n_left else []
                 # the runs under way at their species (as the leaving summary prices them), named
@@ -14535,7 +14557,7 @@ class State:
             return None
         where = where or ("", None, None, None)
         count = sysrow["body_count"] if sysrow else None
-        ctx = bio_context(where[0], bodies.values(), where[1], where[2], where[3], star, count)
+        ctx = bio_context(where[0], bodies.values(), where[1], where[2], where[3], star, count, barycentre_axes(self.db, id64))
         name_of = lambda bid: short_name(where[0], bodies[bid]["name"])
         places = self.body_places(id64, where[0], bodies)
         # where each body is now (the suggested order's legs, body to body); approx: about, across star families
@@ -14808,7 +14830,7 @@ class State:
         odyssey = True
         star_row = self.db.execute("SELECT star_class FROM jumps WHERE id64=? ORDER BY ts DESC LIMIT 1", (id64,)).fetchone()
         star = star_row["star_class"] if star_row else None
-        ctx = bio_context(name, records, where[1], where[2], where[3], star, body_count)
+        ctx = bio_context(name, records, where[1], where[2], where[3], star, body_count, barycentre_axes(self.db, id64))
         region = outrider.bio.region_name(where[1], where[2], where[3]) if outrider.bio and where[1] is not None else None
         known_codex, known_all = codex_species(self.db, region), codex_species_all(self.db)
         history = self.species_history() if outrider.bio else None   # S24: your runs on bodies like each one
@@ -16353,7 +16375,8 @@ class State:
         star_row = self.db.execute("SELECT star_class FROM star_classes WHERE id64=?", (id64,)).fetchone()
         star = star_row["star_class"] if star_row else None
         body_count = max(counts) if counts else None
-        ctx = bio_context(base["name"], records, base.get("x"), base.get("y"), base.get("z"), star, body_count)
+        ctx = bio_context(base["name"], records, base.get("x"), base.get("y"), base.get("z"), star, body_count,
+                          barycentre_axes(self.db, id64))
         own_genera = {}
         for r_ in self.db.execute("SELECT b.name, g.genus_name FROM own_genera g JOIN own_bodies b "
                                   "ON b.system = g.system AND b.body_id = g.body_id WHERE g.system=?", (id64,)):
@@ -23655,7 +23678,7 @@ def bio_hits(db, id64, system, x, y, z, records, threshold):
     row = db.execute("SELECT star_class FROM star_classes WHERE id64=?", (id64,)).fetchone()
     star = row["star_class"] if row else None
     cnt = db.execute("SELECT body_count FROM own_systems WHERE id64=?", (id64,)).fetchone()
-    ctx = bio_context(system, records, x, y, z, star, cnt and cnt[0])
+    ctx = bio_context(system, records, x, y, z, star, cnt and cnt[0], barycentre_axes(db, id64))
     hits = []
     for r in records:
         bid = r.get("body_id")

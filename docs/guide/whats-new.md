@@ -21,6 +21,9 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
   the nearest place by thousands of light years.
 - **UC pays 75% at a carrier:** Universal Cartographics at a carrier that is not yours keeps a quarter; the sell line
   marks it ("UC 75%") and its tooltip says what your cartographics would bring there. Vista Genomics pays in full.
+- **Colour variants in systems with several stars:** a plant's colour comes from the star that shines brightest on its
+  body, not always the one it orbits, so the ✦ "new to your codex" mark can now name the colour in multi-star systems
+  once you've scanned them fully (it used to give up there). Thanks to SrvSurvey for the idea.
 
 ---
 
