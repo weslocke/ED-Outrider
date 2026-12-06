@@ -1277,6 +1277,18 @@ class TradeRoute(unittest.TestCase):
         self.state.riches_copy_next(force=True)
         self.assertEqual(copied, [r[2]["system"]])
 
+    def test_no_cargo_rack_leaves_the_hold_blank(self):
+        """#29: a ship with no cargo rack (cargo_capacity 0) put 0 t in the trade form's Hold, under its minimum of 1, and
+        the browser then refused every plot; the hold is left blank instead, and a trade plot asks for it."""
+        self.jump(-100, self.rows[0]["id64"], "Sol", 0)
+        self.j.ship = {"name": "Explorer", "type": "DiamondBackXL", "cargo_capacity": 0}
+        self.assertIsNone(self.state.trade_defaults()["max_cargo"])
+        ans, status = self.state.riches_start_plot({"kind": "trade", "station": "Abraham Lincoln", "capital": 5})
+        self.assertEqual(status, 400)
+        self.assertIn("give the hold", ans["error"])
+        self.j.ship = {"name": "Hauler", "type": "Type9", "cargo_capacity": 400}
+        self.assertEqual(self.state.trade_defaults()["max_cargo"], 400)
+
     def test_plot(self):
         self.jump(-100, self.rows[0]["id64"], "Sol", 0)
         sp = ed_outrider.Spansh(self.db)

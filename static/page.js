@@ -10177,8 +10177,16 @@ function drawHwyDest() {
 hEl("hwyDest").onclick = () => { const g = H.data && H.data.game_target; if (g && g.name) hEl("hwyTo").value = g.name; };
 hEl("fcViaBtn").onclick = () => { const w = hEl("fcViaWrap"); w.hidden = !w.hidden; hEl("fcViaBtn").textContent = w.hidden ? "+ via" : "− via"; if (!w.hidden) hEl("fcVia").focus(); };
 hEl("fcType").onchange = e => { e.target.dataset.touched = "1"; };
+// #29: the form is checked by hand (novalidate), only the fields on show: a hidden plotter's field out of its range (the
+// trade hold at 0 t from a ship with no cargo rack) silently blocked every plot, Exact and Neutron included
+function hwyInvalidShown() {
+  const shown = e => { for (let p = e; p && p !== hForm; p = p.parentElement) if (p.hidden) return false; return true; };
+  return [...hForm.elements].find(e => e.willValidate && shown(e) && !e.checkValidity()) || null;
+}
 hForm.addEventListener("submit", async e => {
   e.preventDefault();
+  const bad = hwyInvalidShown();
+  if (bad) return bad.reportValidity();
   if (hwyPlotter() === "carrier") return carrierSubmit();
   if (SURVEY[hwyPlotter()]) return richSubmit(hwyPlotter());
   const b = hwyBody();

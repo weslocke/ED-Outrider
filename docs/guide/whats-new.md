@@ -21,6 +21,9 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
   the nearest place by thousands of light years.
 - **UC pays 75% at a carrier:** Universal Cartographics at a carrier that is not yours keeps a quarter; the sell line
   marks it ("UC 75%") and its tooltip says what your cartographics would bring there. Vista Genomics pays in full.
+- **Plot a route works with a ship that has no cargo rack** (AivarasAK, #29): the Plot button did nothing, for every
+  plotter, when the ship you fly carries no cargo rack. The trade form's hidden Hold field was filled with 0 t, and the
+  browser refused the whole form over it.
 - **Colour variants in systems with several stars:** a plant's colour comes from the star that shines brightest on its
   body, not always the one it orbits, so the ✦ "new to your codex" mark can now name the colour in multi-star systems
   once you've scanned them fully (it used to give up there). Thanks to SrvSurvey for the idea.

@@ -2,6 +2,19 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-06 · Issue #29: Plot a route blocked by the hidden trade hold
+AivarasAK: Exact or Neutron, every field filled, Plot did nothing; the console said "An invalid form control with
+name='' is not focusable" for `#tradeCargo`. Not Spansh: nothing was sent. A ship with no cargo rack gave
+`trade_defaults` a `max_cargo` of 0, the page put it in the trade form's Hold (min 1), and the browser's own check of
+the whole form refused to submit over a field it could not show.
+- **The page:** `#hwyForm` is `novalidate`; its submit handler checks by hand only the fields on show
+  (`hwyInvalidShown`: a field whose row up to the form is hidden is skipped) and shows the browser's note on the first bad
+  one, so another plotter's hidden field never blocks a plot.
+- **The server:** `trade_defaults` leaves the hold blank for a ship with no cargo rack (`or None`), and a trade plot
+  with no hold says "your ship's Loadout shows no cargo rack, or none is read yet".
+- Tests: page unit "Plot route: a hidden plotter's field out of range never blocks a plot (#29…)",
+  `TradeRoute.test_no_cargo_rack_leaves_the_hold_blank` (both fail on HEAD). Docs: whats-new.md's next release.
+
 ## 2026-12-05 · The unsold CLI: no journals is a message, not a traceback
 - **`outrider.unsold.main`:** a folder with no `Journal.*.log` (or none found by default) raised `FileNotFoundError`
   with a traceback; it now prints which folders it looked in and to pass `--dir` or set `ED_JOURNALS`, and exits 2.

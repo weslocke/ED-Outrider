@@ -197,6 +197,20 @@ t("Plot route: a plot asked for while the tab loaded never goes ahead late, else
                          [[true, 0], [false, 0], [false, 0]]);
   assert.match(ev(`loadHwy.toString()`), /H\.error = d\.error; H\.key = null; H\.plotWhenLoaded = 0;/);   // a failed load drops it
 });
+t("Plot route: a hidden plotter's field out of range never blocks a plot (#29: the trade hold at 0 t)", () => {
+  // a ship with no cargo rack left the trade form's Hold at 0 (min 1): the browser refused the whole form, Exact included
+  const pick = v => ev(`(() => { const x = hForm.querySelector('[name=hwyPlotter][value="${v}"]'); x.checked = true; hwyFormShow(); })()`);
+  eq(`hForm.noValidate`, true);
+  ev(`hEl("tradeCargo").value = "0"`);
+  pick("exact");
+  eq(`hwyInvalidShown()`, null);
+  pick("neutron");
+  eq(`hwyInvalidShown()`, null);
+  pick("trade");
+  eq(`hwyInvalidShown() && hwyInvalidShown().id`, "tradeCargo");   // on show, it is still checked
+  ev(`hEl("tradeCargo").value = ""`);
+  pick("exact");
+});
 t("Map card: the SCO Mk II's boost is ×6 (batch 5)", () => {
   ev(`window.__d = data; data = Object.assign({}, data || {}, {bookmarks: []}); M.data = {supercharge: 6, center: {x: 0, y: 0, z: 0, id: "9"}}`);
   const h = ev(`mapPopHtml({id: "1", name: "N1", boost: "N", x: 0, y: 0, z: 0, distance: 3}, false)`);

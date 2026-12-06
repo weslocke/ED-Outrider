@@ -21288,7 +21288,7 @@ class State:
         dk = self.docked_summary() or {}
         pos = j.pos or {}
         return dict(outrider.cargo.TRADE, station=dk.get("station") if dk.get("system") in (None, pos.get("name")) else None,
-                    capital=(self.commander_summary() or {}).get("credits"), max_cargo=ship.get("cargo_capacity"),
+                    capital=(self.commander_summary() or {}).get("credits"), max_cargo=ship.get("cargo_capacity") or None,
                     requires_large_pad=outrider.cargo.SHIP_PAD.get((ship.get("type") or "").lower()) == outrider.cargo.LARGE)
 
     def riches_start_plot(self, body):
@@ -21410,7 +21410,7 @@ class State:
             if d["capital"] is None and body.get("capital") in (None, ""):
                 raise ValueError("give your capital (credits): no LoadGame read yet")
             if d["max_cargo"] is None and body.get("max_cargo") in (None, ""):
-                raise ValueError("give the hold (t): no Loadout read yet")
+                raise ValueError("give the hold (t): your ship's Loadout shows no cargo rack, or none is read yet")
             opts = {"station": station, "capital": whole("capital", 0, 10 ** 13, d["capital"]),
                     "max_cargo": whole("max_cargo", 1, 10000, d["max_cargo"]),
                     "max_hops": whole("max_hops", 1, 20, d["max_hops"]),
