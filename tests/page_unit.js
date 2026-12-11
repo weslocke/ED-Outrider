@@ -928,6 +928,13 @@ t("galaxy: a view moved by a button or the wheel drops the hover ring and card (
   eq(`(() => { const keep = [GX.hover, popId]; GX.hover = {sx: 1, sy: 2, pt: {}}; popId = "map"; pop.style.display = "block";
     gxUnhover(); const out = [GX.hover, popId, pop.style.display]; [GX.hover, popId] = keep; return out; })()`, [null, null, "none"]);
 });
+t("galaxy: off screen, the arrow to you sits on the edge, pointing your way", () => {
+  eq(`(() => { const r = e => e && [Math.round(e.x), Math.round(e.y), Math.round(e.angle * 100) / 100];
+    const cam = {t: [0, 0, 0], yaw: 0, pitch: Math.PI / 2, zoom: 1, panX: 0, panY: 0}, K = gxCamera(cam, 800, 600);
+    return [r(gxEdge({sx: 2000, sy: 300}, null, cam, K, 800, 600)), r(gxEdge({sx: 400, sy: -900}, null, cam, K, 800, 600)),
+            r(gxEdge({sx: 400, sy: 300}, null, cam, K, 800, 600))]; })()`,
+    [[782, 300, 0], [400, 18, -1.57], null]);
+});
 t("galaxy: the rows, the Path setting and the card", () => {
   const out = JSON.parse(ev(`(() => { const keep = [GX.rows, gSettings.path, data];
     try {

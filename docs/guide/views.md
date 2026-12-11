@@ -514,7 +514,9 @@ which).
   jumps. Zoomed in, the plane becomes a disc round the view and **stalks** join each jump to it.
 - **Path:** everything, since your last sale, or the last 500 jumps. **Colour:** by age (older fainter) or by
   discovery (yours gold, ones someone found before you blue, places you had been before grey).
-- **you** zooms in on where you are; **top-down** looks straight down; **reset view** shows the whole galaxy again.
+- **Where you are** has a marker of its own in orange, with your system's name and a dashed line to the plane; when it
+  is off screen an arrow at the edge points your way. **you** zooms in on it; **top-down** looks straight down;
+  **reset view** shows the whole galaxy again.
 - **Hover a jump** for its card: when (UTC), which jump it was, its height off the plane, its region and how far from
   Sol. A click works as on the nearby map.
 - It shows your travels only, never other players', and only as far back as the journals on this PC.

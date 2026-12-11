@@ -9506,7 +9506,12 @@ function drawGalaxy() {
   if (RG.data && RG.cells) gxDrawRegions(g, K, C, near);
   // where you are, first: the names keep clear of its label
   const here = data && data.position, you = here && here.x != null ? gxProj(cam, K, here.x, here.y, here.z) : null;
-  gxDrawNames(g, K, C, near, you && you.ok ? [[you.sx - 9, you.sy - 9, you.sx + 14 + tpx(12) * 2.2, you.sy + 9]] : []);
+  const youOn = you && you.ok && you.sx >= 0 && you.sx <= w && you.sy >= 0 && you.sy <= h;
+  g.font = `bold ${tpx(12)}px system-ui, sans-serif`;
+  const youText = here && here.name ? `you · ${here.name}` : "you", youW = g.measureText(youText).width + 10;
+  const youLeft = youOn && you.sx + 14 + youW > w;   // the label goes left of the marker near the right edge
+  const youBox = youOn ? [youLeft ? you.sx - 14 - youW : you.sx - 14, you.sy - 14, youLeft ? you.sx + 14 : you.sx + 14 + youW, you.sy + 14] : null;
+  gxDrawNames(g, K, C, near, youBox ? [youBox] : []);
   const t0 = rows.length ? rows[0].ms : 0, span = rows.length > 1 ? rows[rows.length - 1].ms - t0 || 1 : 1;
   const pts = rows.map(r => ({r, q: gxProj(cam, K, r.x, r.y, r.z), c: gxColour(r, rows.length > 1 ? (r.ms - t0) / span : 1, byFound, P)}));
   // stalks, under the path: zoomed in only (out there they make a picket fence), never from straight above
@@ -9548,11 +9553,32 @@ function drawGalaxy() {
     GX.proj.push({sx: p.q.sx, sy: p.q.sy, pt: p.r});
   }
   // you: the live position, in the accent
-  if (you && you.ok) {
-    const q = you;
-    {
-      g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath(); g.arc(q.sx, q.sy, 7, 0, 2 * Math.PI); g.stroke();
-      g.fillStyle = C.accent; g.font = `bold ${tpx(12)}px system-ui, sans-serif`; g.fillText("you", q.sx + 10, q.sy + 4);
+  // you: the live position, a marker in the accent over everything (the trail is quiet, this is not): a halo, a ring,
+  // a dot, a dashed line to the plane (never from straight above), your system's name on a plate; off screen, an arrow
+  // at the edge pointing your way
+  if (youOn) {
+    const q = you, foot = gxProj(cam, K, here.x, 0, here.z);
+    if (foot.ok && Math.abs(cam.pitch) < 1.35 && Math.hypot(foot.sx - q.sx, foot.sy - q.sy) > 4) {
+      g.strokeStyle = C.accent; g.globalAlpha = 0.7; g.lineWidth = 1.2; g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(q.sx, q.sy); g.lineTo(foot.sx, foot.sy); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.ellipse(foot.sx, foot.sy, 4, 4 * Math.max(0.25, Math.abs(Math.sin(cam.pitch))), 0, 0, 2 * Math.PI); g.stroke();
+      g.globalAlpha = 1;
+    }
+    g.fillStyle = C.accent; g.globalAlpha = 0.22; g.beginPath(); g.arc(q.sx, q.sy, 14, 0, 2 * Math.PI); g.fill();
+    g.globalAlpha = 1; g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath(); g.arc(q.sx, q.sy, 8, 0, 2 * Math.PI); g.stroke();
+    g.beginPath(); g.arc(q.sx, q.sy, 3, 0, 2 * Math.PI); g.fill();
+    const lx = youLeft ? q.sx - 14 - youW : q.sx + 14, ly = q.sy - 9;
+    g.fillStyle = C.bg; g.globalAlpha = 0.8; g.fillRect(lx, ly, youW, tpx(12) + 6); g.globalAlpha = 1;
+    g.fillStyle = C.accent; g.font = `bold ${tpx(12)}px system-ui, sans-serif`; g.fillText(youText, lx + 5, ly + tpx(12) + 1);
+  } else if (you) {
+    const e = gxEdge(you.ok ? you : null, here, cam, K, w, h);
+    if (e) {
+      g.save(); g.translate(e.x, e.y); g.rotate(e.angle);
+      g.fillStyle = C.accent; g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -7); g.lineTo(-6, 7); g.closePath(); g.fill();
+      g.restore();
+      g.font = `bold ${tpx(12)}px system-ui, sans-serif`;
+      const tw = g.measureText("you").width, tx = Math.max(4, Math.min(w - tw - 4, e.x - Math.cos(e.angle) * 22 - tw / 2));
+      g.fillStyle = C.accent; g.fillText("you", tx, Math.max(tpx(12) + 2, Math.min(h - 4, e.y - Math.sin(e.angle) * 22 + 4)));
     }
   }
   if (GX.hover) { g.strokeStyle = C.text; g.lineWidth = 1.5; g.beginPath(); g.arc(GX.hover.sx, GX.hover.sy, 6, 0, 2 * Math.PI); g.stroke(); }
@@ -9562,6 +9588,19 @@ function drawGalaxy() {
   g.fillStyle = C.muted; g.font = `${tpx(11)}px system-ui, sans-serif`; g.fillText(`${ly.toLocaleString("en-US")} ly`, 16, h - 24);
 }
 setMapMode(mapMode, false);
+// where the arrow to you sits when you are off screen (pure): on the canvas edge (a margin in) along the line from the
+// middle towards your projection; behind the eye, towards where you are in the plane's directions. {x, y, angle}
+function gxEdge(q, here, cam, K, w, h, m = 18) {
+  let dx, dy;
+  if (q) { dx = q.sx - w / 2; dy = q.sy - h / 2; }
+  else {   // behind the eye: the screen's right and up from the target towards you
+    const v = [here.x - cam.t[0], here.y - cam.t[1], here.z - cam.t[2]];
+    dx = v[0] * K.right[0] + v[2] * K.right[2]; dy = -(v[0] * K.up[0] + v[1] * K.up[1] + v[2] * K.up[2]);
+  }
+  if (!dx && !dy) return null;
+  const f = Math.min((w / 2 - m) / Math.abs(dx || 1e-9), (h / 2 - m) / Math.abs(dy || 1e-9));
+  return {x: w / 2 + dx * f, y: h / 2 + dy * f, angle: Math.atan2(dy, dx)};
+}
 // a jump's card: when, which jump, its height off the plane, its region and how far from Sol, what kind of arrival
 function gxPopHtml(r, touch = false) {
   const all = GX.rows || [], ht = Math.round(Math.abs(r.y));

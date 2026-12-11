@@ -2,6 +2,14 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-11 · Galaxy mode: a marker on where you are
+The author asked for a marker on your current location: the small "you" ring was lost in the path at galaxy zoom.
+- A halo, ring and dot in the accent over everything, a dashed line to the plane with a tick where it meets it, and
+  "you · <system>" on a plate (left of the marker near the right edge); the region names keep clear of it.
+- Off screen: an arrow on the canvas edge pointing your way (`gxEdge`, pure: towards your projection, or behind the
+  eye along the plane's directions).
+- Tests: page unit "galaxy: off screen, the arrow to you sits on the edge". Docs: views.md.
+
 ## 2026-12-11 · Issue #30: the Map's Galaxy mode
 AivarasAK could not zoom the Map out to see where he is in the galaxy.
 - **The switch:** Map → Nearby | Galaxy (`#mMode`, store `mapMode`, per device). Galaxy's bar: Path (everything,
