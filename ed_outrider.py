@@ -514,6 +514,7 @@ UNSOLD_WARN = 50_000_000
 UNSOLD_URGENT = 250_000_000
 # Defaults a browser adopts until its user changes them (page settings live in the browser).
 BIO_MIN = 10_000_000
+BIO_SPECIES_MIN = 0   # [defaults] bio_species_min: a species worth less is skipped (issue #31); 0 is off
 SOUNDS_DEFAULT = True
 # Rows in Here stand out when a body's data is worth this much, bonuses left out: cartographic (scan +
 # map, no first-discovery / first-mapped / efficiency bonus) and exobiology (no first-footfall x5).
@@ -544,7 +545,7 @@ SHUTDOWN_LIVE_S = 300      # s: a Shutdown older than this is a journal being ca
 BROWSER_SETTINGS = ("alerts", "alertSound", "alertSpeak", "speech", "speechStyles", "speechMix", "speechNames", "chatterNames",
                     "chatRead", "chatChannels", "chatHeader", "chatMuted", "speechSpeed",
                     "speechProfanity", "speechProfanityPct", "speechDangerBusiness", "speechShift", "sayBio", "sayGeo", "sayCodex", "sayHazard",
-                    "sayMapped", "honkAnnounce", "sound", "unsoldCfg", "highlightCfg", "bioMinCfg", "maxBonus", "codexNewCounts",
+                    "sayMapped", "honkAnnounce", "sound", "unsoldCfg", "highlightCfg", "bioMinCfg", "bioSpeciesMinCfg", "maxBonus", "codexNewCounts",
                     "highG", "streakCfg", "skipFloor", "sort", "sorts", "showVisited", "showExplored", "oneJump", "map",
                     "log", "lbRadius", "fShowLost", "fWithin", "mHeld", "bioSort", "bState", "bDays", "hDays", "routineQuiet", "fuelJumps",
                     "surfaceCfg", "moduleWarn", "tilesCollapsed", "highway", "miningRings", "mining")
@@ -1081,7 +1082,7 @@ def _config_range(lo, hi, unit):
 # 2026-10-23 S1-B1, the L5 class for every key). settings_from's clamps must match: tests/test_settings.py checks each.
 CONFIG_RANGES = {
     ("defaults", "module_warn"): (1, 100, "%"), ("defaults", "rig_warn"): (100, RIG_LOST_M - 100, "m"),
-    ("defaults", "speech_profanity_pct"): (0, 100, "%"), ("defaults", "speech_speed"): (0.5, 2, "times"),
+    ("defaults", "speech_profanity_pct"): (0, 100, "%"), ("defaults", "bio_species_min"): (0, 1_000_000_000, "cr"), ("defaults", "speech_speed"): (0.5, 2, "times"),
     ("speech", "pad_delay"): (0, 20, "s"), ("server", "sights_range"): (0, 5000, "ly"),
     ("screenshots", "quality"): (50, 100, ""), ("screenshots", "copies_quality"): (50, 100, ""),
     ("screenshots", "codex_quality"): (50, 100, ""), ("screenshots", "crop_px"): (0, 7680, "px"),
@@ -1372,6 +1373,7 @@ def settings_from(cfg, args, env_journals=None, detected=((), ())):
         "unsold_warn": num("defaults", df, "unsold_warn", int, UNSOLD_WARN),
         "unsold_urgent": num("defaults", df, "unsold_urgent", int, UNSOLD_URGENT),
         "bio_min": num("defaults", df, "bio_min", int, BIO_MIN),
+        "bio_species_min": min(1_000_000_000, max(0, num("defaults", df, "bio_species_min", int, BIO_SPECIES_MIN))),
         "sounds": flag("defaults", df, "sounds", SOUNDS_DEFAULT),
         "body_highlight": num("defaults", df, "body_highlight_level", int, BODY_HIGHLIGHT),
         "bio_highlight": num("defaults", df, "biology_highlight_value", int, BIO_HIGHLIGHT),
@@ -1528,6 +1530,7 @@ db = {p(_root_relative(st["db"]))}   # the database: everything Outrider knows (
 unsold_warn = {st["unsold_warn"]}     # amber "worth selling soon", credits on board
 unsold_urgent = {st["unsold_urgent"]}   # red "go sell"
 bio_min = {st["bio_min"]}         # a body only counts as unfinished bio if it could pay over this
+bio_species_min = {st["bio_species_min"]}   # a species worth less than this is skipped (0 = sample everything)
 sounds = {"true" if st["sounds"] else "false"}   # the alert sounds on (the page's 🔊)
 body_highlight_level = {st["body_highlight"]}     # Here: a body's row turns green if scan + map pays this, no bonuses
 biology_highlight_value = {st["bio_highlight"]}  # Here: a body's bio turns violet if it could pay this, no x5 bonus
@@ -2057,7 +2060,9 @@ FLAG_SHIELDS_UP = 1 << 3   # Status.json Flags: shields up (down at once when sw
 MODULE_WORDS = (("lifesupport", "life support"), ("hyperdrive", "FSD"), ("engine", "thrusters"),
                 ("powerdistributor", "power distributor"), ("sensors", "sensors"), ("fuelscoop", "fuel scoop"),
                 ("shieldgenerator", "shields"))
-SHARED_LEVELS = ("unsoldCfg", "fuelJumps")   # page settings a tablet takes from the PC (State.set_levels)
+# page settings a tablet takes from the PC (State.set_levels); the bio minimums also reach the overlay and the voice's
+# answers (State.bio_levels, issue #31), which used the config's alone
+SHARED_LEVELS = ("unsoldCfg", "fuelJumps", "bioMinCfg", "bioSpeciesMinCfg")
 LIFE_SUPPORT_FIRST_S = 20    # s after its repair (or Loadout) before life support is said: the flag clears 7-10 s after it is on
 LIFE_SUPPORT_REPEAT_S = 45   # s between sayings while it stays off (5 to 25 minutes of oxygen, by its rating)
 MODULES_OFF_SETTLE_S = 20    # s after the latest repair before the others are said: repairs come one after another
@@ -9940,7 +9945,7 @@ class State:
             # the last Docked event's ts even while Status.json says you are not docked (out in the SRV at a
             # planetary port): a page that baselines then must not take the same dock as new when you board
             "docked_ts": (self.journals.docked or {}).get("ts"),
-            "defaults": {"unsold_warn": UNSOLD_WARN, "unsold_urgent": UNSOLD_URGENT, "bio_min": BIO_MIN, "sounds": SOUNDS_DEFAULT,
+            "defaults": {"unsold_warn": UNSOLD_WARN, "unsold_urgent": UNSOLD_URGENT, "bio_min": BIO_MIN, "bio_species_min": BIO_SPECIES_MIN, "sounds": SOUNDS_DEFAULT,
                          "body_highlight": BODY_HIGHLIGHT, "bio_highlight": BIO_HIGHLIGHT,
                          "max_include_bonus": MAX_INCLUDE_BONUS, "high_gravity": HIGH_GRAVITY, "module_warn": MODULE_WARN,
                          "speech_styles": list(SPEECH_STYLES), "speech_profanity": SPEECH_PROFANITY,
@@ -10228,8 +10233,8 @@ class State:
             words, place = await outrider.ask.nearest_dock(get, text)
             plot = self.voice_plot(place)
             words = f"{words} {plot}" if plot else words
-        elif cmd:   # left_behind filters at the server's thresholds (never a browser's: DESIGN_NOTES)
-            words = await outrider.ask.fixed_answer(cmd, get, text=text, limits=(BODY_HIGHLIGHT, BIO_MIN))
+        elif cmd:   # left_behind filters at the server's thresholds, the bio ones as the PC page set them (bio_levels)
+            words = await outrider.ask.fixed_answer(cmd, get, text=text, limits=(BODY_HIGHLIGHT, *self.bio_levels()))
         elif self.assistant.get("enabled"):
             matched, trace = "ai", {"rounds": 0, "tools": []}
             try:
@@ -10664,8 +10669,9 @@ class State:
         return bool(until) and now < until - AUTOTARGET_DANGER_WAIT + outrider.panel.PANEL_SETTLE_S
 
     def set_levels(self, body):
-        """POST /api/levels: the warning levels a desktop page saved (unsoldCfg, fuelJumps), which every tablet follows
-        (meta shared_levels, payload `levels`). False when the body is not that shape."""
+        """POST /api/levels: the warning levels a desktop page saved (unsoldCfg, fuelJumps, bioMinCfg, bioSpeciesMinCfg),
+        which every tablet follows (meta shared_levels, payload `levels`), the bio ones the overlay and the voice's
+        answers too (bio_levels). A null is "the config's". False when the body is not that shape."""
         if not isinstance(body, dict) or not body or set(body) - set(SHARED_LEVELS):
             return False
         num = lambda v: v is None or (isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1e15)
@@ -10674,11 +10680,20 @@ class State:
             return False
         if "fuelJumps" in body and not (body["fuelJumps"] is None or num(body["fuelJumps"]) and body["fuelJumps"] <= 99):
             return False
+        if not all(num(body[k]) for k in ("bioMinCfg", "bioSpeciesMinCfg") if k in body):
+            return False
         self.levels = dict(self.levels, **body)
         meta_set(self.db, "shared_levels", self.levels)
         self.db.commit()
         self.bump()
         return True
+
+    def bio_levels(self):
+        """(bio_min, bio_species_min): what the PC page set (set_levels), else the config's [defaults]. The overlay and
+        the voice's answers judge bio by these, as the page does (issue #31: they read the config's alone)."""
+        lv = self.levels or {}
+        pick = lambda k, d: lv[k] if isinstance(lv.get(k), (int, float)) and not isinstance(lv.get(k), bool) else d
+        return pick("bioMinCfg", BIO_MIN), pick("bioSpeciesMinCfg", BIO_SPECIES_MIN)
 
     def panel_ack(self, which):
         """A tap on a latched light (or the Clear button, "all"): it goes out on every tablet. False for an unknown id."""
@@ -11702,9 +11717,10 @@ class State:
             except (KeyError, TypeError, ValueError):
                 fresh = True
             if fresh:
-                p = outrider.overlay.system_panel(self.overlay_detail(pos["id64"]), pal, size["system"], BODY_HIGHLIGHT, BIO_MIN,
+                bio_min, species_min = self.bio_levels()
+                p = outrider.overlay.system_panel(self.overlay_detail(pos["id64"]), pal, size["system"], BODY_HIGHLIGHT, bio_min,
                                                   codex=CODEX_INTERESTING, first=self.plan_first_body(),
-                                                  skip=self.plan_skip_bodies())
+                                                  skip=self.plan_skip_bodies(), species_min=species_min)
                 if p:
                     out.append(p)
         # the Target panel: in your ship, not landed (landed, in the SRV or on foot the radar has the screen); docked
@@ -11722,13 +11738,15 @@ class State:
         # Now, condensed: anywhere in the system (docked as hide_docked says); every bio signal in the system: anywhere,
         # as the strip
         if cfg.get("now_panel") and pos:
-            p = outrider.overlay.now_panel(self.overlay_now_info(pos, now), pal, size["now"], BODY_HIGHLIGHT, BIO_MIN,
-                                           HIGH_GRAVITY, CODEX_INTERESTING)
+            bio_min, species_min = self.bio_levels()
+            p = outrider.overlay.now_panel(self.overlay_now_info(pos, now), pal, size["now"], BODY_HIGHLIGHT, bio_min,
+                                           HIGH_GRAVITY, CODEX_INTERESTING, species_min=species_min)
             if p:
                 out.append(p)
         if cfg.get("bio_panel") and pos:
-            p = outrider.overlay.bio_panel(self.overlay_detail(pos["id64"]), pal, size["bio"], BIO_MIN, HIGH_GRAVITY,
-                                           CODEX_INTERESTING)
+            bio_min, species_min = self.bio_levels()
+            p = outrider.overlay.bio_panel(self.overlay_detail(pos["id64"]), pal, size["bio"], bio_min, HIGH_GRAVITY,
+                                           CODEX_INTERESTING, species_min=species_min)
             if p:
                 out.append(p)
         # the Surface radar's place: while docking the pad (#3, #12: PAD 34, where it is, its diagram, or why a station
@@ -13587,8 +13605,9 @@ class State:
                     continue
                 left = sorted(gs - done.get((sid, bid), set()))
                 if left and bid in bs:
+                    values = [{"genus": g, "value": outrider.bio.genus_value(g) if outrider.bio else None} for g in left]
                     bio.append({"body": short_name(c["name"], bs[bid]["name"]), "genera": left,
-                                "value": sum((outrider.bio.genus_value(g) or 0) if outrider.bio else 0 for g in left)})
+                                "value": sum(v["value"] or 0 for v in values), "left": values})
             for bid, rec in recs.items():
                 n_sig = signals.get((id64, rec.get("name")), 0)
                 part = partial.get((id64, bid), {})
@@ -13607,7 +13626,9 @@ class State:
                 runs = with_codex_species(bio_guess(rec, stars.get(id64), sorted(part), ctx)[1], part) if part else []
                 more = [f"{n_left} more signal{'' if n_left == 1 else 's'}"] if part and n_left else []
                 bio.append({"body": short_name(c["name"], bs[bid]["name"]), "genera": (sorted(part) + more) if part else None,
-                            "signals": n_left, "value": sum((g.get("value") or 0) for g in groups + runs)})
+                            "signals": n_left, "value": sum((g.get("value") or 0) for g in groups + runs),
+                            # per species, for the per-species minimum (issue #31): the runs under way always count
+                            "left": [{"genus": g.get("genus"), "value": g.get("value")} for g in groups], "started": sorted(part)})
             judge = None
             for bid, r in bs.items():
                 rec = recs[bid]
@@ -14613,6 +14634,11 @@ class State:
         extra = lambda bid, rec: {"factor": 5 if footfalled.get(bid) == 0 else 1,
                                   "gravity": rec.get("gravity"), "atmosphere": rec.get("atmosphere")}
         bio_pending, seen_codex = [], self.codex_species_seen(id64)
+        # each species not started yet, for the per-species minimum (issue #31; page.js bioCounting, overlay.bio_counting):
+        # its genus, its bonus-free value (None: unpriced) and whether it is new to your codex here / anywhere
+        left_of = lambda bid, groups, started: [{"genus": g["genus"], "value": g.get("value"),
+                                                 "codex_new": codex_new(bid, [g]), "codex_galaxy": codex_galaxy(bid, [g])}
+                                                for g in groups if g["genus"] not in started]
         for bid, rec in bodies.items():
             n_sig = bio_signals.get(rec["name"], 0)
             partial = done.get(bid, {}).get("partial", {})
@@ -14640,6 +14666,7 @@ class State:
                 possible = with_codex_species(possible, seen_codex.get(bid))
                 val = sum((g.get("value") or 0) for g in groups) or None
                 bio_pending.append({"body": name_of(bid), "signals": n_left, "genera": None, "partial": partial, "potential": val,
+                                    "left": left_of(bid, groups, partial),
                                     "codex_new": codex_new(bid, groups), "codex_galaxy": codex_galaxy(bid, groups),
                                     "codex_names": codex_names(bid, groups, known_all if codex_galaxy(bid, groups) else known_codex),
                                     **codex_said(bid, groups, possible), "dist_ls": rec.get("dist_ls"), **place(bid), **extra(bid, rec)})
@@ -14649,6 +14676,7 @@ class State:
                 left_val = sum((g.get("value") or 0) for g in left_groups) or left_val
                 bio_pending.append({"body": name_of(bid), "signals": n_sig, "genera": sorted(left),
                                     "partial": partial, "potential": left_val, "codex_new": codex_new(bid, left_groups),
+                                    "left": left_of(bid, left_groups, partial),
                                     "codex_galaxy": codex_galaxy(bid, left_groups),
                                     "codex_names": codex_names(bid, left_groups, known_all if codex_galaxy(bid, left_groups) else known_codex),
                                     **codex_said(bid, left_groups), "dist_ls": rec.get("dist_ls"), **place(bid), **extra(bid, rec)})
@@ -26915,7 +26943,7 @@ def startup_notices(st, config_path):
 
 
 async def run(args, st):
-    global LIVE_DIRS, LEGACY_DIRS, UNSOLD_WARN, UNSOLD_URGENT, BIO_MIN, SOUNDS_DEFAULT, BODY_HIGHLIGHT, BIO_HIGHLIGHT, MAX_INCLUDE_BONUS, RADIUS_CHOICES, VOICE, VOICE_FALLBACK, BACKUP_DIR
+    global LIVE_DIRS, LEGACY_DIRS, UNSOLD_WARN, UNSOLD_URGENT, BIO_MIN, BIO_SPECIES_MIN, SOUNDS_DEFAULT, BODY_HIGHLIGHT, BIO_HIGHLIGHT, MAX_INCLUDE_BONUS, RADIUS_CHOICES, VOICE, VOICE_FALLBACK, BACKUP_DIR
     global SPEECH_STYLES, SPEECH_PROFANITY, SPEECH_NAMES, SPEECH_SPEED, SPEAK_BIO_SIGNALS, SPEAK_GEO_SIGNALS, SPEECH_PROFANITY_PCT, SPEAK_CODEX_SIGNALS
     global SPEAK_MAPPED, CODEX_INTERESTING
     global SPEECH_DANGER_BUSINESS, HIGH_GRAVITY, MODULE_WARN, BACKUP_KEEP, BACKUP_EVERY_DAYS
@@ -26926,6 +26954,7 @@ async def run(args, st):
     LIVE_DIRS = unique_dirs(d for d in st["live"] if os.path.isdir(d))
     LEGACY_DIRS = [d for d in st["legacy"] if os.path.isdir(d)]
     UNSOLD_WARN, UNSOLD_URGENT, BIO_MIN, SOUNDS_DEFAULT = st["unsold_warn"], st["unsold_urgent"], st["bio_min"], st["sounds"]
+    BIO_SPECIES_MIN = st["bio_species_min"]
     BODY_HIGHLIGHT, BIO_HIGHLIGHT, MAX_INCLUDE_BONUS = st["body_highlight"], st["bio_highlight"], st["max_include_bonus"]
     HIGH_GRAVITY, MODULE_WARN = st["high_gravity"], st["module_warn"]
     SURFACE_ALT, RIG_SPACING, SURFACE_MAP_MIN = st["surface_alt"], st["rig_spacing"], st["surface_map_min"]

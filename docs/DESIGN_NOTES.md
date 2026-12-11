@@ -512,8 +512,8 @@ upstream project's choices, not rules of the game.
   `route_next`, S9-S2), not the page's report: that one depends on each browser's thresholds (S23). The AI layer is
   off by default and sees only the read-only tools; hush and unhush are fixed commands, never AI tools.
 - **The voice's own questions follow the server's settings** (S14, S32, 2026-10-13). "Left behind nearby" keeps what
-  is over `body_highlight_level` and `bio_min` from ed_outrider.toml, not a browser's (the page's Left behind keeps
-  its own); the AI's left_behind tool filters nothing and gives the values. "How far today" counts the sessions that
+  is over `body_highlight_level` from ed_outrider.toml and the bio minimums the PC page shared (issue #31, 2026-12-11:
+  `State.bio_levels`, else the config's `bio_min` / `bio_species_min`); the AI's left_behind tool filters nothing and gives the values. "How far today" counts the sessions that
   ended since midnight on the server's clock (a Docker server's TZ, so set it there), one that began the evening
   before counted whole: History's sessions are the unit. "FSD injections" picks the three recipes by group and grade,
   so a learned recipe (S15) still answers; the material that runs out first is said only for a grade you can make at
@@ -947,10 +947,12 @@ upstream project's choices, not rules of the game.
   figure only from a window drawing now (it alone knows the game window's height). A panel's own text size lives in
   the layout beside its size (`text`, "" as all panels), not in an `[overlay]` list: it is per panel like the size,
   Settings and Arrange write the layout, and an old layout reads unchanged.
-- **The overlay uses the config's levels.** The panels are built on the server, which cannot see a browser's levels:
-  the system panel `body_highlight_level` and `bio_min`; the Target panel's body `high_gravity`; Now `body_highlight_level`,
-  `bio_min`, `high_gravity`, `codex_interesting`, `unsold_warn` and `unsold_urgent`; Bio signals `bio_min`,
-  `high_gravity` and `codex_interesting`. Now leaves out what only the page knows (the skip floor, the high-g approach
+- **The overlay uses the config's levels, but the bio minimums the PC page shares.** The panels are built on the
+  server, which cannot see a browser's levels: the system panel `body_highlight_level`; the Target panel's body
+  `high_gravity`; Now `body_highlight_level`, `high_gravity`, `codex_interesting`, `unsold_warn` and `unsold_urgent`;
+  Bio signals `high_gravity` and `codex_interesting`. The bio minimum and the per-species minimum are the ones the
+  desktop page sent (POST api/levels, `State.bio_levels`; issue #31, 2026-12-11: before, a minimum changed in Settings
+  never reached the overlay), else the config's `bio_min` / `bio_species_min`. Now leaves out what only the page knows (the skip floor, the high-g approach
   stakes, captions).
 - **The overlay copies some of the page's rules in Python:** Now's suggested order (`overlay.plan_items`; the page's
   `worthLeavingFor` + `planItems`, with the first stop you picked: `first` / `planFirstFor`; the order itself
@@ -2050,6 +2052,16 @@ the zoom factor. The browser's own zoom has no such problem (it changes the pixe
 the setting's hint points to it for scaling everything. The Now page's sizes, already set from the window's width,
 are scaled too: at 150 % a long system name there takes two lines. 150 % is the top: past it the header tiles cut
 most of their text.
+
+### The per-species bio minimum (issue #31, 2026-12-11)
+Zafford asked to skip cheap species. `bio_min` judges a body by the sum of its species left; the per-species minimum
+(`bio_species_min`, browser `bioSpeciesMinCfg`, 0 = off) leaves the species under it out first, so the body minimum
+judges what is left (page.js `bioCounting`, overlay.py `bio_counting`, the same rule; the server sends each species'
+value in `bio_pending[].left`, Left behind's `left`). Never skipped: a run under way, an unpriced species (unknown is
+not worthless), one new to your codex while codex finds count. A species not DSS'd yet is judged by its genus's guess
+("up to"). The sampling alerts ("only 2 small ones") already judged each species by itself against `bio_min`; with a
+species minimum they use it instead (`speciesLevel`), and off they stay as they were. Not per species: the arrival
+brief's "biology on A 1, up to …" and the approach card keep the body's whole guess.
 
 ## Known limits
 

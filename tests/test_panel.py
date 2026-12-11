@@ -203,6 +203,18 @@ class ShipPanel(unittest.TestCase):
         again = ed_outrider.State(self.db, self.j, types.SimpleNamespace(cached=lambda i: (None, None)), 25)
         self.assertEqual(again.levels["fuelJumps"], 4)                       # kept over a restart
 
+    def test_bio_minimums_shared_with_the_server(self):
+        """Issue #31: the PC page's bio minimum and per-species minimum reach the server (set_levels), and the overlay
+        and the voice's answers use them (bio_levels) over the config's; null is "the config's"."""
+        self.assertEqual(self.state.bio_levels(), (ed_outrider.BIO_MIN, ed_outrider.BIO_SPECIES_MIN))
+        self.assertTrue(self.state.set_levels({"bioMinCfg": 5_000_000, "bioSpeciesMinCfg": 2_000_000}))
+        self.assertEqual(self.state.bio_levels(), (5_000_000, 2_000_000))
+        self.assertTrue(self.state.set_levels({"bioMinCfg": None}))
+        self.assertEqual(self.state.bio_levels(), (ed_outrider.BIO_MIN, 2_000_000))
+        for bad in ({"bioMinCfg": "lots"}, {"bioSpeciesMinCfg": -1}, {"bioSpeciesMinCfg": True}):
+            self.assertFalse(self.state.set_levels(bad), bad)
+        self.assertEqual(self.state.payload()["defaults"]["bio_species_min"], ed_outrider.BIO_SPECIES_MIN)
+
     def test_levels_route(self):
         import asyncio
         from aiohttp.test_utils import TestClient, TestServer

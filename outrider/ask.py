@@ -429,16 +429,17 @@ LEFT_RADIUS = 100
 
 async def left_behind(get, limits=None):
     """The nearest one or two systems within LEFT_RADIUS ly with work worth going back for: bodies not found, planets
-    worth mapping and biology over `limits` (body, bio: the server's body_highlight_level and bio_min, never a
-    browser's: the page's Left behind keeps its own), what it is worth "up to"."""
+    worth mapping and biology over `limits` (body, bio, species: the server's body_highlight_level, and the bio minimums
+    as the PC page set them, State.bio_levels), what it is worth "up to"."""
     d = await tools.call("left_behind", {"radius_ly": LEFT_RADIUS}, get, 500)
     if d.get("error"):
         return d["error"]
-    body_min, bio_min = limits or (0, 0)
+    body_min, bio_min, species_min = (tuple(limits or ()) + (0, 0, 0))[:3]
     said = []
     for x in d.get("systems") or []:
         maps = [m for m in x.get("map") or [] if (m.get("adds") or 0) >= body_min]
-        bio = [b for b in x.get("bio") or [] if (b.get("up_to") or 0) >= bio_min]
+        bio = [b for b in (species_worth(b, species_min) for b in x.get("bio") or [])
+               if b["started"] or (b.get("up_to") or 0) >= bio_min]
         unfound = x.get("bodies_not_found") or 0
         if not (maps or bio or unfound):
             continue
@@ -455,9 +456,19 @@ async def left_behind(get, limits=None):
     return "Left behind nearby: " + said[0] + (" Then " + said[1] if len(said) > 1 else "")
 
 
+def species_worth(b, species_min):
+    """A left-behind body's bio with the species under `species_min` left out (issue #31): its `up_to` the rest's sum,
+    `started` whether a run is under way there (which always counts). Unchanged at 0, or without the species list."""
+    b = dict(b, started=bool(b.get("started")))
+    if not species_min or "species" not in b:
+        return b
+    keep = [s for s in b["species"] if s.get("up_to") is None or s["up_to"] >= species_min]
+    return dict(b, species=keep, up_to=sum(s.get("up_to") or 0 for s in keep))
+
+
 async def fixed_answer(command, get, rows=10, text="", limits=None):
     """The words for a fixed command (hush and unhush are the caller's: they change state, the tools cannot).
-    `limits`: (body, bio) credits, the server's thresholds for left_behind."""
+    `limits`: (body, bio, species) credits, the server's thresholds for left_behind (State.bio_levels for the bio ones)."""
     if command == "fsd_injection":
         return await fsd_injection(get, rows)
     if command == "travel_today":

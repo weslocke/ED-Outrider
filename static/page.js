@@ -6,7 +6,7 @@
 const SETTINGS_KEYS = ["alerts", "alertSound", "alertSpeak", "speech", "speechStyles", "speechMix", "speechNames", "chatterNames",
   "chatRead", "chatChannels", "chatHeader", "chatMuted", "speechSpeed",
   "speechProfanity", "speechProfanityPct", "speechDangerBusiness", "speechShift", "sayBio", "sayGeo", "sayCodex", "sayHazard",
-  "sayMapped", "honkAnnounce", "sound", "unsoldCfg", "highlightCfg", "bioMinCfg", "maxBonus", "codexNewCounts",
+  "sayMapped", "honkAnnounce", "sound", "unsoldCfg", "highlightCfg", "bioMinCfg", "bioSpeciesMinCfg", "maxBonus", "codexNewCounts",
   "highG", "streakCfg", "skipFloor", "sort", "sorts", "showVisited", "showExplored", "oneJump", "map",
   "log", "lbRadius", "fShowLost", "fWithin", "mHeld", "bioSort", "bState", "bDays", "hDays", "routineQuiet", "fuelJumps",
   "surfaceCfg", "moduleWarn", "tilesCollapsed", "highway", "miningRings", "mining"];
@@ -37,8 +37,9 @@ const textScale = () => { const v = store.get("textScale", 1); return TEXT_SCALE
 const tpx = n => Math.round(n * textScale());   // a canvas label's px at this device's text size
 // The warning levels a tablet takes from the PC (the author, 2026-11-09: the unsold levels set on the PC did not reach
 // the Ship page): a desktop page sends them to the server as it saves them (POST api/levels, data.levels), and a tablet
-// uses the server's over its own. Every other setting stays per device.
-const SHARED_LEVELS = ["unsoldCfg", "fuelJumps"];
+// uses the server's over its own. Every other setting stays per device. The bio minimums (issue #31) also reach the
+// overlay and the voice's answers on the server (State.bio_levels), which used the config's alone.
+const SHARED_LEVELS = ["unsoldCfg", "fuelJumps", "bioMinCfg", "bioSpeciesMinCfg"];
 function shareLevels(body) {
   if (TABLET || typeof fetch !== "function") return;
   fetch("api/levels", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => {});
@@ -1198,15 +1199,38 @@ function renderTilesLine() {
   setLive(el, tilesLineHtml());
   refocus("tilesLine", fk);
 }
-// Per-browser override of the bio threshold; null follows bio_min in ed_outrider.toml (reset = null).
+// Per-browser override of the bio threshold; null follows bio_min in ed_outrider.toml (reset = null). A tablet follows
+// the PC's (sharedLevel), as the overlay and the voice's answers do.
 let bioMinCfg = store.get("bioMinCfg", store.get("bioMin", null));
-const bioMinNow = () => bioMinCfg ?? (data && data.defaults && data.defaults.bio_min) ?? 10000000;
+const bioMinNow = () => sharedLevel("bioMinCfg", () => bioMinCfg) ?? (data && data.defaults && data.defaults.bio_min) ?? 10000000;
+// Issue #31 (Zafford): the per-species minimum, null following [defaults] bio_species_min; 0 is off. A species not
+// started that is worth less (and not new to your codex, when codex finds count) is skipped: bioCounting.
+let bioSpeciesMinCfg = store.get("bioSpeciesMinCfg", null);
+const bioSpeciesMinNow = () => { const v = Number(sharedLevel("bioSpeciesMinCfg", () => bioSpeciesMinCfg) ?? (data && data.defaults && data.defaults.bio_species_min) ?? 0);
+  return isFinite(v) && v > 0 ? v : 0; };
+// a single species' worth judged on its own (the sampling alerts' "small one"): the species minimum when set, else the
+// body's, as before it existed
+const speciesLevel = () => bioSpeciesMinNow() || bioMinNow();
+// a leaving summary's bio_pending entry with the species under the species minimum left out (overlay.bio_counting, the
+// same rule): the runs under way always count; potential becomes the counting species' sum (0 with none, null when
+// only unpriced ones count), genera the counting ones and the runs, the codex marks the counting ones'; skipped: how
+// many were left out. Unchanged with the minimum off or without the server's left list.
+function bioCounting(b) {
+  const min = bioSpeciesMinNow();
+  if (!min || !Array.isArray(b.left)) return b;
+  const keep = b.left.filter(u => u.value == null || u.value >= min || (codexNewCounts() && (u.codex_new || u.codex_galaxy)));
+  const known = keep.filter(u => u.value != null), names = new Set(keep.map(u => u.genus)), partial = b.partial || {};
+  return {...b, left: keep, skipped: b.left.length - keep.length,
+          potential: known.length ? known.reduce((n, u) => n + u.value, 0) : keep.length ? null : 0,
+          genera: b.genera == null ? b.genera : b.genera.filter(g => g in partial || names.has(g)),
+          codex_new: keep.some(u => u.codex_new), codex_galaxy: keep.some(u => u.codex_galaxy)};
+}
 function worthLeavingFor(l) {
   // The server lists everything unfinished; the page applies your exobiology threshold:
   // un-started bio only counts if a single body could pay over bioMin (started sampling always counts).
   if (!l) return null;
   // a body the rules cannot price (potential null) is kept: unknown is not the same as worthless
-  const bio = l.bio_pending.filter(b => Object.keys(b.partial || {}).length || b.potential == null || b.potential >= bioMinNow()
+  const bio = l.bio_pending.map(bioCounting).filter(b => Object.keys(b.partial || {}).length || b.potential == null || b.potential >= bioMinNow()
     || (codexNewCounts() && b.codex_new));   // a species new to your codex here is worth stopping for (vouchers)
   // mapping only counts when it would add at least the green-row level (bonus-free, like the highlight),
   // or the body is special: a first-discovered / first-map ELW, water world, ammonia world or terraformable.
@@ -1460,8 +1484,9 @@ function checklistHtml(l) {
   const smallMaps = (l.unmapped || []).length - w.maps.length - byOthers;
   const why = [byOthers ? `${byOthers} mapped by others` : "", smallMaps ? `${smallMaps} small, under your ${credits(hlLevel("body"))} level` : ""].filter(Boolean).join(" · ");
   if (!w.maps.length) items.push(item(true, "no mapping worth doing" + (why ? ` <span class="unk">(${why})</span>` : "")));
-  const smallBio = l.bio_pending.length - w.bio_pending.length;
-  if (!w.bio_pending.length) items.push(item(true, "no bio worth sampling" + (smallBio ? ` <span class="unk">(${smallBio} under your ${credits(bioMinNow())} threshold)</span>` : "")));
+  const smallBio = l.bio_pending.length - w.bio_pending.length, sMin = bioSpeciesMinNow();
+  if (!w.bio_pending.length) items.push(item(true, "no bio worth sampling" + (smallBio ? ` <span class="unk">(${smallBio} under your ${credits(bioMinNow())} threshold` +
+    `${sMin ? ` or with only species under ${credits(sMin)}` : ""})</span>` : "")));
   return `<ul class="checklist">${items.join("")}</ul>`;
 }
 // ---- on-body strip: what is left to sample on the body you are standing on (landed, SRV, on foot) ----
@@ -1493,7 +1518,7 @@ async function loadOnBody() {
 // a run in progress on another body: the first Log of a new species here discards it. Only at 2 of 3, or a run worth
 // your bio threshold, so a 1 of 3 you dropped on purpose does not nag.
 function elsewhereText(e) {
-  if (!e || !e.species || !(e.samples === 2 || (e.value || 0) >= bioMinNow())) return "";
+  if (!e || !e.species || !(e.samples === 2 || (e.value || 0) >= speciesLevel())) return "";
   return `In progress elsewhere: ${e.species} ${e.samples}/3 on ${e.body || "another body"}${e.system ? ` (${e.system})` : ""}. A new species discards it.`;
 }
 // what a sample run pays, known from sample 1 (S62): "1.0M (×5: 5.0M)" with the first footfall bonus, else "1.0M"; `value`
@@ -4608,7 +4633,7 @@ function leftBodyText(m) {
   const parts = Object.entries(m.partial || {}).map(([g, n]) => `${g} ${n} of 3`);
   if (m.touched) {
     for (const u of m.untouched || [])
-      if (u.value == null || u.value >= bioMinNow()) parts.push(`${u.genus} untouched${u.value ? `, up to ${credits(u.value * (m.factor || 1))}` : ""}`);
+      if (u.value == null || u.value >= speciesLevel()) parts.push(`${u.genus} untouched${u.value ? `, up to ${credits(u.value * (m.factor || 1))}` : ""}`);
     if (m.unidentified) parts.push(`${m.unidentified} signal${m.unidentified === 1 ? "" : "s"} not identified`);
   }
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}` : parts[0] || "";
@@ -4618,7 +4643,7 @@ function leftBodyText(m) {
 // signals no DSS has named (unidentified) are always left, whatever they turn out to be
 function bioLeftText(m) {
   const all = [...Object.keys(m.partial || {}).map(g => ({genus: g, value: null, started: true})), ...(m.untouched || [])];
-  const big = all.filter(u => u.started || u.value == null || u.value >= bioMinNow()), small = all.length - big.length;
+  const big = all.filter(u => u.started || u.value == null || u.value >= speciesLevel()), small = all.length - big.length;
   const names = big.map(u => u.genus);
   if (m.unidentified > 0) names.push(`${m.unidentified} more signal${m.unidentified === 1 ? "" : "s"} not identified`);
   if (!names.length) return small ? `only ${small} small one${small === 1 ? "" : "s"}` : "";
@@ -7122,7 +7147,11 @@ async function loadLeft() {
 // a Left behind row's mapping and biology over your levels, and what they pay together (the table's Worth, the Map's
 // "work left" colouring)
 function leftWorth(r) {
-  const maps = r.maps.filter(m => m.increment >= hlLevel("body")), bio = r.bio.filter(b => b.value >= bioMinNow());
+  // the per-species minimum first (issue #31): a body's species under it left out of its value, its runs under way kept
+  const min = bioSpeciesMinNow();
+  const counted = r.bio.map(b => !min || !Array.isArray(b.left) ? b : (k => ({...b, left: k, value: k.reduce((n, u) => n + (u.value || 0), 0),
+    genera: b.genera == null || (b.started || []).length ? b.genera : b.genera.filter(g => k.some(u => u.genus === g))}))(b.left.filter(u => u.value == null || u.value >= min)));
+  const maps = r.maps.filter(m => m.increment >= hlLevel("body")), bio = counted.filter(b => (min && (b.started || []).length) || b.value >= bioMinNow());
   return {maps, bio, worth: maps.reduce((n, m) => n + m.increment, 0) + bio.reduce((n, b) => n + b.value, 0)};
 }
 function renderLeft() {
@@ -11932,7 +11961,7 @@ function onData() {
     woke = false;
     runId = data.run_id; lastSeq = data.target ? data.target.seq : 0;
     const df = data.defaults || {};
-    showBioMin();
+    showBioMin(); showBioSpeciesMin();
     showHl(); showMaxBonus(); fillThresholds(); showHighG(); showModWarn(); showFuelJumps();
     if (store.get("sound", null) === null && df.sounds != null) { soundOn = !!df.sounds; drawSoundBtn(); }
     lastArrival = data.arrival ? data.arrival.seq : 0;
@@ -15785,6 +15814,14 @@ bioMinEl.onchange = () => {
   bioMinCfg = bioMinEl.value.trim() === "" || !isFinite(v) || v < 0 ? null : Math.round(v);
   store.set("bioMinCfg", bioMinCfg); showBioMin(); render();
 };
+const bioSpeciesMinEl = document.getElementById("bioSpeciesMin");
+function showBioSpeciesMin() { bioSpeciesMinEl.value = bioSpeciesMinCfg ?? ""; bioSpeciesMinEl.placeholder = bioSpeciesMinNow(); }
+showBioSpeciesMin();
+bioSpeciesMinEl.onchange = () => {
+  const v = Number(bioSpeciesMinEl.value);
+  bioSpeciesMinCfg = bioSpeciesMinEl.value.trim() === "" || !isFinite(v) || v < 0 ? null : Math.round(v);
+  store.set("bioSpeciesMinCfg", bioSpeciesMinCfg); showBioSpeciesMin(); render();
+};
 document.querySelectorAll("[data-reset]").forEach(r => r.onclick = e => {
   e.preventDefault();   // the link sits inside a <label>: don't let the click also toggle or focus its input
   const id = r.dataset.reset;
@@ -15794,7 +15831,8 @@ document.querySelectorAll("[data-reset]").forEach(r => r.onclick = e => {
   }
   else if (id === "maxBonus") { maxBonusCfg = null; store.set("maxBonus", null); showMaxBonus(); renderHere(); }
   else if (id === "hlBody" || id === "hlBio") { hlCfg[id === "hlBody" ? "body" : "bio"] = null; store.set("highlightCfg", hlCfg); showHl(); renderHere(); }
-  else if (id === "bioMin") { bioMinCfg = null; store.set("bioMinCfg", null); showBioMin(); }
+  else if (id === "bioMin") { bioMinCfg = null; store.set("bioMinCfg", null); showBioMin(); if (data) render(); }
+  else if (id === "bioSpeciesMin") { bioSpeciesMinCfg = null; store.set("bioSpeciesMinCfg", null); showBioSpeciesMin(); if (data) render(); }
   else if (id === "highG") { store.set("highG", null); showHighG(); renderHere(); }
   else if (id === "moduleWarn") { store.set("moduleWarn", null); showModWarn(); }
   else if (id === "fuelJumps") { store.set("fuelJumps", null); showFuelJumps(); if (data) render(); }

@@ -2,6 +2,29 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-11 · Issue #31: a per-species bio minimum, and the bio minimums shared with the server
+Zafford asked to skip cheap species. `bio_min` judged a body by the sum of its species left, so three 4M species
+made a 12M body worth a stop, and the species named on Now and in the order included the cheap ones.
+- **The setting:** Settings → Worth stopping for, "Exobiology: skip a species worth under" (`#bioSpeciesMin`, browser
+  `bioSpeciesMinCfg` in `SETTINGS_KEYS`/`BROWSER_SETTINGS`, `[defaults] bio_species_min`, 0 = off, `CONFIG_RANGES`
+  0 to 1,000,000,000 cr).
+- **The rule** (page.js `bioCounting` in `worthLeavingFor`, overlay.py `bio_counting` in `plan_items`; the same):
+  species under it are left out of a body before `bio_min` judges it; a run under way, an unpriced species and one new
+  to your codex (codex finds count) are never skipped. Now's next stop, the suggested order, the leaving warning and
+  Here's to-do line name only the counting ones. Left behind (`leftWorth`, the voice's `ask.left_behind`) the same.
+  The sampling alerts' "small one" (`bioLeftText`, `leftBodyText`, `elsewhereText`) judge by it when set
+  (`speciesLevel`), by `bio_min` as before when off. The overlay's Bio signals mutes a skipped species.
+- **The server:** `bio_pending[].left` (each species not started: genus, bonus-free value, codex marks) and Left
+  behind's `left`/`started` (`tools.left_behind` passes them on as `species`/`started`).
+- **Shared minimums:** `bioMinCfg` and `bioSpeciesMinCfg` join `SHARED_LEVELS` (POST api/levels): tablets follow the
+  PC page, and the overlay and the voice's answers use them (`State.bio_levels`) where they read the config's
+  `bio_min` alone (a minimum changed in Settings never reached them). The bio minimum's reset now redraws.
+- Tests: `test_bio_pending_lists_each_species_value`, `test_bio_minimums_shared_with_the_server`,
+  `test_left_behind_per_species_minimum`, `test_left_behind_species_values`, overlay
+  `test_species_minimum_in_the_plan` / `BioPanel.test_species_minimum`, page unit "issue #31". Checked on a copy of
+  the author's database (Smojooe CJ-B c13-24: A 1 c up to 142.5M → 114.0M at 5M). Docs: exploration.md, settings.md,
+  overlay.md, voice-and-alerts.md, DESIGN_NOTES, AGENT_GUIDE, whats-new.md.
+
 ## 2026-12-06 · Text size: a per-device setting for the font size
 AivarasAK (Discussion #2) asked how to change the font size: there was nothing but the browser's zoom.
 - **The setting:** Settings > Display "Text size on this device" (`#textScale`) and the tablet sheet's Text size

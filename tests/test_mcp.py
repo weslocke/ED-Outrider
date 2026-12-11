@@ -193,6 +193,19 @@ class Registry(unittest.TestCase):
                          ([{"body": "B 1", "up_to": 19_000_000}, {"body": "B 2", "up_to": 0}],
                           {"body": "B 3", "type": "Water world", "adds": 700_000}, 19_701_200, 2, False))
 
+    def test_left_behind_species_values(self):
+        """Issue #31: each species' own value and the runs under way are passed on, for the per-species minimum."""
+        left = {"systems": [{"name": "Back", "distance": 4.0, "unfound": 0, "maps_total": 0, "maps": [],
+                             "bio": [{"body": "B 1", "genera": ["Stratum"], "value": 19_000_000,
+                                      "left": [{"genus": "Stratum", "value": 19_000_000}]},
+                                     {"body": "B 2", "genera": None, "signals": 1, "value": 0, "left": [], "started": ["Bacterium"]}]}]}
+
+        async def get(path, params):
+            return left
+        x = asyncio.run(tools.call("left_behind", {}, get))["systems"][0]
+        self.assertEqual(x["bio"], [{"body": "B 1", "up_to": 19_000_000, "species": [{"genus": "Stratum", "up_to": 19_000_000}]},
+                                    {"body": "B 2", "up_to": 0, "started": ["Bacterium"]}])
+
     def test_lists_are_capped_and_arguments_clamped(self):
         calls = []
         lb = asyncio.run(tools.call("left_behind", {"radius_ly": 9000}, fake_get(calls), rows=10))

@@ -851,6 +851,33 @@ t("a trade route's heading keeps its start once the first stops scroll out of th
   const html = ev(`tradeHeadHtml({route: {from: "Start", count: 16, at: 12, options: {station: "First Port"}, systems: [{i: 2, station: "Third Port", cumulative: 5}]}})`);
   assert.ok(html.includes("Trade route from First Port"), html);
 });
+t("issue #31: the per-species minimum skips cheap species before the body minimum judges a body", () => {
+  const out = JSON.parse(ev(`(() => { const was = [bioSpeciesMinCfg, bioMinCfg], o = {};
+    const small = {body: "C 1", signals: 3, genera: ["Bacterium", "Fungoida", "Tussock"], partial: {}, potential: 12000000,
+                   left: [{genus: "Bacterium", value: 4000000}, {genus: "Fungoida", value: 4000000}, {genus: "Tussock", value: 4000000}]};
+    const mixed = {body: "C 2", signals: 2, genera: ["Stratum", "Bacterium"], partial: {}, potential: 20000000,
+                   left: [{genus: "Stratum", value: 19000000}, {genus: "Bacterium", value: 1000000}]};
+    const run = {body: "C 3", signals: 2, genera: ["Osseus", "Bacterium"], partial: {Osseus: 1}, potential: 1000000, left: [{genus: "Bacterium", value: 1000000}]};
+    const old = {body: "C 4", signals: 1, genera: ["Stratum"], partial: {}, potential: 19000000};   // an older server: no left
+    const l = {bio_pending: [small, mixed, run, old], unmapped: []};
+    const left = {body: "C 2", partial: {}, untouched: [{genus: "Bacterium", value: 1000000}, {genus: "Tussock", value: 6000000}], unidentified: 0};
+    try {
+      bioMinCfg = 10000000; bioSpeciesMinCfg = null;
+      o.off = [worthLeavingFor(l).bio_pending.map(b => b.body), bioLeftText(left)];
+      bioSpeciesMinCfg = 5000000;
+      const w = worthLeavingFor(l);
+      o.on = [w.bio_pending.map(b => b.body), w.bio_pending[0].genera, w.bio_pending[0].potential, w.bio_pending[0].skipped,
+              bioLeftText(left), bioLeftText({...left, untouched: [left.untouched[0]]})];
+      o.same = bioCounting(old) === old;
+      o.leftRow = leftWorth({maps: [], bio: [{body: "C 1", genera: ["Bacterium", "Fungoida"], value: 12000000, left: small.left.slice(0, 2).concat([{genus: "Stratum", value: 4000000}])},
+                                             {body: "C 2", genera: ["Stratum", "Bacterium"], value: 20000000, left: mixed.left}]}).bio.map(b => [b.body, b.value, b.genera]);
+      return JSON.stringify(o);
+    } finally { [bioSpeciesMinCfg, bioMinCfg] = was; } })()`));
+  assert.deepStrictEqual(out, {
+    off: [["C 1", "C 2", "C 3", "C 4"], "only 2 small ones"],          // the body minimum judges each species, as before (6M < 10M)
+    on: [["C 2", "C 3", "C 4"], ["Stratum"], 19000000, 1, "Tussock, plus 1 small one", "only 1 small one"],
+    same: true, leftRow: [["C 2", 19000000, ["Stratum"]]]});
+});
 t("the system map's stop: the dot only before a figure", () => {
   eq(`[sysWhy({kind: "bio", b: {signals: 3, potential: null}})[0], sysWhy({kind: "bio", b: {signals: 3, potential: 900000, bio_left: 1}})[0]]`, ["bio 3", "bio 3 ·"]);
 });

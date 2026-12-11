@@ -289,6 +289,26 @@ class Phrases(unittest.TestCase):
         left["systems"] = left["systems"][:1]
         self.assertEqual(go((500_000, 10_000_000)), "Nothing worth going back for within 100 light years.")
 
+    def test_left_behind_per_species_minimum(self):
+        """Issue #31: with a per-species minimum, a body's species under it are left out of what it could pay before the
+        bio minimum is applied; a run under way keeps the body; 0 (or no species list) changes nothing."""
+        left = {"systems": [
+            {"name": "Small Ones", "distance": 2.0, "unfound": 0, "maps": [], "maps_total": 0,
+             "bio": [{"body": "1", "value": 12_000_000, "left": [{"genus": "Bacterium", "value": 4_000_000},
+                                                                {"genus": "Fungoida", "value": 4_000_000},
+                                                                {"genus": "Tussock", "value": 4_000_000}]}]},
+            {"name": "Started", "distance": 3.0, "unfound": 0, "maps": [], "maps_total": 0,
+             "bio": [{"body": "2", "genera": ["Stratum", "1 more signal"], "value": 1_000_000, "started": ["Stratum"],
+                      "left": [{"genus": "Bacterium", "value": 1_000_000}]}]}]}
+
+        async def get(path, params):
+            return left
+        go = lambda limits: asyncio.run(ask.fixed_answer("left_behind", get, limits=limits))   # noqa: E731
+        self.assertTrue(go((500_000, 10_000_000, 0)).startswith("Left behind nearby: Small Ones"))   # 12M as a body
+        self.assertEqual(go((500_000, 10_000_000, 5_000_000)),
+                         "Left behind nearby: Started, 3.0 light years: biology on 2.")                # each under 5M
+        self.assertEqual(ask.species_worth({"body": "1", "up_to": 9}, 5), {"body": "1", "up_to": 9, "started": False})
+
     def test_settings(self):
         with contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(ask.assistant_settings({}), ask.ASSISTANT)

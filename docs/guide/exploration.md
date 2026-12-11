@@ -155,6 +155,12 @@ not promises. Where they show, and how a finished species looks, is under [Here]
   can differ.
 - **Showing less:** ⚙ Settings → Display can leave out of Here's bio column the species you have finished and the
   bodies with few signals, and show each species' colour word in that colour ("Red" in red; this device).
+- **What is worth stopping for:** ⚙ Settings → Worth stopping for has two levels, both before the first-footfall bonus.
+  The **bio minimum** (10M by default) is what a body's species left to sample must add up to. **Skip a species worth
+  under** (off by default) leaves the cheaper species out first: they are not counted in what a body could pay, Now's
+  next stop and the suggested order do not name them, and a body is done once only they are left. A species you have
+  started, one the rules cannot price, or one new to your codex (when codex finds count) is never skipped. The overlay,
+  the voice's answers and the tablets follow the two levels set on the PC's page.
 
 <a id="-star-and-planet-types-new-to-your-codex"></a>
 

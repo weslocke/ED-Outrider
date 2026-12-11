@@ -734,6 +734,32 @@ class NowPanel(unittest.TestCase):
         self.assertEqual([O.ls_short(x) for x in [0.4, 443, 999.4, 999.6, 1517, 1250, 9949, 9951, 33_400, 999_400, 999_600, 1_250_000]],
                          ["0 ls", "443 ls", "999 ls", "1k ls", "1.5k ls", "1.3k ls", "9.9k ls", "10k ls", "33k ls", "999k ls", "1M ls", "1.3M ls"])
 
+    def test_species_minimum_in_the_plan(self):
+        """Issue #31 (page.js bioCounting, the same rule): species under species_min are left out of a body before
+        bio_min judges it; a run under way, an unpriced species and one new to your codex always count."""
+        leaving = {"honked": True, "unscanned": 0, "bio_pending": [
+            {"body": "C 1", "signals": 3, "genera": ["Bacterium", "Fungoida", "Tussock"], "partial": {}, "potential": 12_000_000,
+             "factor": 1, "dist_ls": 10, "left": [{"genus": g, "value": 4_000_000} for g in ("Bacterium", "Fungoida", "Tussock")]},
+            {"body": "C 2", "signals": 2, "genera": ["Stratum", "Bacterium"], "partial": {}, "potential": 20_000_000, "factor": 1,
+             "dist_ls": 20, "left": [{"genus": "Stratum", "value": 19_000_000}, {"genus": "Bacterium", "value": 1_000_000}]},
+            {"body": "C 3", "signals": 2, "genera": ["Osseus", "Bacterium"], "partial": {"Osseus": 1}, "potential": 1_000_000,
+             "factor": 1, "dist_ls": 30, "left": [{"genus": "Bacterium", "value": 1_000_000}]},
+            {"body": "C 4", "signals": 1, "genera": ["Fonticulua"], "partial": {}, "potential": 1_500_000, "factor": 1, "dist_ls": 40,
+             "codex_new": True, "left": [{"genus": "Fonticulua", "value": 1_500_000, "codex_new": True}]},
+            {"body": "C 5", "signals": 1, "genera": None, "partial": {}, "potential": None, "factor": 1, "dist_ls": 50,
+             "left": [{"genus": "Aleoida", "value": None}]}], "unmapped": []}
+        bodies = lambda **kw: [it["body"] for it in O.plan_items(leaving, 500_000, 10_000_000, memo=None, **kw)]
+        self.assertEqual(bodies(), ["C 1", "C 2", "C 3", "C 4", "C 5"])
+        self.assertEqual(bodies(species_min=5_000_000), ["C 2", "C 3", "C 4", "C 5"])    # C 1's three 4M ones skipped
+        self.assertEqual(bodies(species_min=5_000_000, codex=False), ["C 2", "C 3", "C 5"])
+        c2 = O.bio_counting(leaving["bio_pending"][1], 5_000_000)
+        self.assertEqual((c2["potential"], c2["genera"], c2["skipped"]), (19_000_000, ["Stratum"], 1))
+        c3 = O.bio_counting(leaving["bio_pending"][2], 5_000_000)
+        self.assertEqual((c3["potential"], c3["genera"], c3["skipped"]), (0, ["Osseus"], 1))   # the run keeps it
+        self.assertIs(O.bio_counting(leaving["bio_pending"][0], 0), leaving["bio_pending"][0])
+        old = {"body": "x", "potential": 1}                                        # no `left` (an older server): as it is
+        self.assertIs(O.bio_counting(old, 5_000_000), old)
+
     def test_plan_as_the_page(self):
         plan = O.plan_items(LEAVING, 500_000, 10_000_000)
         self.assertEqual([(it["kind"], it["body"]) for it in plan],
@@ -922,6 +948,16 @@ class BioPanel(unittest.TestCase):
                          [("C 1", "todo"), ("B 1", "todo"), ("A 4", "under"), ("A 1", "done")])   # worth it, under, done
         self.assertEqual(tot, {"signals": 6, "done": 1, "left": 26_500_000, "under": 1})
         self.assertEqual([b["state"] for b in O.bio_blocks(BIO_DETAIL, bio_min=500_000)[0]], ["todo", "todo", "todo", "done"])
+
+    def test_species_minimum(self):
+        """Issue #31: a species not started that is worth less than species_min is muted and left out of what its
+        body could pay; at 0 nothing changes."""
+        state = lambda **kw: {b["name"]: b["state"] for b in O.bio_blocks(BIO_DETAIL, bio_min=500_000, **kw)[0]}
+        self.assertEqual(state(species_min=0)["A 4"], "todo")
+        self.assertEqual(state(species_min=2_000_000)["A 4"], "under")             # its only species, 1M, is skipped
+        self.assertEqual(state(species_min=2_000_000)["B 1"], "todo")              # a run under way
+        rows = next(b for b in O.bio_blocks(BIO_DETAIL, bio_min=500_000, species_min=2_000_000)[0] if b["name"] == "A 4")["rows"]
+        self.assertEqual(rows[1]["left"][0], ("   ? Bacterium Acies", "muted"))                 # not DSS'd: a guess
 
     def test_panel(self):
         pal = O.palette()

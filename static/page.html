@@ -805,6 +805,9 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <label data-find="defaults.bio_min" class="mod">Exobiology: only count a body as unfinished if it could pay over
         <input type="number" id="bioMin" min="0" step="1000000" style="width:9em"> cr<span class="reset" data-reset="bioMin">reset</span>
         <span class="hint">straight Vista Genomics payout, no first-log bonus; sampling you have already started always counts; a body the rules cannot price always counts</span></label>
+      <label data-find="defaults.bio_species_min" class="mod">Exobiology: skip a species worth under
+        <input type="number" id="bioSpeciesMin" min="0" step="500000" style="width:9em"> cr<span class="reset" data-reset="bioSpeciesMin">reset</span>
+        <span class="hint">0 samples everything. A skipped species is left out of what a body could pay, of Now's next stops, the suggested order and the leaving warnings, and a body is done once only skipped ones are left. No first-log bonus; a species you have started, one the rules cannot price, or one new to your codex (when codex finds count) is never skipped. The overlay, the voice's answers and the tablets follow this PC's two values</span></label>
       <div class="hint" id="bioRules"></div>
       <label data-find="defaults.codex_interesting" class="mod"><input type="checkbox" id="codexNewCounts"> Codex finds count: a body whose likeliest species is new to your codex in this region (✦) is worth stopping for whatever its value (Now's next stops, the leaving warnings; [defaults] codex_interesting)
         <span class="hint">codex entries earn vouchers and are per region and per colour variant; where the colour can be told (the surface materials, or the parent star once every star in the system is known and agrees) a new colour of a logged species is flagged too, otherwise only a new species is</span></label>

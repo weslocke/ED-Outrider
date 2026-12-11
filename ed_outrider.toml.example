@@ -92,6 +92,7 @@
 # unsold_warn = 50000000      # amber "worth selling soon": credits of unsold data on board
 # unsold_urgent = 250000000   # red "go sell"
 # bio_min = 10000000          # a body only counts as unfinished bio if a single body could pay over this
+# bio_species_min = 0         # a species worth less than this is skipped (0 = sample everything)
 # sounds = true               # target sounds on by default (the browser still needs one click to allow audio)
 # body_highlight_level = 500000      # Here: a body's row turns green when its scan + map data pays this much
 #                                    # (straight Universal Cartographics value: no first-discovery,

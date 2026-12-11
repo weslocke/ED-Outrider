@@ -26,7 +26,8 @@ In supercruise, each body worth your time, numbered in the suggested order as on
 - **Then** the valuable bodies you have finished (MAPPED, SAMPLED), and curiosities on an "Also here" line.
 - **The foot:** what is left in the whole system, and how many bodies are under your levels.
 - A body you have not scanned yet (known to Spansh only) is listed unnumbered after the stops.
-- It uses the levels in your config (`body_highlight_level`, `bio_min`), as Here's to-do line does.
+- It uses your config's `body_highlight_level`, and the bio minimum and per-species minimum as the PC's page set
+  them (else the config's `bio_min`, `bio_species_min`), as Here's to-do line does.
 
 ### The Target panel
 
@@ -144,8 +145,9 @@ Optional: the page's Now view in a few lines, anywhere in the system (by default
 
 Optional: every body in the system with bio signals, whether it meets your levels or not.
 
-- **Worth it** (over `bio_min`, a run started, new to your codex, or not priced yet): in bright colours. The rest are
-  muted, and the finished ones carry a green ✓.
+- **Worth it** (over the bio minimum, a run started, new to your codex, or not priced yet): in bright colours. The rest
+  are muted, and the finished ones carry a green ✓. With a per-species minimum, a species under it is muted and not
+  counted in what its body could pay.
 - **Under each body, each species:** sampled ✓ with its colour, a run under way ("2/3"), lost, or not started with its
   likeliest species, codex mark and value. Signals the DSS has not named yet show what they could be.
 - **The foot** says how many are sampled, what is left and how many bodies are under your level.

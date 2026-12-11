@@ -735,8 +735,8 @@ at start).
 - **how far today:** jumps, light years, first discoveries, maps and samples since midnight; "how far this session" for
   the latest session.
 - **this body:** the body you are on, fly near or have targeted: its type, gravity, value, biology and geology.
-- **left behind:** the nearest one or two systems within 100 ly with work over your `body_highlight_level` and
-  `bio_min`.
+- **left behind:** the nearest one or two systems within 100 ly with work over your `body_highlight_level` and your
+  bio minimums (as the PC's page set them; species under the per-species minimum left out).
 - **bookmark this system** (any words after it are its note: "bookmark this system ringed water world") and **remove
   the bookmark**.
 - **say that again:** the last line, again, in the window that speaks.

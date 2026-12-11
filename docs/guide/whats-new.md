@@ -13,6 +13,11 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 ## Next release · not released yet
 
+- **Skip cheap species** (Zafford's idea, #31): Settings → Worth stopping for → "skip a species worth under" leaves
+  species below your level out of what a body is worth, out of Now's next stop and the suggested order, and a body is
+  done once only those are left. Off by default. Species you have started or that are new to your codex still count.
+- **The overlay and the voice follow your bio levels:** the bio minimums set in Settings now reach the in-game overlay,
+  the voice's "left behind" answer and the tablets. Before, those used the config file's value only.
 - **Text size** (AivarasAK's question): Settings > Display has a Text size from 80 % to 150 %, for this device only;
   on the tablet it is in the ⚙ sheet. It makes the text bigger and keeps the layout, the maps' labels included.
   To make everything bigger, the browser's own zoom (Ctrl + and Ctrl −) still works too.

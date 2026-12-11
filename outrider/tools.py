@@ -322,8 +322,11 @@ async def left_behind(get, args, rows):
     xs = []
     for x in d.get("systems") or []:
         # S14: the values /api/left carries per item, passed on (the voice filters them at the server's thresholds)
-        bio = [{"body": b.get("body"), "up_to": b.get("value") or 0} if isinstance(b, dict) else {"body": b, "up_to": 0}
-               for b in x.get("bio") or []]
+        # each species' own value too (issue #31: the voice's per-species minimum), the runs under way named apart
+        bio = [{"body": b.get("body"), "up_to": b.get("value") or 0,
+                **({"species": [{"genus": s.get("genus"), "up_to": s.get("value")} for s in b["left"]]} if b.get("left") else {}),
+                **({"started": b["started"]} if b.get("started") else {})}
+               if isinstance(b, dict) else {"body": b, "up_to": 0} for b in x.get("bio") or []]
         maps = [{"body": m.get("body"), "type": m.get("subtype"), "adds": m.get("increment") or 0}
                 for m in x.get("maps") or [] if isinstance(m, dict)]
         xs.append({"name": x.get("name"), "distance_ly": rnd(x.get("distance"), 1), "bodies_not_found": x.get("unfound") or None,

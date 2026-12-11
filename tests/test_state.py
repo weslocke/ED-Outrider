@@ -2548,6 +2548,23 @@ class BatchBState(unittest.TestCase):
             left = {r["id"]: r for r in self.state.left_behind(100)["systems"]}
         self.assertEqual([(b["body"], b["genera"]) for b in left["1"]["bio"]], [("A 4", ["Bacterium"])])
 
+    def test_bio_pending_lists_each_species_value(self):
+        """Issue #31 (Zafford): the per-species minimum needs each species still to start, with its own bonus-free value
+        and codex marks (`left`); a run under way is not in it (it always counts)."""
+        voice_sampling_body(self)                                      # A 4: Stratum and Bacterium, no samples
+        cand = {c["genus"]: c["value"] for c in self.CANDS}
+        pending = lambda: next(p for p in self.state.leaving_summary(1)["bio_pending"] if p["body"] == "A 4")
+        with unittest.mock.patch.object(outrider.bio, "predict", return_value=self.CANDS):
+            b = pending()
+            self.assertEqual(sorted((u["genus"], u["value"]) for u in b["left"]),
+                             [("Bacterium", cand["Bacterium"]), ("Stratum", cand["Stratum"])])
+            self.assertEqual(b["potential"], sum(u["value"] for u in b["left"]))
+            self.assertTrue(all({"codex_new", "codex_galaxy"} <= set(u) for u in b["left"]))
+            voice_organic(self, "2026-01-01T00:04:00Z", "Log", "Bacterium Aurasus", "Bacterium")
+            self.db.commit()
+            b = pending()
+        self.assertEqual((b["partial"], [u["genus"] for u in b["left"]]), ({"Bacterium": 1}, ["Stratum"]))
+
     def test_a_run_under_way_with_no_signal_count_is_pending(self):
         """Complete review 2026-10-30: the leaving summary looked only at bodies with your own signal count or DSS, so a
         run under way on a body picked from Spansh's counts (no FSS, no DSS) was left out and the summary said clean."""
