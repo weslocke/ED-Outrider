@@ -5598,6 +5598,42 @@
     "{species}, {value} credits! This deserves a feast of heart of targ!"
    ]
   },
+  "bio_done_enough": {
+   "klingon": [
+    "{species} taken! {value} credits! Only {left} remain. Prey unworthy of a warrior. We leave!",
+    "{name}, {species} is ours! {value} credits! The rest is {left}. Let them be. Onward!",
+    "A trophy! {species}, {value} credits. Only {left} left. No honour in that hunt.",
+    "{species} falls! {value} credits! {left} left. Weaklings. To the ship!",
+    "{species}, {value} credits! All that remains is {left}. Beneath us. We move on!",
+    "Victory! {species} for {value} credits. Only {left} left here. Find worthier prey!",
+    "{name}! {species}, {value} credits! {left} left. Leave them to the scavengers!",
+    "{species} is conquered. {value} credits. Only {left} remain. Today is not their day to die.",
+    "Three strikes! {species}, {value} credits. {left} left. A warrior does not stoop. Onward!",
+    "{species}, {value} credits! Only {left} left. Not worth the blade. To the next world!",
+    "Glory! {species} for {value} credits! The rest is {left}. Let them hide.",
+    "{name}, {species} is taken! {value} credits! Only {left} left. We hunt elsewhere!",
+    "{species} done! {value} credits! {left} left. Petty prey. Lift off!",
+    "Qapla'! {species}, {value} credits! Only {left} remain. No glory there!",
+    "{species}, {value} credits! All that is left is {left}. We do not waste our strength!"
+   ],
+   "klingon_profane": [
+    "{species} taken! {value} credits! Only {left} remain. Damn weak prey. We leave!",
+    "{name}, {species} is ours! {value} credits! The rest is {left}. To hell with them!",
+    "A trophy! {species}, {value} credits. Only {left} left. No damn honour in that.",
+    "{species} falls! {value} credits! {left} left. Bloody weaklings. To the ship!",
+    "{species}, {value} credits! All that remains is {left}. Beneath us, damn it. Onward!",
+    "Victory! {species} for {value} credits. Only {left} left. Find worthier prey, damn it!",
+    "{name}! {species}, {value} credits! {left} left. Let the bloody scavengers have them!",
+    "{species} is conquered. {value} credits. Only {left} remain. Not worth a damn.",
+    "Three strikes! {species}, {value} credits. {left} left. A warrior does not stoop to that crap!",
+    "{species}, {value} credits! Only {left} left. Not worth the damn blade!",
+    "Glory! {species} for {value} credits! The rest is {left}. Let them rot!",
+    "{name}, {species} is taken! {value} credits! Only {left} left. Hell, we hunt elsewhere!",
+    "{species} done! {value} credits! {left} left. Damn petty prey. Lift off!",
+    "Qapla'! {species}, {value} credits! Only {left} remain. No bloody glory there!",
+    "{species}, {value} credits! All that is left is {left}. To hell with them, onward!"
+   ]
+  },
   "tank_full": {
    "klingon": [
     "The tank is full! Now we hunt!",

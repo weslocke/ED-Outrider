@@ -76,7 +76,9 @@ profane ones included: the co-pilot likes new things.
 ### Exobiology and the surface
 
 - **Sampling:** leaving a body with sampling unfinished and each species completed are spoken (see
-  [What it says](#-what-it-says)).
+  [What it says](#-what-it-says)). When the species you just finished was the last one worth sampling and only small
+  ones are left (under your per-species minimum, or the bio minimum when that is off), it says so and that there is
+  nothing worth staying for: "Stratum Tectonicas complete, 19.2M credits. Only 2 small ones left here. Nothing worth staying for."
 - **The wrong suit** (under **Exobiology unfinished**): stepping out on a body you scanned that still has biology to
   sample, in a suit other than the Artemis (the only one with a Genetic Sampler). "Maverick suit on A 3: no Genetic
   Sampler. Two genera left to sample." Once a visit to the body.

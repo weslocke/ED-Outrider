@@ -5561,6 +5561,42 @@
     "Job done, damn it. {species}, {value} credits."
    ]
   },
+  "bio_done_enough": {
+   "naval_us": [
+    "{species} complete, {value} credits. Only {left} remaining. Not worth the time. Recommend we move out.",
+    "{name}, {species} is done. {value} credits. The rest is {left}. Next target.",
+    "Third sample logged. {species}, {value} credits. Only {left} left. Ready to get underway.",
+    "{species} secured, {value} credits. Left on this body: {left}. Not worth it.",
+    "Good work. {species} for {value} credits. Only {left} remain. Return to ship.",
+    "{name}, {species} sampled. {value} credits. What's left is {left}. Proceeding.",
+    "{species}, three of three. {value} credits. {left} left. Request permission to lift off.",
+    "{species} complete. {value} credits. Only {left} remain, under your minimum.",
+    "Outstanding. {species}, {value} credits. The rest is {left}. Nothing worth staying for.",
+    "{name}, {species} logged. {value} credits. Only {left} left. Recommend we move on.",
+    "{species} finished, {value} credits. All that's left is {left}. Mission complete here.",
+    "Copy that, {species} done. {value} credits. Only {left} remaining. Back to the ship.",
+    "{species} sampled in full. {value} credits. Remaining: {left}. Below threshold.",
+    "{name}, {species}, {value} credits. {left} left here. Next objective.",
+    "{species} done. {value} credits. Only {left} left. Ready when you are."
+   ],
+   "naval_us_profane": [
+    "{species} done, {value} credits. Damn fine. Only {left} left. Not worth it. Move out.",
+    "{name}, {species} complete. {value} credits. The rest is {left}. Hell with it, next target.",
+    "Third sample logged. {species}, {value} credits. Only {left} left. Screw that, let's go.",
+    "{species} secured, {value} credits. Left here: {left}. Not worth a damn.",
+    "Damn good work. {species} for {value} credits. Only {left} remain. Back to the ship.",
+    "{name}, {species} sampled. {value} credits. What's left is {left}. Hell no, we're proceeding.",
+    "{species}, three of three. {value} credits. {left} left. Let's get the hell out of here.",
+    "{species} complete. {value} credits. Only {left} remain. Crap pay.",
+    "Outstanding. {species}, {value} credits. The rest is {left}. Not worth a damn walk.",
+    "{name}, {species} logged. {value} credits. Only {left} left. Move it.",
+    "{species} finished, {value} credits. All that's left is {left}. Damn it, mission complete here.",
+    "Hell yeah, {species} done. {value} credits. Only {left} remaining. Back aboard.",
+    "{species} sampled in full. {value} credits. Remaining: {left}. Screw them.",
+    "{name}, {species}, {value} credits. {left} left. Damn cheap. Next objective.",
+    "{species} done. {value} credits. Only {left} left. Hell, let's go."
+   ]
+  },
   "tank_full": {
    "naval_us": [
     "Tank full, {name}. Secure from scooping.",

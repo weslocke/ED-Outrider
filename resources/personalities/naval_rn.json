@@ -5615,6 +5615,42 @@
     "All done, {name}. {species}, {value} credits. Bloody good run ashore."
    ]
   },
+  "bio_done_enough": {
+   "naval_rn": [
+    "{species} complete, {value} credits. Only {left} remaining. Not worth the time. Recommend we proceed.",
+    "{name}, {species} sampled. {value} credits. The remainder is {left}. Carry on.",
+    "Third sample logged. {species}, {value} credits. Only {left} left. Ready to weigh anchor.",
+    "{species} done, {value} credits. Left aboard this body: {left}. Not worth our while.",
+    "Very good. {species} for {value} credits. Only {left} remain. Return to ship.",
+    "{name}, {species} secured. {value} credits. What remains is {left}. Proceeding to the next target.",
+    "{species}, three of three. {value} credits. {left} left. Shall we make way?",
+    "{species} complete. {value} credits. Only {left} remain, below your minimum.",
+    "Well done. {species}, {value} credits. The rest is {left}. Nothing worth staying for.",
+    "{name}, {species} logged. {value} credits. Only {left} left. Recommend we get under way.",
+    "{species} finished, {value} credits. All that's left is {left}. Carry on.",
+    "Splendid. {species}, {value} credits. Only {left} remaining. Back to the ship.",
+    "{species} sampled in full. {value} credits. The remainder, {left}, can wait. Indefinitely.",
+    "{name}, {species}, {value} credits. {left} left here. Not worth the shore leave.",
+    "{species} done. {value} credits. Only {left} left. Ready when you are."
+   ],
+   "naval_rn_profane": [
+    "{species} done, {value} credits. Bloody good. Only {left} left. Not worth it. Proceed.",
+    "{name}, {species} complete. {value} credits. The remainder is {left}. Sod it, carry on.",
+    "Third sample, {species}. {value} credits. Only {left} left. Bugger that, weigh anchor.",
+    "{species} done, {value} credits. Left here: {left}. Not worth a damn.",
+    "Bloody fine. {species} for {value} credits. Only {left} remain. Back to the ship.",
+    "{name}, {species} secured. {value} credits. What remains is {left}. Hell with it.",
+    "{species}, three of three. {value} credits. {left} left. Shall we make bloody way?",
+    "{species} complete. {value} credits. Only {left} remain. Damned poor pickings.",
+    "Well done. {species}, {value} credits. The rest is {left}. Not worth a bloody walk.",
+    "{name}, {species} logged. {value} credits. Only {left} left. Let's get the hell under way.",
+    "{species} finished, {value} credits. All that's left is {left}. Bugger them. Carry on.",
+    "Bloody splendid. {species}, {value} credits. Only {left} remaining. Back aboard.",
+    "{species} sampled in full. {value} credits. The remainder, {left}, can go hang.",
+    "{name}, {species}, {value} credits. {left} left. Damn cheap. Next target.",
+    "{species} done. {value} credits. Only {left} left. Sod this rock, let's go."
+   ]
+  },
   "tank_full": {
    "naval_rn": [
     "Tank full, {name}.",

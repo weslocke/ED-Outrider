@@ -2,6 +2,15 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-11 · Issue #31: "nothing worth staying for" (`bio_done_enough`)
+The author asked for a line for a body where samples are left but none worth staying for.
+- **The key:** `bio_done_enough` ({species}, {value}, {left}: "2 small ones") in speech.json (5 styles) and all 8
+  personality files (15 lines a list, `short` in test_crew), `outrider.speech` KEYS/SAMPLES and the `sampling`
+  `ROW_KEYS` (page.js too).
+- **When:** the `bio_done` moment with no species worth sampling and no unidentified signal left but small ones
+  (`bioLeftParts`, split out of `bioLeftText`); the card's text is unchanged ("left on A 4: only 2 small ones").
+- Tests: the smoke test's call-outs speak the new fallback line. Docs: voice-and-alerts.md, DESIGN_NOTES, whats-new.md.
+
 ## 2026-12-11 · Issue #31: a per-species bio minimum, and the bio minimums shared with the server
 Zafford asked to skip cheap species. `bio_min` judged a body by the sum of its species left, so three 4M species
 made a 12M body worth a stop, and the species named on Now and in the order included the cheap ones.

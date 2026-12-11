@@ -2061,7 +2061,10 @@ value in `bio_pending[].left`, Left behind's `left`). Never skipped: a run under
 not worthless), one new to your codex while codex finds count. A species not DSS'd yet is judged by its genus's guess
 ("up to"). The sampling alerts ("only 2 small ones") already judged each species by itself against `bio_min`; with a
 species minimum they use it instead (`speciesLevel`), and off they stay as they were. Not per species: the arrival
-brief's "biology on A 1, up to …" and the approach card keep the body's whole guess.
+brief's "biology on A 1, up to …" and the approach card keep the body's whole guess. The species-complete line has
+its own key for that case, `bio_done_enough` (the author's idea: "nothing worth staying for, let's head on"): said when
+no species worth sampling and no unidentified signal is left but small ones are (page.js `bioLeftParts`); with nothing
+at all left it stays `bio_done_last`, with anything worth it `bio_done_more`.
 
 ## Known limits
 

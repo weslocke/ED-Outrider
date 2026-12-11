@@ -4641,13 +4641,17 @@ function leftBodyText(m) {
 // what is still worth sampling on a body after a species is done: "" only when nothing at all is left (with only
 // genera under your bio threshold left: "only 1 small one", so the line never says the body is finished);
 // signals no DSS has named (unidentified) are always left, whatever they turn out to be
-function bioLeftText(m) {
+function bioLeftParts(m) {
   const all = [...Object.keys(m.partial || {}).map(g => ({genus: g, value: null, started: true})), ...(m.untouched || [])];
   const big = all.filter(u => u.started || u.value == null || u.value >= speciesLevel()), small = all.length - big.length;
   const names = big.map(u => u.genus);
   if (m.unidentified > 0) names.push(`${m.unidentified} more signal${m.unidentified === 1 ? "" : "s"} not identified`);
-  if (!names.length) return small ? `only ${small} small one${small === 1 ? "" : "s"}` : "";
-  return andList(names) + (small ? `, plus ${small} small one${small === 1 ? "" : "s"}` : "");
+  return {names, small: small ? `${small} small one${small === 1 ? "" : "s"}` : ""};
+}
+function bioLeftText(m) {
+  const {names, small} = bioLeftParts(m);
+  if (!names.length) return small ? `only ${small}` : "";
+  return andList(names) + (small ? `, plus ${small}` : "");
 }
 // the approach: what the bio signals could be ("" without any)
 function bodyBriefText(m) {
@@ -12222,8 +12226,14 @@ function onData() {
       else if (m.kind === "bio_done" && m.species) {   // the third sample: what it paid and what is left here
         const left = bioLeftText(m), value = m.value ? credits(m.value) : "";
         alertOut("sampling", `${m.species} complete${value ? ` · ${value} cr` : ""}`, left ? `left on ${m.body}: ${left}` : `the last one on ${m.body}`,
-                 {sound: "upbeat", say: () => left ? line("bio_done_more", {species: m.species, value, left}, `${m.species} complete. Left here: ${left}.`)
-                                                   : line("bio_done_last", {species: m.species, value}, `${m.species} complete. That was the last one here.`)});
+                 {sound: "upbeat", say: () => {
+                   const {names, small} = bioLeftParts(m);
+                   // issue #31: only species under your minimum are left, so say there is nothing worth staying for
+                   if (!names.length && small) return line("bio_done_enough", {species: m.species, value, left: small},
+                                                           `${m.species} complete. Only ${small} left here, nothing worth staying for.`);
+                   return left ? line("bio_done_more", {species: m.species, value, left}, `${m.species} complete. Left here: ${left}.`)
+                               : line("bio_done_last", {species: m.species, value}, `${m.species} complete. That was the last one here.`);
+                 }});
       }
       else if (m.kind === "bio_dropped") {   // a new species' Log discarded a run at 2 of 3 elsewhere: a card, never spoken
         alertOut("sampling", `${m.species || m.genus || "A run"} 2/3 discarded`, `the run on ${m.body || "another body"}${m.elsewhere ? " (another system)" : ""} was dropped by the new species`,
@@ -13526,7 +13536,7 @@ const ROW_KEYS = {arrival: ["arrival_undiscovered", "arrival_discovered", "regio
   fss: ["fss_done", "fss_nothing", "fss_unfinished"], leaving: ["leaving"], fuel: ["fuel_low", "fuel_star", "fuel_target", "fuel_topup"],
   scoop: ["tank_full"], scoopstop: ["scoop_stopped"], supercharge: ["supercharged"], refuelshort: ["fuel_short"], lastscoop: ["fuel_last_scoop"],
   autotarget: ["autotarget_nothing"], wrongtarget: ["wrong_target"], find: ["find_body", "find_bio", "mapped_before", "sample_clear"],
-  jumponium: ["jumponium"], sampling: ["bio_done_last", "bio_done_more", "bio_tag_near", "left_body"], approach: ["high_g"],
+  jumponium: ["jumponium"], sampling: ["bio_done_last", "bio_done_enough", "bio_done_more", "bio_tag_near", "left_body"], approach: ["high_g"],
   bodybrief: ["body_brief"], docking: ["docking_granted", "docking_denied"], sell: ["docked_sell", "sold", "undocked_unsold", "unsold_urgent"], saleleft: ["sale_left"], unsold: ["unsold_warn", "unsold_urgent"],
   firstsseen: ["firsts_seen"], hull: ["hull", "heat", "interdicted"], modules: ["life_support_off", "modules_off"], suit: ["suit_low"], carrier: ["carrier_arrived", "carrier_departs"], upkeep: ["upkeep_low"], codex: ["codex"],
   phenomena: ["phenomena", "phenomena_reported"], ggg: ["ggg"], rare_star: ["rare_star"], surface_site: ["surface_site"], signal_poi: ["signal_poi"],

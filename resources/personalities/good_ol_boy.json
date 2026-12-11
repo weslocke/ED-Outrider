@@ -5625,6 +5625,42 @@
     "{name}, {species} for {value} credits. That's the whole garden, done."
    ]
   },
+  "bio_done_enough": {
+   "good_ol_boy": [
+    "{species} is done, {value} credits. Ain't nothin' left but {left}. Let's git.",
+    "{name}, that's three of {species}. {value} credits. Only {left} left, not worth the walk.",
+    "Well, that row's picked. {species}, {value} credits. Just {left} left. Fire her up.",
+    "{species}, {value} credits. All that's left is {left}. Leave 'em for the critters.",
+    "That'll do. {species} for {value} credits. Only {left} left here. Next field.",
+    "{name}, {species} is in the bucket. {value} credits. Rest is {left}. Not worth bendin' over for.",
+    "Yep, {species} done. {value} credits. Only {left} left. Let's head on down the road.",
+    "{species}, three for three. {value} credits. Just {left} left. Ain't worth the gas.",
+    "{species} picked clean, {value} credits. What's left is {left}. Back to the truck.",
+    "{name}, {species}, {value} credits. Only {left} left. Nothin' worth stayin' for.",
+    "Good haul. {species}, {value} credits. Just {left} left out there. Let's roll.",
+    "{species} is done. {value} credits. Only {left} left, and they're scrawny. Move on.",
+    "That's {species}, {value} credits. All that's left is {left}. I'm burnin' daylight here.",
+    "{name}, {species} for {value} credits. Only {left} left. Saddle up.",
+    "{species} done, {value} credits. Just {left} left. Not worth a second look."
+   ],
+   "good_ol_boy_profane": [
+    "{species} is done, {value} credits. Ain't nothin' left but {left}. Let's git, damn it.",
+    "{name}, that's three of {species}. {value} credits. Only {left} left. Hell no, not worth it.",
+    "Hot damn, {species}, {value} credits. Just {left} left. Fire her up.",
+    "{species}, {value} credits. All that's left is {left}. Leave that crap for the critters.",
+    "That'll do. {species} for {value} credits. Only {left} left. Screw it, next field.",
+    "{name}, {species} is in the damn bucket. {value} credits. Rest is {left}. Ain't worth a hill of beans.",
+    "Hell yeah, {species} done. {value} credits. Only {left} left. Let's haul ass.",
+    "{species}, three for three. {value} credits. Just {left} left. Ain't worth the damn gas.",
+    "{species} picked clean, {value} credits. What's left is {left}. To hell with it, back to the truck.",
+    "{name}, {species}, {value} credits. Only {left} left. Nothin' worth a damn stayin' for.",
+    "Damn good haul. {species}, {value} credits. Just {left} left. Let's roll.",
+    "{species} is done. {value} credits. Only {left} left, scrawny as hell. Move on.",
+    "That's {species}, {value} credits. All that's left is {left}. Burnin' damn daylight.",
+    "{name}, {species} for {value} credits. Only {left} left. Saddle the hell up.",
+    "{species} done, {value} credits. Just {left} left. Crap pickin's. Let's go."
+   ]
+  },
   "tank_full": {
    "good_ol_boy": [
     "Tank's full, {name}. Fuller than me after Thanksgiving.",

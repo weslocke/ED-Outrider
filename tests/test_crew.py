@@ -594,7 +594,8 @@ class CrewLines(unittest.TestCase):
                  # the review's suggestions (2026-10-24): rare lines, about 15 a list
                  "upload_held": 12, "suit_low": 12, "upkeep_low": 12, "bookmarked": 12, "life_support_off": 12, "modules_off": 12,
                  "codex_picture": 15,   # a shot filed in your codex folders (2026-11-08): only with that setting on
-                 "phenomena_reported": 12}   # Canonn's reports on arrival (2026-11-10): 16 a list
+                 "phenomena_reported": 12,   # Canonn's reports on arrival (2026-11-10): 16 a list
+                 "bio_done_enough": 15}   # issue #31 (2026-12-11): only small species left, nothing worth staying for
         crew_keys, said = {}, []
         for key, entry in doc["lines"].items():
             for lst, vs in entry.items():

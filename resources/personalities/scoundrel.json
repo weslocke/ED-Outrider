@@ -5565,6 +5565,42 @@
     "{name}, that's {species}, {value} credits, and this damn body is done."
    ]
   },
+  "bio_done_enough": {
+   "scoundrel": [
+    "{species}, done. {value} credits. Only {left} left. Small change. Let's go.",
+    "{name}, {species} is in the bag. {value} credits. The rest is {left}. Not worth the bother.",
+    "That's {species}, {value} credits. Only {left} left, and I don't do small jobs.",
+    "{species}, {value} credits. All that's left is {left}. Leave it for the amateurs.",
+    "Nice. {species} for {value} credits. Only {left} left here. On to the next score.",
+    "{name}, {species}, {value} credits. {left} left. Pocket change. We're done here.",
+    "{species} done, {value} credits. Just {left} left. Time to make ourselves scarce.",
+    "{species}, three for three. {value} credits. Only {left} remain. Not worth the risk.",
+    "Easy money. {species}, {value} credits. The leftovers are {left}. Let's blow this rock.",
+    "{name}, {species} is ours. {value} credits. Only {left} left. Next mark.",
+    "{species}, {value} credits. All that's left is {left}. Greedy is good, but not that greedy.",
+    "That's {species} in the bag, {value} credits. {left} left. Let somebody else have the crumbs.",
+    "{species} done. {value} credits. Only {left} left. Let's get out before anyone notices.",
+    "{name}, {species}, {value} credits. Just {left} left. Not worth my time, or yours.",
+    "{species} done for {value} credits. Only {left} left. Back to the ship, friend."
+   ],
+   "scoundrel_profane": [
+    "{species}, done. {value} credits. Only {left} left. Small change. Screw it, let's go.",
+    "{name}, {species} is in the damn bag. {value} credits. The rest is {left}. Not worth a shit.",
+    "That's {species}, {value} credits. Only {left} left. I don't do crap jobs.",
+    "{species}, {value} credits. All that's left is {left}. Leave that crap for the amateurs.",
+    "Hell yes. {species} for {value} credits. Only {left} left. On to the next score.",
+    "{name}, {species}, {value} credits. {left} left. Damn pocket change. We're done.",
+    "{species} done, {value} credits. Just {left} left. Let's get the hell out.",
+    "{species}, three for three. {value} credits. Only {left} remain. Not worth the damn risk.",
+    "Easy money. {species}, {value} credits. The leftovers are {left}. Let's blow this shithole.",
+    "{name}, {species} is ours. {value} credits. Only {left} left. Hell with it, next mark.",
+    "{species}, {value} credits. All that's left is {left}. Greedy, sure, but not that damn greedy.",
+    "That's {species} in the bag, {value} credits. {left} left. Somebody else can have the crap.",
+    "{species} done. {value} credits. Only {left} left. Let's get the hell out before anyone notices.",
+    "{name}, {species}, {value} credits. Just {left} left. Not worth a damn.",
+    "{species} done for {value} credits. Only {left} left. Back to the damn ship, friend."
+   ]
+  },
   "tank_full": {
    "scoundrel": [
     "Tank's full, {name}. Finally. Let's go.",

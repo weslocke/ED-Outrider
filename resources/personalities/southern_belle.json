@@ -5607,6 +5607,42 @@
     "That's the last rose, sugar. {species}, {value} credits. Damn fine."
    ]
   },
+  "bio_done_enough": {
+   "southern_belle": [
+    "{species} done, sugar. {value} credits. Only {left} left. Not worth your time, darlin'.",
+    "{name}, that's {species} in the basket. {value} credits. Just {left} left. Shall we head on?",
+    "Third sample, darlin'. {species}, {value} credits. Only {left} left here. Let's be on our way.",
+    "Well, aren't you somethin'. {species}, {value} credits. The rest is {left}. Leave 'em be.",
+    "{species} for {value} credits, honey. All that's left is {left}. Back to the ship, now.",
+    "{name}, {species} is picked. {value} credits. Only {left} remain. Nothin' worth stayin' for.",
+    "Bless your heart, {species} is done. {value} credits. Just {left} left. On we go.",
+    "{species}, {value} credits, sugar. Only {left} left. Not worth dirtyin' your boots.",
+    "Lovely work, darlin'. {species}, {value} credits. {left} left. Let's find somethin' finer.",
+    "{species} done. {value} credits. Only {left} left, honey. Time to mosey on.",
+    "{name}, {species}, {value} credits. All that's left is {left}. Let's leave 'em for the bees.",
+    "My, my. {species} for {value} credits. Only {left} left. Back to the ship, sugar.",
+    "{species} in the basket, {value} credits. The rest is {left}. Not worth a fuss.",
+    "That's {species}, darlin'. {value} credits. Only {left} remain. Shall we?",
+    "{species} done, sugar. {value} credits. Just {left} left. Let's head on."
+   ],
+   "southern_belle_profane": [
+    "{species} done, sugar. {value} credits. Only {left} left. Not worth a damn, darlin'.",
+    "{name}, that's {species} in the basket. {value} credits. Just {left} left. Hell, let's head on.",
+    "Third sample, darlin'. {species}, {value} credits. Only {left} left. Damn it, let's be on our way.",
+    "Well, hell. {species}, {value} credits. The rest is {left}. Leave the damn things be.",
+    "{species} for {value} credits, honey. All that's left is {left}. Back to the damn ship.",
+    "{name}, {species} is picked. {value} credits. Only {left} remain. Not worth a damn stayin'.",
+    "Damn, sugar, {species} is done. {value} credits. Just {left} left. On we go.",
+    "{species}, {value} credits, sugar. Only {left} left. Not worth dirtyin' your damn boots.",
+    "Damn fine work, darlin'. {species}, {value} credits. {left} left. Let's find somethin' better.",
+    "{species} done. {value} credits. Only {left} left, honey. Hell, let's mosey.",
+    "{name}, {species}, {value} credits. All that's left is {left}. To hell with 'em.",
+    "Well, damn. {species} for {value} credits. Only {left} left. Back to the ship, sugar.",
+    "{species} in the basket, {value} credits. The rest is {left}. Not worth a damn fuss.",
+    "That's {species}, darlin'. {value} credits. Only {left} remain. Hell, shall we?",
+    "{species} done, sugar. {value} credits. Just {left} left. Damn it, let's head on."
+   ]
+  },
   "tank_full": {
    "southern_belle": [
     "Tank's full, sugar. Fuller than me after Thanksgiving dinner.",

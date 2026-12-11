@@ -5555,6 +5555,42 @@
     "Body done, {name}. {species}, {value} credits. Next."
    ]
   },
+  "bio_done_enough": {
+   "ivanova": [
+    "{species} done. {value} credits. Only {left} left. Not worth it. We're leaving.",
+    "{name}, {species} is finished. {value} credits. The rest is {left}. Let's go.",
+    "Third sample. {species}, {value} credits. {left} left. I've seen better. Move on.",
+    "{species}, {value} credits. All that's left is {left}. We have better things to do.",
+    "Good. {species} for {value} credits. Only {left} remain. Back to the ship.",
+    "{species} complete. {value} credits. Left here: {left}. Wonderful. Let's not.",
+    "{name}, {species}, {value} credits. Only {left} left. I am not standing here for that.",
+    "{species} done. {value} credits. {left} left. Not my problem. Not yours either.",
+    "That's {species}. {value} credits. The rest is {left}. Leave it.",
+    "{species} finished. {value} credits. Only {left} remain. Next body. Now.",
+    "{name}, {species} is logged. {value} credits. {left} left. We move.",
+    "{species}, three of three. {value} credits. Only {left} left. Of course. Moving on.",
+    "Fine. {species}, {value} credits. All that's left is {left}. Lift off.",
+    "{species} done for {value} credits. {left} left. Not worth the oxygen.",
+    "{species}, {value} credits. Only {left} remain here. Back to work, somewhere else."
+   ],
+   "ivanova_profane": [
+    "{species} done. {value} credits. Only {left} left. Not worth a damn. We're leaving.",
+    "{name}, {species} is finished. {value} credits. The rest is {left}. Let's go, for fuck's sake.",
+    "Third sample. {species}, {value} credits. {left} left. Shit. Move on.",
+    "{species}, {value} credits. All that's left is {left}. We have better bloody things to do.",
+    "Good. {species} for {value} credits. Only {left} remain. Back to the damn ship.",
+    "{species} complete. {value} credits. Left here: {left}. Wonderful. Hell no.",
+    "{name}, {species}, {value} credits. Only {left} left. I'm not standing here for that crap.",
+    "{species} done. {value} credits. {left} left. Not my damn problem.",
+    "That's {species}. {value} credits. The rest is {left}. Leave the shit.",
+    "{species} finished. {value} credits. Only {left} remain. Next body. Now, damn it.",
+    "{name}, {species} is logged. {value} credits. {left} left. Screw it, we move.",
+    "{species}, three of three. {value} credits. Only {left} left. Of fucking course. Moving on.",
+    "Fine. {species}, {value} credits. All that's left is {left}. Lift the hell off.",
+    "{species} done for {value} credits. {left} left. Not worth the bloody oxygen.",
+    "{species}, {value} credits. Only {left} remain. Hell with it. Somewhere else."
+   ]
+  },
   "tank_full": {
    "ivanova": [
     "Tank full, {name}. Finally. Get us off this star.",

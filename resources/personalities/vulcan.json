@@ -2889,6 +2889,25 @@
     "{name}, {species}, {value} credits. Body complete. Back to the ship."
    ]
   },
+  "bio_done_enough": {
+   "vulcan": [
+    "{species} complete. {value} credits. Only {left} remain. Further sampling here would be illogical.",
+    "{name}, {species} is done. {value} credits. The remainder is {left}, below your stated minimum.",
+    "Third sample taken. {species}, {value} credits. Only {left} left. Logic dictates we depart.",
+    "{species}, {value} credits. All that remains is {left}. The expenditure of time is not justified.",
+    "Fascinating. {species} for {value} credits. Only {left} left. I recommend we proceed.",
+    "{species} complete, {name}. {value} credits. {left} left. They do not meet your criteria.",
+    "Analysis complete. {species}, {value} credits. Only {left} remain. Return to the ship.",
+    "{species} logged at {value} credits. The rest is {left}. Remaining would be inefficient.",
+    "{name}, {species}, {value} credits. Only {left} left. There is nothing further of value here.",
+    "{species}, three of three. {value} credits. {left} left. We should move on.",
+    "{species} done. {value} credits. Only {left} remain. Your own threshold excludes them.",
+    "Efficient. {species}, {value} credits. All that is left is {left}. The next body awaits.",
+    "{name}, {species} is recorded. {value} credits. Only {left} left. Departure is logical.",
+    "{species} complete. {value} credits. The remainder, {left}, is not worth the time.",
+    "{species}, {value} credits. Only {left} left here. I suggest we leave."
+   ]
+  },
   "tank_full": {
    "vulcan": [
     "Tank full.",

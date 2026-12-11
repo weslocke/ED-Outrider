@@ -159,6 +159,8 @@ KEYS = {
     "bio_done_more": "the third sample of a species, and more remain on this body: {species}, {value}, "
                      "{left} (what is left here, e.g. 'Bacterium and Fungoida')",
     "bio_done_last": "the third sample of the last species worth sampling on this body: {species}, {value}",
+    "bio_done_enough": "the third sample of the last species worth sampling on this body, and only species under your minimum "
+                       "are left: {species}, {value}, {left} (e.g. '2 small ones')",
     "tank_full": "fuel scooping filled the tank: {jumps} (max-range jumps a full tank gives; may be missing)",
     "scoop_stopped": "fuel scooping stopped before the tank was full: {pct}",
     "supercharged": "the frame shift drive was supercharged by a neutron star or white dwarf cone: {mult} (e.g. '4 times')",
@@ -705,6 +707,7 @@ SAMPLES = {
     "left_body": {"body": "A 3", "text": "Stratum 2 of 3, and Tussock untouched, up to 4.1M"},
     "bio_done_more": {"species": "Stratum Tectonicas", "value": "19.2M", "left": "Bacterium and Fungoida"},
     "bio_done_last": {"species": "Stratum Tectonicas", "value": "19.2M"},
+    "bio_done_enough": {"species": "Stratum Tectonicas", "value": "19.2M", "left": "2 small ones"},
     "tank_full": {"jumps": 8}, "scoop_stopped": {"pct": 64}, "supercharged": {"mult": "4 times"},
     "fsd_charge": {"system": "Drojau LL-O b26-3"},
     "body_brief": {"body": "B 7", "text": "3 biological signals, one of Stratum, Bacterium or Fungoida, 1.0M to 19.0M"},
@@ -762,7 +765,7 @@ ROW_KEYS = {
     "supercharge": ("supercharged",), "refuelshort": ("fuel_short",), "lastscoop": ("fuel_last_scoop",),
     "autotarget": ("autotarget_nothing",), "wrongtarget": ("wrong_target",),
     "find": ("find_body", "find_bio", "mapped_before", "sample_clear"), "jumponium": ("jumponium",),
-    "sampling": ("bio_done_last", "bio_done_more", "bio_tag_near", "left_body"), "approach": ("high_g",),
+    "sampling": ("bio_done_last", "bio_done_enough", "bio_done_more", "bio_tag_near", "left_body"), "approach": ("high_g",),
     "bodybrief": ("body_brief",), "docking": ("docking_granted", "docking_denied"), "sell": ("docked_sell", "sold", "undocked_unsold", "unsold_urgent"), "saleleft": ("sale_left",),
     "unsold": ("unsold_warn", "unsold_urgent"), "firstsseen": ("firsts_seen",), "hull": ("hull", "heat", "interdicted"), "modules": ("life_support_off", "modules_off"),
     "carrier": ("carrier_arrived", "carrier_departs"), "codex": ("codex",), "phenomena": ("phenomena", "phenomena_reported"), "ggg": ("ggg",),

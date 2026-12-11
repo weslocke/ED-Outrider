@@ -18,6 +18,8 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
   done once only those are left. Off by default. Species you have started or that are new to your codex still count.
 - **The overlay and the voice follow your bio levels:** the bio minimums set in Settings now reach the in-game overlay,
   the voice's "left behind" answer and the tablets. Before, those used the config file's value only.
+- **"Nothing worth staying for":** finishing the last species worth sampling on a body, with only small ones left, is
+  now said in its own words in every voice and personality, so you know to head on.
 - **Text size** (AivarasAK's question): Settings > Display has a Text size from 80 % to 150 %, for this device only;
   on the tablet it is in the ⚙ sheet. It makes the text bigger and keeps the layout, the maps' labels included.
   To make everything bigger, the browser's own zoom (Ctrl + and Ctrl −) still works too.

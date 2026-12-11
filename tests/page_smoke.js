@@ -913,7 +913,9 @@ const releasePayloads = async () => {
         mk(10, {kind: "bio_done", system: "9", body: "A 4", species: "Stratum Tectonicas", value: 19200000, partial: {}, untouched: []}),
         mk(11, {kind: "left_body", system: "9", body: "A 4", touched: false, partial: {}, untouched: [{genus: "Tussock", value: 14000000}]}),
         mk(12, {kind: "game_exit", session: {jumps: 4, ly: 30}}),
-        mk(13, {kind: "fsd_charge", system: "Y", star_class: "N"})];
+        mk(13, {kind: "fsd_charge", system: "Y", star_class: "N"}),
+        // issue #31: only a species under the minimum is left, so there is nothing worth staying for (bio_done_enough)
+        mk(14, {kind: "bio_done", system: "Y", body: "B 2", species: "Bacterium Aurasus", value: 1000000, partial: {}, untouched: [{genus: "Fungoida", value: 1000}]})];
       const lvl = lastUnsoldLevel; lastUnsoldLevel = "urgent";   // the made-up haul must not sound the unsold alert
       onData();
       lastUnsoldLevel = lvl; lastMomentSeq = s0;   // the real moments still to come keep their numbers
@@ -959,7 +961,8 @@ const releasePayloads = async () => {
       "All 3 found. Worth it: A 3, terraformable high metal content world, 1.9M to map and biology on C 2, up to 19.0M.",
       "2.6 g. 480.0M credits aboard. Land gently.", "Scooping stopped at 50 percent.", "Tank full.",
       "Stratum Tectonicas complete. That was the last one here.", "Session over: 4 jumps and 30 light-years.",
-      "Jumping to Y. Neutron star ahead: throttle down on arrival, mind the jet cone."];
+      "Jumping to Y. Neutron star ahead: throttle down on arrival, mind the jet cone.",
+      "Bacterium Aurasus complete. Only 1 small one left here, nothing worth staying for."];
     const goodPure = JSON.stringify(got) === JSON.stringify(want), goodSaid = JSON.stringify(said) === JSON.stringify(wantSaid);
     const goodB = goodPure && goodSaid && errors.length === before;
     allOk = allOk && goodB;
