@@ -18993,6 +18993,26 @@ class State:
                 "supercharge": self.supercharge_now(),
                 "carrier": self.carrier_summary()}
 
+    GALAXY_COLUMNS = ("ts", "id", "name", "x", "y", "z", "kind", "verdict", "ride")
+
+    def galaxy_path(self, have=0, last=None):
+        """Your whole path for the Map's Galaxy mode (issue #30, project/PLAN-galaxy-map-2026-12-11.md): every arrival
+        with a position, oldest first, as rows of GALAXY_COLUMNS (`id` the id64 as a string, as with_id). The page
+        keeps what it has and asks again with `have` (its row count) and `last` (its last row's ts): the rows after
+        those come back. When the page's last row is no longer the server's row there (a journal re-read rebuilt the
+        table, or a late journal slotted an arrival in earlier) everything comes back with `reset`."""
+        total = self.db.execute("SELECT COUNT(*) FROM jumps WHERE x IS NOT NULL").fetchone()[0]
+        have = have if isinstance(have, int) and 0 < have <= total else 0
+        if have:
+            at = self.db.execute("SELECT ts FROM jumps WHERE x IS NOT NULL ORDER BY ts, id64 LIMIT 1 OFFSET ?",
+                                 (have - 1,)).fetchone()
+            if not at or at[0] != last:
+                have = 0
+        rows = [[r["ts"], str(r["id64"]), r["name"], r["x"], r["y"], r["z"], r["kind"], r["verdict"], 1 if r["ride"] else 0]
+                for r in self.db.execute("SELECT ts, id64, name, x, y, z, kind, verdict, ride FROM jumps WHERE x IS NOT NULL "
+                                         "ORDER BY ts, id64 LIMIT -1 OFFSET ?", (have,))]
+        return {"columns": list(self.GALAXY_COLUMNS), "from": have, "reset": not have, "total": total, "rows": rows}
+
     def supercharge_now(self):
         """The ship flown's neutron supercharge (4, the SCO Mk II's 6) for the Map's boosted ring and card (complete review
         2026-10-30: they said ×4 for every drive)."""
@@ -24883,6 +24903,17 @@ def make_app(state, hosts=None):
         boost = request.query.get("boost") in ("1", "true")
         return web.json_response(await state.map_payload(radius, path_len, boost))
 
+    async def galaxy_path_view(request):
+        """GET /api/map/galaxy?have=&last=: your whole path for the Map's Galaxy mode (State.galaxy_path), only the rows
+        after the page's own when it has some, compressed (a long history is a few MB once)."""
+        try:
+            have = max(0, int(request.query.get("have", 0)))
+        except ValueError:
+            have = 0
+        resp = web.json_response(state.galaxy_path(have, request.query.get("last")), dumps=lambda o: json.dumps(o, separators=(",", ":")))
+        resp.enable_compression()
+        return resp
+
     async def species_picture_view(request):
         """GET /api/species/picture?species=&variant=&name=&avoid=: a picture of a species' colour (State.species_picture),
         the surface map legend's hover."""
@@ -26126,6 +26157,7 @@ def make_app(state, hosts=None):
     app.router.add_post("/api/auth/signout", signout_view)
     app.router.add_get("/signin", signin_page)
     app.router.add_get("/api/map", map_view)
+    app.router.add_get("/api/map/galaxy", galaxy_path_view)
     app.router.add_get("/api/route/list", route_list_view)
     app.router.add_get("/api/species/picture", species_picture_view)
     app.router.add_get("/api/system/{id64}", system_view)

@@ -881,6 +881,72 @@ t("issue #31: the per-species minimum skips cheap species before the body minimu
 t("the system map's stop: the dot only before a figure", () => {
   eq(`[sysWhy({kind: "bio", b: {signals: 3, potential: null}})[0], sysWhy({kind: "bio", b: {signals: 3, potential: 900000, bio_left: 1}})[0]]`, ["bio 3", "bio 3 ·"]);
 });
+// issue #30: the Map's Galaxy mode (project/PLAN-galaxy-map-2026-12-11.md)
+t("galaxy: the camera puts the target in the middle, and a zoom keeps the point under the pointer on the plane", () => {
+  const out = JSON.parse(ev(`(() => {
+    const cam = {t: [0, 0, 25000], yaw: -0.35, pitch: 0.62, zoom: 1, panX: 0, panY: 0, minZoom: 0.4, maxZoom: 3000};
+    const K = gxCamera(cam, 1600, 700), mid = gxProj(cam, K, 0, 0, 25000);
+    const A = gxAnchor(cam, K, 300, -120), before = gxProj(cam, K, ...A);
+    gxZoomAt(cam, K, 300, -120, 4);
+    const K2 = gxCamera(cam, 1600, 700), after = gxProj(cam, K2, ...A);
+    // a move of the picture folds into the target: what was in the middle stays there, at the plane's height
+    cam.panX = 100; cam.panY = -50;
+    const C = gxAnchor(cam, K2, -100, 50); gxFold(cam, K2);
+    const K3 = gxCamera(cam, 1600, 700), centre = gxProj(cam, K3, ...C);
+    const r = v => Math.round(v * 1000) / 1000;
+    return JSON.stringify({mid: [r(mid.sx), r(mid.sy)], anchorY: r(A[1]), before: [r(before.sx), r(before.sy)], after: [r(after.sx), r(after.sy)],
+                           zoom: cam.zoom, tY: r(cam.t[1]), pan: [cam.panX, cam.panY], centre: [r(centre.sx), r(centre.sy)]}); })()`));
+  assert.deepStrictEqual(out.mid, [800, 350]);
+  assert.strictEqual(out.anchorY, 0);   // the point under the pointer is on the galactic plane, not the tilted screen's
+  assert.deepStrictEqual(out.before, [1100, 230]);
+  assert.deepStrictEqual(out.after, out.before);   // exactly where it was
+  assert.strictEqual(out.zoom, 4);
+  assert.strictEqual(out.tY, 0);   // the view's centre stays on the plane (it sank 5,000 ly below it, the first draft)
+  assert.deepStrictEqual(out.pan, [0, 0]);
+  assert.deepStrictEqual(out.centre, [800, 350]);
+});
+t("galaxy: the dots thinned to one per pixel zoomed out (the newest wins), all of them on screen zoomed in", () => {
+  eq(`(() => { const P = (n, sx, sy, ok = true) => ({n, q: {sx, sy, ok}});
+    const pts = [P("old", 10.2, 10.1), P("new", 10.4, 9.8), P("far", 5000, 10), P("behind", 20, 20, false), P("other", 30, 30)];
+    return [gxThin(pts, true, 800, 600).map(p => p.n), gxThin(pts, false, 800, 600).map(p => p.n)]; })()`,
+    [["new", "other"], ["old", "new", "other"]]);
+});
+t("galaxy: the trail's colours are quiet: by age faint to stronger, by discovery per verdict", () => {
+  eq(`(() => { const P = GX_COLS.dark;
+    return [gxColour({}, 0, false, P), gxColour({}, 1, false, P), gxColour({verdict: "new"}, 0, true, P), gxColour({verdict: "known"}, 0, true, P),
+            gxColour({verdict: null}, 0, true, P), gxRgba([1, 2, 3], 1.7)]; })()`,
+    [{rgb: [120, 160, 220], a: 0.22}, {rgb: [225, 155, 85], a: 0.55}, {rgb: [235, 195, 85], a: 0.6}, {rgb: [120, 160, 220], a: 0.42},
+     {rgb: [125, 135, 148], a: 0.3}, "rgba(1,2,3,1.000)"]);
+});
+t("galaxy: a region's name at its label point, or zoomed in where the disc shows the region, or nowhere", () => {
+  eq(`(() => { const L = {n: 7, x: 5000, z: 0}, t = [0, 0, 0];
+    const at7 = (x, z) => x > 300 ? 7 : 1, none = () => 1;
+    return [gxLabelAt(L, t, Infinity, none), gxLabelAt({n: 7, x: 100, z: 0}, t, 1000, none), gxLabelAt(L, t, 1000, at7), gxLabelAt(L, t, 1000, none)]; })()`,
+    [[5000, 0], [100, 0], [450, 0], null]);
+});
+t("galaxy: a view moved by a button or the wheel drops the hover ring and card (they marked where things were)", () => {
+  eq(`(() => { const keep = [GX.hover, popId]; GX.hover = {sx: 1, sy: 2, pt: {}}; popId = "map"; pop.style.display = "block";
+    gxUnhover(); const out = [GX.hover, popId, pop.style.display]; [GX.hover, popId] = keep; return out; })()`, [null, null, "none"]);
+});
+t("galaxy: the rows, the Path setting and the card", () => {
+  const out = JSON.parse(ev(`(() => { const keep = [GX.rows, gSettings.path, data];
+    try {
+      GX.rows = [["2025-01-01T00:00:00Z", "1", "Old One", 0, 0, 0, "Location", null, 0], ["2025-06-01T00:00:00Z", "2", "Deep Down", 27527.6, -1156.9, 24828.1, "FSDJump", "new", 0],
+                 ["2025-07-01T00:00:00Z", "3", "On Carrier", 10, 50.4, 10, "CarrierJump", "visited", 1]].map(gxRow);
+      data = {since_sale: {ts: "2025-05-01T00:00:00Z"}};
+      const shown = p => { gSettings.path = p; return gxShown().map(r => r.name); };
+      const res = {all: shown("all"), sale: shown("sale"), last: shown("500"), status: (gSettings.path = "sale", gxStatusHtml())};
+      const box = document.createElement("div");
+      box.innerHTML = gxPopHtml(GX.rows[1]); res.deep = box.textContent;
+      box.innerHTML = gxPopHtml(GX.rows[2]); res.carrier = box.textContent;
+      return JSON.stringify(res);
+    } finally { [GX.rows, gSettings.path, data] = keep; } })()`));
+  assert.deepStrictEqual([out.all, out.sale, out.last], [["Old One", "Deep Down", "On Carrier"], ["Deep Down", "On Carrier"], ["Old One", "Deep Down", "On Carrier"]]);
+  assert.strictEqual(out.status, "3 jumps since Jan 2025 · 2 shown");
+  assert.ok(out.deep.includes("2025-06-01 00:00 UTC · jump 2 of 3") && out.deep.includes("1,157 ly below the plane") &&
+            out.deep.includes("37,088 ly from Sol") && out.deep.includes("you discovered it"), out.deep);
+  assert.ok(out.carrier.includes("50 ly above the plane") && out.carrier.includes("you had been here before · a carrier jump · a ride"), out.carrier);
+});
 later.push(["the strip's reference system: found first, the game's spelling saved; blank is Sol; a miss says why", async () => {
   const out = JSON.parse(await ev(`(async () => { const api = apiJson, rend = renderOverlay, posts = []; renderOverlay = () => {};
     apiJson = async (u, o) => { if (String(u).startsWith("api/find")) return /nowhere/.test(u) ? {error: "No system called nowhere"} : {name: "Beagle Point"};

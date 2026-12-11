@@ -500,6 +500,25 @@ or planetary mining locations (one mineral, if you like) within a radius.
 - **A click on a system** targets it in the galaxy map when auto-target can work on this PC, else copies its name (the
   card says which). A tap shows the card with **Target**, Copy name and **Plot route**.
 
+### Galaxy
+
+**Nearby | Galaxy** at the start of the Map's bar switches to your whole path over the galaxy (this device remembers
+which).
+
+- **Your path** is drawn in 3D at each system's real height above or below the galactic plane, from your first journal
+  on. A login or respawn somewhere else breaks the line, carrier jumps are dashed and rides (Apex, multicrew) fainter.
+  It is kept quiet on purpose, so the regions still read through it; only **you** is in the accent colour.
+- **The regions** lie on the plane, tinted and named, with Sol, Sagittarius A\*, Colonia and Beagle Point marked.
+  **tints** off leaves their outlines; **names** off hides the names.
+- **Moving about:** as the Map, but the wheel zooms in where the pointer is, from the whole galaxy down to single
+  jumps. Zoomed in, the plane becomes a disc round the view and **stalks** join each jump to it.
+- **Path:** everything, since your last sale, or the last 500 jumps. **Colour:** by age (older fainter) or by
+  discovery (yours gold, ones someone found before you blue, places you had been before grey).
+- **you** zooms in on where you are; **top-down** looks straight down; **reset view** shows the whole galaxy again.
+- **Hover a jump** for its card: when (UTC), which jump it was, its height off the plane, its region and how far from
+  Sol. A click works as on the nearby map.
+- It shows your travels only, never other players', and only as far back as the journals on this PC.
+
 ## 📜 History
 
 **History** lists your sessions: jumps, light-years, discoveries, mapping, samples, what you sold, and ✗ for a death

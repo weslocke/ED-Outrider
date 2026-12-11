@@ -328,6 +328,10 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
 </section>
 <section id="mapView" hidden>
   <div class="mapbar">
+    <span class="now-sw" id="mMode" role="group" aria-label="what the map shows"><button type="button" data-mmode="nearby"
+      title="the systems round you, from Spansh">Nearby</button><button type="button" data-mmode="galaxy"
+      title="your whole path over the galaxy's regions (this device)">Galaxy</button></span>
+    <span id="mNear">
     <label>Radius <select id="mRadius"><option>50</option><option>100</option><option>150</option>
       <option>200</option><option>250</option></select> ly</label>
     <label>Path <select id="mPath"><option value="0">off</option><option value="25">last 25 jumps</option>
@@ -338,14 +342,27 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     <label><input type="checkbox" id="mLabels"> labels</label>
     <label><input type="checkbox" id="mStalks"> stalks</label>
     <label><input type="checkbox" id="mBoost"> boost stars</label>
+    </span>
+    <span id="mGal" hidden>
+    <label>Path <select id="gPath"><option value="all">everything</option><option value="sale">since your last sale</option>
+      <option value="500">last 500 jumps</option></select></label>
+    <label>Colour <select id="gColor"><option value="age">by age</option>
+      <option value="found" title="first discoveries, systems someone had found before you, and ones you had visited already">by discovery</option></select></label>
+    <label title="the regions tinted (off: their outlines only)"><input type="checkbox" id="gRegions"> tints</label>
+    <label><input type="checkbox" id="gNames"> names</label>
+    <label title="zoomed in: a line from each jump to the galactic plane"><input type="checkbox" id="gStalks"> stalks</label>
+    <button id="gYou" type="button" title="zoom in on where you are">you</button>
+    </span>
     <button id="mTop" type="button">top-down</button>
     <button id="mReset" type="button">reset view</button>
     <span id="mStatus"></span>
   </div>
   <div id="mapWrap"><canvas id="mapCanvas"></canvas></div>
   <div id="mLegend"></div>
-  <div class="hint">Left-drag to rotate · right-drag to move · scroll to zoom · hover for details · click a system to <span id="mClickWhat">copy its name</span>.
+  <div class="hint" id="mHintNear">Left-drag to rotate · right-drag to move · scroll to zoom · hover for details · click a system to <span id="mClickWhat">copy its name</span>.
     The grid is the galactic plane through your position; stalks drop each system onto it.</div>
+  <div class="hint" id="mHintGal" hidden>Left-drag to rotate · right-drag to move · scroll to zoom in where the pointer is · hover a jump for details · click one to <span id="gClickWhat">copy its name</span>.
+    Your path is drawn at each system's real height; the regions lie on the galactic plane, and stalks join each jump to it once you zoom in.</div>
 </section>
 <section id="hwyView" hidden>
   <div id="hwyPanes">

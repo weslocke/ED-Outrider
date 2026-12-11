@@ -174,6 +174,8 @@ td.bodies { cursor: help; }
 .mapbar button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
   padding: 3px 10px; cursor: pointer; font: inherit; }
 #mStatus { color: var(--muted); }
+#mNear, #mGal { display: contents; } #mNear[hidden], #mGal[hidden] { display: none; }   /* their controls wrap as the bar's own */
+.mapbar .now-sw { margin-left: 0; } .mapbar .now-sw button { font-size: inherit; padding: 3px 12px; }
 #mapWrap { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
   background: radial-gradient(circle at 50% 50%, var(--panel), var(--bg)); }
 #mapCanvas { display: block; width: 100%; touch-action: none; cursor: grab; }
@@ -181,6 +183,7 @@ td.bodies { cursor: help; }
 #mLegend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: calc(12px * var(--text-scale)); color: var(--muted); }
 #mLegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 #mLegend i.ring { background: none !important; border: 1.5px solid; }
+#mLegend .grad { display: inline-block; width: 80px; height: 8px; border-radius: 4px; margin: 0 5px; vertical-align: 0; }   /* Galaxy's oldest → newest */
 #mapView .hint { color: var(--muted); font-size: calc(12px * var(--text-scale)); margin-top: 6px; }
 #overView { margin-top: 8px; --ovw: 40%; }
 .ovbar { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: calc(13px * var(--text-scale)); margin-bottom: 4px; }

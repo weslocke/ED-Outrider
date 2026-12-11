@@ -2,6 +2,23 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-11 · Issue #30: the Map's Galaxy mode
+AivarasAK could not zoom the Map out to see where he is in the galaxy.
+- **The switch:** Map → Nearby | Galaxy (`#mMode`, store `mapMode`, per device). Galaxy's bar: Path (everything,
+  since your last sale, last 500), Colour (by age, by discovery), tints, names, stalks, you, top-down, reset view
+  (store `mapGalaxy`).
+- **The path:** GET `api/map/galaxy` (`State.galaxy_path`: every arrival with a position, oldest first, then only the
+  rows after the page's own; compressed, about 120 KB for 4,651 jumps). At each system's real height; a Location
+  breaks it, carrier jumps dashed, rides fainter; dots thinned to one per pixel zoomed out; the card names the jump,
+  its height off the plane, region and distance from Sol.
+- **The plane:** the regions (Plot Route's `RG`) tinted, outlined and named, the landmarks; zoomed in, a disc round
+  the view with stalks.
+- **The camera:** `camControls` takes a camera getter, per-camera zoom limits, `wheel` (zoom towards the pointer) and
+  `release` (a move folded into the target). The Map's canvas sizing is `mapFit`, shared by both modes.
+- Tests: `GalaxyPath` (test_state), page unit "galaxy: …" (the zoom keeps the point under the pointer and the centre
+  on the plane: fails with the first draft's anchor), smoke `galaxy_mode`. Checked on a copy of the author's database
+  in headless Chromium (dark and light). Docs: views.md, DESIGN_NOTES, AGENT_GUIDE, whats-new.md.
+
 ## 2026-12-11 · Issue #31: "nothing worth staying for" (`bio_done_enough`)
 The author asked for a line for a body where samples are left but none worth staying for.
 - **The key:** `bio_done_enough` ({species}, {value}, {left}: "2 small ones") in speech.json (5 styles) and all 8

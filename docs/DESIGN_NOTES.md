@@ -2066,6 +2066,24 @@ its own key for that case, `bio_done_enough` (the author's idea: "nothing worth 
 no species worth sampling and no unidentified signal is left but small ones are (page.js `bioLeftParts`); with nothing
 at all left it stays `bio_done_last`, with anything worth it `bio_done_more`.
 
+### The Map's Galaxy mode (issue #30, 2026-12-11)
+AivarasAK asked for a galaxy map with a heat map of visited systems. Everyone's travels would need the whole EDDN
+archive, so it is your own: the Map's Nearby | Galaxy switch (per device, `mapMode`) shows your whole path (the
+`jumps` table, every arrival with a position) in 3D over the galactic regions (the grid Plot Route's map draws), from
+the whole galaxy down to single jumps. The author's choices (project/PLAN-galaxy-map-2026-12-11.md): tints on by
+default (the `tints` box leaves the outlines), it opens on the whole galaxy tilted, colour by age or by discovery
+(`verdict`), and a quiet trail: thin, mostly transparent, softer than the accent, only "you" in the accent.
+- **The camera** turns round a target point. Zooming and moving anchor on the level plane through it (`gxAnchor`: the
+  eye's ray through the pixel), so the centre stays at its height; a first draft anchored on the tilted screen plane
+  and sank the centre 5,000 ly below the galaxy after a few wheel steps. The perspective depth scales with the view
+  (D = 4 × its half-width), which makes a zoom about a point exact.
+- **Zoomed in** (a half-width under 5,000 ly) the plane is a disc round the view: drawn whole, it ran to the horizon
+  and its tiles broke up near the camera. The stalks show only there.
+- **The tints** are the grid texture drawn as affine tiles into one opaque layer, blended once (tiles drawn with
+  alpha seamed where they overlapped), and reused while the view stays (a hover redraws).
+- **Heights are real** (y off the plane); at galaxy zoom they look nearly flat (90,000 ly wide, a few thousand thick).
+- **As far back as your journals**: EDSM shows older paths because it was sent them at the time.
+
 ## Known limits
 
 - **Phenomena in a system are said from Canonn's reports, your record or the FSS, once a visit** (the author,

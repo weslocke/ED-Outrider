@@ -12821,6 +12821,36 @@ const releasePayloads = async () => {
     console.log(good ? "OK" : "FAIL", "| r10_batch6_cmdr_vouchers |", good ? "kills counted, ✓ done, a CG row, Collect's 🔍 into Buy, merits this cycle and login, the vouchers line" :
       JSON.stringify(Object.fromEntries(bad.map(k => [k, got[k]]))), errors.slice(before));
   }
+  // issue #30: the Map's Galaxy mode: the switch shows its own controls and hint, its path comes from api/map/galaxy
+  // (the scratch server's sample journals), the legend follows the colouring, and Nearby comes back as it was. jsdom
+  // has no canvas: the legend and the status are what it can check (the drawing is page_unit's and the author's eye)
+  galaxy_mode: { if (skip("galaxy_mode")) break galaxy_mode;
+    const w = dom.window, d = w.document, before = errors.length, got = {};
+    const v0 = w.eval("view");
+    d.querySelector('[data-view="map"]').click(); await sleep(200);
+    d.querySelector('[data-mmode="galaxy"]').click(); await sleep(600);
+    const shown = id => !d.getElementById(id).hidden;
+    got.galaxy = [shown("mGal"), shown("mNear"), shown("mHintGal"), shown("mHintNear"), w.localStorage.getItem("mapMode")];
+    got.rows = w.eval("(GX.rows || []).length > 0 && GX.rows.every(r => typeof r.id === 'string' && Number.isFinite(r.x))");
+    got.status = /^\d[\d,]* jumps? since \w+ \d{4}$/.test(d.getElementById("mStatus").textContent) || d.getElementById("mStatus").textContent;
+    got.legendAge = /oldest → newest/.test(d.getElementById("mLegend").textContent);
+    const col = d.getElementById("gColor"); col.value = "found"; col.dispatchEvent(new w.Event("change")); await sleep(50);
+    got.legendFound = /you discovered it/.test(d.getElementById("mLegend").textContent) && JSON.parse(w.localStorage.getItem("mapGalaxy")).color === "found";
+    col.value = "age"; col.dispatchEvent(new w.Event("change"));
+    // a second ask with nothing new brings no rows (the page keeps its own)
+    got.again = await w.eval(`(async () => { const n = GX.rows.length; GX.key = null; await loadGalaxy(); return GX.rows.length === n; })()`);
+    d.querySelector('[data-mmode="nearby"]').click(); await sleep(800);
+    got.nearby = [shown("mNear"), shown("mGal"), w.localStorage.getItem("mapMode"), /you are here/.test(d.getElementById("mLegend").textContent),
+                  /systems within/.test(d.getElementById("mStatus").textContent)];
+    w.eval(`(() => { const t = document.querySelector('.views [data-view="${v0}"]'); if (t) t.click(); else { view = "${v0}"; render(); } })()`);
+    const want = {galaxy: [true, false, true, false, '"galaxy"'], rows: true, status: true, legendAge: true, legendFound: true, again: true,
+                  nearby: [true, false, '"nearby"', true, true]};
+    const bad = Object.keys(want).filter(k => JSON.stringify(got[k]) !== JSON.stringify(want[k]));
+    const good = !bad.length && errors.length === before;
+    allOk = allOk && good;
+    console.log(good ? "OK" : "FAIL", "| galaxy_mode |", good ? "the switch, its path, the legends, Nearby back" :
+      JSON.stringify(Object.fromEntries(bad.map(k => [k, got[k]]))), errors.slice(before));
+  }
   origin_guard: { if (skip("origin_guard")) break origin_guard;
   const post = origin => fetch(base + "api/radius", {method: "POST", body: "{}",
     headers: Object.assign({"Content-Type": "application/json"}, origin ? {Origin: origin} : {})}).then(r => r.status);

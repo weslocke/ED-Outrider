@@ -5190,7 +5190,9 @@ function render() {
     if (!M.open) M.key = null; M.open = true; loadMap(); drawMap();
     // S72: what a click does here (the card under the pointer says it per system)
     const cw = document.getElementById("mClickWhat");   // the tablet's hint is its own (a tap shows the card)
-    if (cw) cw.textContent = canAim() ? `target it in game${hwyFront() ? "" : " (5 s)"} (your own system: copy its name)` : "copy its name";
+    const words = canAim() ? `target it in game${hwyFront() ? "" : " (5 s)"} (your own system: copy its name)` : "copy its name";
+    if (cw) cw.textContent = words;
+    const gw = document.getElementById("gClickWhat"); if (gw) gw.textContent = words;
   } else M.open = false;
   if (view === "hwy") { loadHwy(); loadRich(); }
   refreshPop();
@@ -8698,8 +8700,27 @@ mEl("mLabels").checked = mSettings.labels; mEl("mStalks").checked = mSettings.st
 for (const [id, key, prop] of [["mRadius", "radius", "value"], ["mPath", "path", "value"], ["mColor", "color", "value"],
                                ["mLabels", "labels", "checked"], ["mStalks", "stalks", "checked"], ["mBoost", "boost", "checked"]])
   mEl(id).onchange = () => { mSettings[key] = mEl(id)[prop]; store.set("map", mSettings); loadMap(); drawMap(); };
-mEl("mTop").onclick = () => { M.yaw = 0; M.pitch = Math.PI / 2; M.panX = M.panY = 0; drawMap(); };
-mEl("mReset").onclick = () => { M.yaw = -0.5; M.pitch = 0.45; M.zoom = 1; M.panX = M.panY = 0; drawMap(); };
+// issue #30: Nearby (the systems round you) or Galaxy (your whole path over the regions), per device; Galaxy's own
+// settings and camera (its code follows the star map's controls below)
+let mapMode = store.get("mapMode", "nearby") === "galaxy" ? "galaxy" : "nearby";
+const gSettings = Object.assign({path: "all", color: "age", regions: true, names: true, stalks: true}, (v => isObj(v) ? v : {})(store.get("mapGalaxy", {})));
+const GX = {rows: null, key: null, loading: false, failedAt: 0, error: null, proj: [], hover: null, legend: null, base: null, K: null,
+            t: [0, 0, 25000], yaw: -0.35, pitch: 0.62, zoom: 1, panX: 0, panY: 0, drag: null, minZoom: 0.4, maxZoom: 3000};
+mEl("gPath").value = gSettings.path; mEl("gColor").value = gSettings.color;
+mEl("gRegions").checked = gSettings.regions; mEl("gNames").checked = gSettings.names; mEl("gStalks").checked = gSettings.stalks;
+for (const [id, key, prop] of [["gPath", "path", "value"], ["gColor", "color", "value"], ["gRegions", "regions", "checked"],
+                               ["gNames", "names", "checked"], ["gStalks", "stalks", "checked"]])
+  mEl(id).onchange = () => { gSettings[key] = mEl(id)[prop]; gxSettingsSave(); if (key === "path") mEl("mStatus").innerHTML = gxStatusHtml(); drawMap(); };
+for (const b of document.querySelectorAll("#mMode [data-mmode]")) b.onclick = () => setMapMode(b.dataset.mmode);
+mEl("gYou").onclick = () => gxYou();
+mEl("mTop").onclick = () => {
+  if (galaxyOn()) { gxUnhover(); gxFold(); GX.yaw = 0; GX.pitch = Math.PI / 2; return drawMap(); }
+  M.yaw = 0; M.pitch = Math.PI / 2; M.panX = M.panY = 0; drawMap();
+};
+mEl("mReset").onclick = () => {
+  if (galaxyOn()) { gxUnhover(); gxHome(); return drawMap(); }
+  M.yaw = -0.5; M.pitch = 0.45; M.zoom = 1; M.panX = M.panY = 0; drawMap();
+};
 
 // S50: what the map's route depends on: a new plot (the game's, the Highway's, a survey route's), the next stop, or the
 // header's next stop asks again (where you are is in the key already)
@@ -8709,6 +8730,7 @@ function mapRouteKey() {
           rt && rt.ts, ns && ns.id].map(x => x || "").join(",");
 }
 async function loadMap() {
+  if (galaxyOn()) return loadGalaxy();
   const p = data && data.position; if (!p) return;
   // the exact id, not a rounded number
   const key = `${posId()}|${mSettings.radius}|${mSettings.path}|${mSettings.boost ? 1 : 0}|${mapRouteKey()}`;
@@ -8717,7 +8739,7 @@ async function loadMap() {
   // a request of its own: the map reopened while one was on its way asks again with the same key, and the older one's
   // failure must not speak for the newer (the Fable review of 2026-10-10, #7)
   const g = newRequest("map");
-  mEl("mStatus").textContent = "loading…";
+  mapStatus("loading…");
   try {
     const d = await apiJson(`api/map?radius=${mSettings.radius}&path=${mSettings.path}&boost=${mSettings.boost ? 1 : 0}`);
     if (M.key !== key || !isNewest("map", g)) return;  // settings changed, or a newer request went out, while we waited
@@ -8726,18 +8748,20 @@ async function loadMap() {
     // a failed Spansh lookup (sphere or boost stars) is not cached by the server: ask again in a while
     if (d.partial) setTimeout(() => { if (M.key === key) { M.key = null; if (view === "map") { loadMap(); drawMap(); } } }, 30000);
     const nearestN = d.boost && d.boost.points.find(b => b.boost === "N");
-    mEl("mStatus").innerHTML = d.error ? esc(d.error) :
+    mapStatus(d.error ? esc(d.error) :
       `${d.points.length.toLocaleString()} systems within ${d.radius} ly` + (d.note ? ` · ${esc(d.note)}` : "") +
       (d.boost && d.boost.error ? ` · <span class="err">${esc(d.boost.error)}</span>` : "") +
       (d.boost && !d.boost.error ? ` · <span class="boost">${d.boost.points.length} boost star${d.boost.points.length === 1 ? "" : "s"}` +
-        (nearestN ? `, nearest neutron <span class="copy" data-name="${esc(nearestN.name)}" title="click to copy">${esc(nearestN.name)}</span> ${nearestN.distance} ly` : "") + `</span>` : "");
+        (nearestN ? `, nearest neutron <span class="copy" data-name="${esc(nearestN.name)}" title="click to copy">${esc(nearestN.name)}</span> ${nearestN.distance} ly` : "") + `</span>` : ""));
   } catch (err) {
     if (M.key !== key || !isNewest("map", g)) return;   // an older request's failure: the newer one's state stays (Codex F6)
-    mEl("mStatus").textContent = "map failed: " + err.message; M.key = null;
+    mapStatus(esc("map failed: " + err.message)); M.key = null;
   }
   M.loading = false; drawMap();
 }
 
+// Nearby's status line, kept while Galaxy shows its own (switching back puts it back)
+function mapStatus(html) { M.statusHtml = html; if (!galaxyOn()) mEl("mStatus").innerHTML = html; }
 function starGroup(sc) {
   if (!sc) return null;
   if (/^(H|BH|SMBH|Supermassive)/.test(sc)) return "BH";
@@ -8771,7 +8795,40 @@ function mapRouteMarks(d) {
   const next = r.next ? {pt: r.next, what: r.next.via === "next_stop" ? "your next stop" : `next stop of your ${kind}`} : null;
   return {legs, points, next, kind, rows: rows.length, nav: nav.length};
 }
+// the Map's canvas sized to fill the window down to the legend and hint (both modes): {g, w, h, dpr}, null without a
+// canvas (the smoke test's jsdom). Written after the legend: its height is part of the sizing.
+function mapFit() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = mEl("mapWrap").clientWidth;
+  if (appOn()) {
+    // app mode: the box between the bar and the legend is the view's height left (CSS); the canvas fills it
+    const h = Math.max(120, mEl("mapWrap").clientHeight);
+    if (M.sizeKey !== `app|${h}|${w}`) { M.sizeKey = `app|${h}|${w}`; M.h = h; mapCanvas.style.height = ""; }
+  }
+  // fill the window down to the legend and hint beneath it (measured, since the legend's length varies)
+  const top = mapCanvas.getBoundingClientRect().top + scrollY;
+  const below = [mEl("mLegend"), mapCanvas.closest("section").querySelector(".hint:not([hidden])")]
+    .reduce((n, el) => n + (el ? el.offsetHeight + (parseFloat(getComputedStyle(el).marginTop) || 0) : 0), 0);
+  const sizeKey = `${innerHeight}|${Math.round(top)}|${below}|${w}`;
+  if (!appOn() && M.sizeKey !== sizeKey) {   // only when the window or what is around the map changed (not on every drag frame)
+    M.sizeKey = sizeKey;
+    M.h = Math.max(360, Math.floor(innerHeight - top - below - 4));
+    mapCanvas.style.height = M.h + "px";
+    // whatever padding sits below the map (the page's own) still makes it scroll: take exactly that off
+    const over = document.documentElement.scrollHeight - innerHeight;
+    if (over > 0) { M.h = Math.max(360, M.h - over); mapCanvas.style.height = M.h + "px"; }
+  }
+  const h = M.h;
+  if (mapCanvas.width !== Math.round(w * dpr) || mapCanvas.height !== Math.round(h * dpr)) {
+    mapCanvas.width = Math.round(w * dpr); mapCanvas.height = Math.round(h * dpr);
+  }
+  const g = mapCanvas.getContext("2d");
+  if (!g) return null;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return {g, w, h, dpr};
+}
 function drawMap() {
+  if (view === "map" && galaxyOn()) return drawGalaxy();
   if (view !== "map" || !M.data || M.data.error) return;
   const cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim();
   const C = {line: col("--line"), muted: col("--muted"), text: col("--text"), accent: col("--accent"),
@@ -8799,33 +8856,9 @@ function drawMap() {
   const routeLegend = !rm ? "" : (rm.nav ? `<span style="color:${C.accent}">┄ route plotted in game</span>` : "") +
     (rm.rows ? `<span style="color:${C.good}">┄ ${esc(rm.kind)}</span>` : "") + (rm.next ? `<span style="color:${C.good}">◎ next stop</span>` : "");
   if (M.legend !== legend + routeLegend) { M.legend = legend + routeLegend; mEl("mLegend").innerHTML = M.legend; }   // not on every drag frame
-  const dpr = window.devicePixelRatio || 1;
-  const w = mEl("mapWrap").clientWidth;
-  if (appOn()) {
-    // app mode: the box between the bar and the legend is the view's height left (CSS); the canvas fills it
-    const h = Math.max(120, mEl("mapWrap").clientHeight);
-    if (M.sizeKey !== `app|${h}|${w}`) { M.sizeKey = `app|${h}|${w}`; M.h = h; mapCanvas.style.height = ""; }
-  }
-  // fill the window down to the legend and hint beneath it (measured, since the legend's length varies)
-  const top = mapCanvas.getBoundingClientRect().top + scrollY;
-  const below = [mEl("mLegend"), mapCanvas.closest("section").querySelector(".hint")]
-    .reduce((n, el) => n + (el ? el.offsetHeight + (parseFloat(getComputedStyle(el).marginTop) || 0) : 0), 0);
-  const sizeKey = `${innerHeight}|${Math.round(top)}|${below}|${w}`;
-  if (!appOn() && M.sizeKey !== sizeKey) {   // only when the window or what is around the map changed (not on every drag frame)
-    M.sizeKey = sizeKey;
-    M.h = Math.max(360, Math.floor(innerHeight - top - below - 4));
-    mapCanvas.style.height = M.h + "px";
-    // whatever padding sits below the map (the page's own) still makes it scroll: take exactly that off
-    const over = document.documentElement.scrollHeight - innerHeight;
-    if (over > 0) { M.h = Math.max(360, M.h - over); mapCanvas.style.height = M.h + "px"; }
-  }
-  const h = M.h;
-  if (mapCanvas.width !== Math.round(w * dpr) || mapCanvas.height !== Math.round(h * dpr)) {
-    mapCanvas.width = Math.round(w * dpr); mapCanvas.height = Math.round(h * dpr);
-  }
-  const g = mapCanvas.getContext("2d");
-  if (!g) return;   // no canvas (the smoke test's jsdom): the legend only, as drawHwyMap does
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const fit = mapFit();
+  if (!fit) return;   // no canvas (the smoke test's jsdom): the legend only, as drawHwyMap does
+  const {g, w, h} = fit;
 
   const d = M.data, c = d.center, R = d.radius;
   const scale = Math.min(w, h) / 2 / (R * 1.1) * M.zoom, D = R * 4;
@@ -9009,13 +9042,15 @@ function drawMap() {
 function mapHit(e) {
   const b = mapCanvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
   let best = null, bd = 100;
-  for (const q of M.proj) { const dd = (q.sx - x) ** 2 + (q.sy - y) ** 2; if (dd < bd) { bd = dd; best = q; } }
+  for (const q of galaxyOn() ? GX.proj : M.proj) { const dd = (q.sx - x) ** 2 + (q.sy - y) ** 2; if (dd < bd) { bd = dd; best = q; } }
   return best;
 }
 // S72: a click on a Map system targets it in game when auto-target can work on this PC (canAim, the rule every 🎯
 // follows), else copies its name; your own system and a point without an id64 are copied only. `touch`: the tapped
 // card's buttons (🎯 Target, Copy name)
-const mapAimable = pt => !!pt.id && /^\d+$/.test(String(pt.id)) && String(pt.id) !== String(M.data.center.id ?? M.data.center.id64);
+// your own system: the nearby map's centre, Galaxy's your live position (it may have no M.data)
+const mapAimable = pt => !!pt.id && /^\d+$/.test(String(pt.id)) &&
+  String(pt.id) !== String(galaxyOn() || !M.data ? posId() : M.data.center.id ?? M.data.center.id64);
 function mapClickWords(pt) {
   if (!mapAimable(pt) || !canAim()) return "click to copy its name";
   return `click to target it in game${hwyFront() ? "" : " (5 s)"}`;
@@ -9089,11 +9124,15 @@ const twoOf = ptrs => [...ptrs.values()].slice(0, 2).map(p => ({x: p.x, y: p.y})
 // drag moves the picture, the wheel zooms; touch: one finger turns, two move the picture and pinch to zoom. cam: {yaw,
 // pitch, panX, panY, zoom, drag}; on: draw(), moved(real) (a drag began or went on: real once it moved more than 3 px,
 // or two fingers), hover(e) (no button down), tap(e, touch) (a press and release without a move, not the right
-// button), leave(), zoomed() (the wheel; optional).
-function camControls(canvas, cam, on, {minZoom = 0.2, maxZoom = 12} = {}) {
-  const ptrs = new Map();
+// button), leave(), zoomed() (the wheel; optional), wheel(e) (optional: true when it zoomed itself, as Galaxy mode zooms
+// towards the pointer), release() (optional: a drag or pinch ended). cam may be a function returning the camera (the
+// Map's two modes keep one each); a camera's own minZoom / maxZoom win over the options'.
+function camControls(canvas, camArg, on, {minZoom = 0.2, maxZoom = 12} = {}) {
+  const ptrs = new Map(), camOf = () => typeof camArg === "function" ? camArg() : camArg;
+  const clampZoom = (cam, z) => Math.max(cam.minZoom ?? minZoom, Math.min(cam.maxZoom ?? maxZoom, z));
   canvas.addEventListener("contextmenu", e => e.preventDefault());
   canvas.addEventListener("pointerdown", e => {
+    const cam = camOf();
     ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
     canvas.setPointerCapture(e.pointerId); canvas.classList.add("dragging");
     if (ptrs.size === 2) { cam.drag = {two: twoOf(ptrs), panX: cam.panX, panY: cam.panY, zoom: cam.zoom, moved: true}; return; }
@@ -9103,12 +9142,13 @@ function camControls(canvas, cam, on, {minZoom = 0.2, maxZoom = 12} = {}) {
     if (cam.drag.pan) e.preventDefault();
   });
   canvas.addEventListener("pointermove", e => {
+    const cam = camOf();
     if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (cam.drag && cam.drag.two) {
       if (ptrs.size < 2) return;
       const g = pinchStep(cam.drag.two, twoOf(ptrs));
       cam.panX = cam.drag.panX + g.dx; cam.panY = cam.drag.panY + g.dy;
-      cam.zoom = Math.max(minZoom, Math.min(maxZoom, cam.drag.zoom * g.scale));
+      cam.zoom = clampZoom(cam, cam.drag.zoom * g.scale);
       on.moved(true); on.draw(); return;
     }
     if (cam.drag) {
@@ -9124,21 +9164,28 @@ function camControls(canvas, cam, on, {minZoom = 0.2, maxZoom = 12} = {}) {
     on.hover(e);
   });
   const end = e => {
+    const cam = camOf();
     ptrs.delete(e.pointerId);
     if (cam.drag && cam.drag.two) {   // one finger of two lifted: the other turns on from here (never a tap)
+      if (on.release) on.release();
       const rest = [...ptrs.values()][0];
       cam.drag = rest ? {x: rest.x, y: rest.y, yaw: cam.yaw, pitch: cam.pitch, panX: cam.panX, panY: cam.panY, pan: false, moved: true} : null;
       if (!cam.drag) canvas.classList.remove("dragging");
       return;
     }
-    const tap = e.type === "pointerup" && cam.drag && !cam.drag.moved && !cam.drag.pan; cam.drag = null; canvas.classList.remove("dragging");
+    const tap = e.type === "pointerup" && cam.drag && !cam.drag.moved && !cam.drag.pan;
+    const was = !!cam.drag; cam.drag = null; canvas.classList.remove("dragging");
+    if (was && on.release) on.release();
     if (tap) on.tap(e, e.pointerType === "touch");
   };
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", end);
-  canvas.addEventListener("pointerleave", () => { if (!cam.drag) on.leave(); });
+  canvas.addEventListener("pointerleave", () => { if (!camOf().drag) on.leave(); });
   canvas.addEventListener("wheel", e => {
-    e.preventDefault(); cam.zoom = Math.max(minZoom, Math.min(maxZoom, cam.zoom * Math.exp(-e.deltaY * 0.0015)));
+    e.preventDefault();
+    if (on.wheel && on.wheel(e)) { on.draw(); return; }
+    const cam = camOf();
+    cam.zoom = clampZoom(cam, cam.zoom * Math.exp(-e.deltaY * 0.0015));
     if (on.zoomed) on.zoomed();
     on.draw();
   }, {passive: false});
@@ -9146,24 +9193,391 @@ function camControls(canvas, cam, on, {minZoom = 0.2, maxZoom = 12} = {}) {
 // the star map: a tap shows the system's card (a click copies its name). A tapped card (.taps) stays: a touch pointer
 // leaves the canvas right after the tap that opened it (complete review 2026-10-30: the card closed as it opened); a tap
 // elsewhere closes it
-camControls(mapCanvas, M, {
+camControls(mapCanvas, () => galaxyOn() ? GX : M, {
   draw: drawMap,
-  moved: () => { hidePop(); M.hover = null; },
+  moved: () => { hidePop(); M.hover = GX.hover = null; },
   hover: e => {
-    const q = mapHit(e);
-    if ((q && q.pt) !== (M.hover && M.hover.pt)) { M.hover = q; drawMap(); }
-    if (q) { popId = "map"; pop.innerHTML = mapPopHtml(q.pt); pop.style.display = "block"; pop.classList.remove("taps"); placePop(e.clientX, e.clientY); }
+    const S = galaxyOn() ? GX : M, q = mapHit(e);
+    if ((q && q.pt) !== (S.hover && S.hover.pt)) { S.hover = q; drawMap(); }
+    if (q) { popId = "map"; pop.innerHTML = galaxyOn() ? gxPopHtml(q.pt) : mapPopHtml(q.pt); pop.style.display = "block"; pop.classList.remove("taps"); placePop(e.clientX, e.clientY); }
     else if (popId === "map") hidePop();
   },
   tap: (e, touch) => {
     const q = mapHit(e); if (!q) return;
     if (touch) {   // the card, with its buttons (it takes taps: .taps)
-      popId = "map"; pop.innerHTML = mapPopHtml(q.pt, true); pop.style.display = "block"; pop.classList.add("taps"); placePop(e.clientX, e.clientY);
+      popId = "map"; pop.innerHTML = galaxyOn() ? gxPopHtml(q.pt, true) : mapPopHtml(q.pt, true); pop.style.display = "block"; pop.classList.add("taps"); placePop(e.clientX, e.clientY);
     } else mapClick(q.pt);
   },
-  leave: () => { M.hover = null; if (popId === "map" && !pop.classList.contains("taps")) hidePop(); drawMap(); },
+  leave: () => { M.hover = GX.hover = null; if (popId === "map" && !pop.classList.contains("taps")) hidePop(); drawMap(); },
+  wheel: gxWheel,
+  release: () => { if (galaxyOn()) gxFold(); },
 });
 addEventListener("resize", () => drawMap());
+
+// ---- the Map's Galaxy mode (issue #30, project/PLAN-galaxy-map-2026-12-11.md) ----
+// Your whole path (GET api/map/galaxy: every arrival with x, y, z, oldest first; then only the new rows) in 3D over the
+// galaxy's regions (api/regions, the grid Plot Route's map draws: RG) lying flat on the galactic plane, from the whole
+// galaxy down to single jumps. The same projection as Nearby's drawMap, with its own camera (GX): a target point the
+// view turns round (`t`), the wheel zooming towards the pointer (gxWheel), a move folded into the target when the drag
+// ends (gxFold), and a perspective that keeps its look at every zoom (D = 4 × the view's half-width). Zoomed in under
+// GX_NEAR the plane is a disc round the view (no horizon, no huge tiles at the camera) and the stalks show. The trail
+// is quiet on purpose (the author: "dimmer and less eye drawing"): thin, mostly transparent, softer than the accent;
+// only "you" keeps the accent.
+const GX_HALF = 46000, GX_NEAR = 5000, GX_DISC = 2.2, GX_HOME = {t: [0, 0, 25000], yaw: -0.35, pitch: 0.62, zoom: 1};
+// [name, x, y, z]: EDSM's locked coordinates, with their heights (Plot Route's HWY_LANDMARKS are top down)
+const GX_LANDMARKS = [["Sol", 0, 0, 0], ["Sagittarius A*", 25.21875, -20.90625, 25899.96875],
+                      ["Colonia", -9530.5, -910.28125, 19808.125], ["Beagle Point", -1111.5625, -134.21875, 65269.75]];
+// the path's colours [r, g, b]: by age from the oldest to the newest, by discovery per verdict (State.note_verdict:
+// new = you discovered it, known = someone had, visited = you had been there before); dark and light themes
+const GX_COLS = {dark: {old: [120, 160, 220], fresh: [225, 155, 85], line: [150, 160, 175],
+                        new: [235, 195, 85], known: [120, 160, 220], visited: [160, 165, 175], none: [125, 135, 148]},
+                 light: {old: [80, 110, 170], fresh: [185, 100, 25], line: [110, 118, 130],
+                         new: [170, 125, 0], known: [60, 100, 175], visited: [110, 115, 125], none: [140, 146, 156]}};
+const GX_BUCKETS = 16;   // the age colours, in steps: one stroke a step, not one a leg
+function gxSettingsSave() { store.set("mapGalaxy", gSettings); }
+const galaxyOn = () => mapMode === "galaxy";
+function setMapMode(mode, save = true) {
+  mapMode = mode === "galaxy" ? "galaxy" : "nearby";
+  if (save) store.set("mapMode", mapMode);
+  const gal = galaxyOn();
+  mEl("mNear").hidden = gal; mEl("mGal").hidden = !gal; mEl("mHintNear").hidden = gal; mEl("mHintGal").hidden = !gal;
+  for (const b of document.querySelectorAll("#mMode [data-mmode]")) {
+    const on = b.dataset.mmode === mapMode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+  }
+  if (save) hidePop();   // a click on the switch (at load the card does not exist yet)
+  M.hover = GX.hover = null; M.legend = GX.legend = null; M.sizeKey = null;
+  mEl("mStatus").innerHTML = gal ? gxStatusHtml() : M.statusHtml || "";
+  if (view === "map") { loadMap(); drawMap(); }
+}
+// the rows as the page keeps them: objects with the time in ms (the age colour) and their index
+function gxRow(a, i) {
+  return {ts: a[0], ms: Date.parse(a[0]) || 0, id: a[1], name: a[2], x: a[3], y: a[4], z: a[5], kind: a[6], verdict: a[7], ride: !!a[8], i};
+}
+// asked when the Map shows Galaxy and you moved since (render calls loadMap on every payload: cheap when nothing moved)
+async function loadGalaxy() {
+  const key = posId() || "-";
+  if (GX.loading || (GX.key === key && GX.rows) || (GX.failedAt && Date.now() - GX.failedAt < 30000 && GX.key === key)) return;
+  GX.loading = true;
+  const have = GX.rows ? GX.rows.length : 0, last = have ? GX.rows[have - 1].ts : "";
+  let d;
+  try { d = await apiJson(`api/map/galaxy?have=${have}&last=${encodeURIComponent(last)}`); }
+  catch (err) { d = {error: err.message}; }
+  GX.loading = false;
+  if (d.error || !Array.isArray(d.rows)) { GX.failedAt = Date.now(); GX.key = key; GX.error = d.error || "no answer"; }
+  else {
+    const base = d.reset || !GX.rows ? [] : GX.rows.slice(0, d.from);
+    GX.rows = base.concat(d.rows.map((a, k) => gxRow(a, base.length + k)));
+    GX.key = key; GX.failedAt = 0; GX.error = null;
+  }
+  if (galaxyOn()) mEl("mStatus").innerHTML = gxStatusHtml();
+  if (view === "map" && galaxyOn()) drawMap();
+}
+// the rows the Path setting keeps: everything, since your last sale (the payload's since_sale), or the last 500
+function gxShown() {
+  const rows = GX.rows || [];
+  if (gSettings.path === "500") return rows.slice(-500);
+  const since = gSettings.path === "sale" && data && data.since_sale && data.since_sale.ts;
+  return since ? rows.filter(r => r.ts > since) : rows;
+}
+function gxStatusHtml() {
+  if (GX.error && !GX.rows) return `<span class="err">your path did not load: ${esc(GX.error)}</span>`;
+  if (!GX.rows) return "loading your path…";
+  const all = GX.rows, shown = gxShown();
+  if (!all.length) return "no jumps with a position yet";
+  const when = new Date(all[0].ms).toLocaleDateString("en-GB", {month: "short", year: "numeric", timeZone: "UTC"});
+  return `${all.length.toLocaleString("en-US")} jump${all.length === 1 ? "" : "s"} since ${esc(when)}` +
+    (shown.length !== all.length ? ` · ${shown.length.toLocaleString("en-US")} shown` : "");
+}
+// the camera at canvas size w × h (pure): the scale at zoom 1 fits the tilted galaxy, S the scale now (px per ly), the
+// view's half-width in ly, the perspective depth D
+function gxCamera(cam, w, h) {
+  const s0 = Math.min(w / 2, h / 2 / Math.sin(GX_HOME.pitch)) / (GX_HALF * 1.02), S = s0 * cam.zoom;
+  const half = Math.min(w, h) / 2 / S;
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  return {s0, S, half, D: 4 * half, cy, sy, cp, sp, w, h,
+          right: [cy, 0, -sy], up: [sy * sp, cp, cy * sp]};   // the screen's right and up as galaxy directions
+}
+// a point of the galaxy on the screen (pure): {sx, sy, k, depth, ok}, as drawMap's proj
+function gxProj(cam, K, x, y, z) {
+  const rx = x - cam.t[0], ry = y - cam.t[1], rz = z - cam.t[2];
+  const x1 = rx * K.cy - rz * K.sy, z1 = rx * K.sy + rz * K.cy;
+  const y2 = ry * K.cp + z1 * K.sp, depth = z1 * K.cp - ry * K.sp, k = K.D / (K.D + depth);
+  return {sx: K.w / 2 + cam.panX + x1 * K.S * k, sy: K.h / 2 + cam.panY - y2 * K.S * k, k, depth, ok: K.D + depth > K.D * 0.05};
+}
+// the galaxy point under a pixel (dx, dy from the canvas middle, pure): where the eye's ray through it meets the
+// level plane through the target, so zooming and moving keep the view's centre at its height (on the galactic plane,
+// unless "you" put it at yours) and the camera never wanders off below the galaxy. Edge on (the ray near level) or
+// behind the eye: the point on the screen's own plane through the target instead.
+function gxAnchor(cam, K, dx, dy) {
+  const F = [K.sy * K.cp, -K.sp, K.cy * K.cp];   // into the screen
+  const W = cam.t.map((v, i) => v + (K.right[i] * dx - K.up[i] * dy) / K.S);   // on the screen plane (k = 1 there)
+  const E = cam.t.map((v, i) => v - F[i] * K.D), dir = W.map((v, i) => v - E[i]);
+  if (Math.abs(K.sp) < 0.15 || Math.abs(dir[1]) < 1e-9) return W;
+  const lam = (cam.t[1] - E[1]) / dir[1];
+  if (!(lam > 0) || lam > 50) return W;
+  return E.map((v, i) => v + dir[i] * lam);
+}
+// a move of the picture (panX/Y, pixels) becomes a move of the target: what is in the middle now is what it turns round
+function gxFold(cam = GX, K = GX.K) {
+  if (!K || (!cam.panX && !cam.panY)) return;
+  cam.t = gxClampT(gxAnchor(cam, K, -cam.panX, -cam.panY));
+  cam.panX = cam.panY = 0;
+}
+const gxClampT = t => [Math.max(-90000, Math.min(90000, t[0])), Math.max(-20000, Math.min(20000, t[1])), Math.max(-70000, Math.min(110000, t[2]))];
+// the wheel: zoom towards the point under the pointer (pure on cam; dx/dy the pointer from the canvas middle). The
+// target moves towards that point by 1 - 1/f and the depth D shrinks with the zoom, so the point stays exactly where it is
+function gxZoomAt(cam, K, dx, dy, factor) {
+  gxFold(cam, K);
+  const z = Math.max(cam.minZoom, Math.min(cam.maxZoom, cam.zoom * factor)), f = z / cam.zoom;
+  if (f === 1) return;
+  const A = gxAnchor(cam, K, dx, dy);
+  cam.t = gxClampT(cam.t.map((v, i) => v + (A[i] - v) * (1 - 1 / f)));
+  cam.zoom = z;
+}
+// the view moved without the pointer (the wheel, a button): the hover ring and card belong to where things were
+function gxUnhover() { GX.hover = null; if (popId === "map" && !pop.classList.contains("taps")) hidePop(); }
+function gxWheel(e) {
+  if (!galaxyOn()) return false;
+  gxUnhover();
+  if (!GX.K) return true;
+  const b = mapCanvas.getBoundingClientRect();
+  gxZoomAt(GX, GX.K, e.clientX - b.left - GX.K.w / 2, e.clientY - b.top - GX.K.h / 2, Math.exp(-e.deltaY * 0.0015));
+  return true;
+}
+function gxHome() { Object.assign(GX, {t: GX_HOME.t.slice(), yaw: GX_HOME.yaw, pitch: GX_HOME.pitch, zoom: GX_HOME.zoom, panX: 0, panY: 0}); }
+// "you": where you are, about 1,000 ly across each way
+function gxYou() {
+  const p = data && data.position;
+  if (!p || p.x == null) return toast("no position yet");
+  gxUnhover(); gxFold();
+  const K = GX.K || gxCamera(GX, mapCanvas.clientWidth || 800, M.h || 500);
+  Object.assign(GX, {t: [p.x, p.y, p.z], zoom: Math.max(GX.minZoom, Math.min(GX.maxZoom, Math.min(K.w, K.h) / 2 / (1000 * K.s0)))});
+  drawMap();
+}
+// the region grid as a texture, one pixel per cell, opaque (the layer is blended once, so tiles may overlap without
+// seams), north (bigger Z) at the bottom row: per theme
+function gxRegionBase(light) {
+  if (GX.base && GX.base.light === light && GX.base.cells === RG.cells) return GX.base.canvas;
+  const n = RG.data.size, cv = document.createElement("canvas");
+  cv.width = cv.height = n;
+  const g = cv.getContext && cv.getContext("2d");
+  if (!g) return null;
+  const img = g.createImageData(n, n), px = img.data, cols = [];
+  for (let i = 1; i < 256; i++) cols[i] = hwyTint(i, light);
+  for (let i = 0; i < n * n; i++) {
+    const v = RG.cells[i]; if (!v) continue;
+    const o = i * 4, k = cols[v]; px[o] = k[0]; px[o + 1] = k[1]; px[o + 2] = k[2]; px[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  GX.base = {light, cells: RG.cells, canvas: cv};
+  return cv;
+}
+// a circle of radius r round the target on the plane, as a closed path
+function gxDiscPath(g, cam, K, r) {
+  g.beginPath();
+  for (let i = 0; i <= 96; i++) {
+    const a = i / 96 * 2 * Math.PI, q = gxProj(cam, K, cam.t[0] + r * Math.cos(a), 0, cam.t[2] + r * Math.sin(a));
+    if (i) g.lineTo(q.sx, q.sy); else g.moveTo(q.sx, q.sy);
+  }
+}
+// the plane: the tints (when on: tiles of the grid texture placed by an affine fit of their corners into one layer,
+// near enough under the light perspective), the borders, inside the disc when zoomed in
+function gxDrawRegions(g, K, C, near) {
+  const d = RG.data, n = d.size, cell = d.cell, ox = d.origin[0], oz = d.origin[1], cam = GX;
+  const reach = near ? K.half * GX_DISC : Infinity;
+  const cl = Math.max(0, Math.floor((cam.t[0] - reach - ox) / cell) || 0), ch = Math.min(n, Math.ceil((cam.t[0] + reach - ox) / cell) || n);
+  const rl = Math.max(0, Math.floor((cam.t[2] - reach - oz) / cell) || 0), rh = Math.min(n, Math.ceil((cam.t[2] + reach - oz) / cell) || n);
+  if (ch <= cl || rh <= rl) return;
+  g.save();
+  if (near) { gxDiscPath(g, cam, K, reach); g.clip(); }
+  const P = (c, r) => gxProj(cam, K, ox + c * cell, 0, oz + r * cell);
+  if (gSettings.regions) {
+    const base = gxRegionBase(C.light), dpr = window.devicePixelRatio || 1;
+    const lay = base && (GX.layer || (GX.layer = document.createElement("canvas")));   // one layer, reused frame to frame
+    if (lay && (lay.width !== Math.round(K.w * dpr) || lay.height !== Math.round(K.h * dpr))) { lay.width = Math.round(K.w * dpr); lay.height = Math.round(K.h * dpr); }
+    const lg = lay && lay.getContext && lay.getContext("2d");
+    // the same view as the layer was painted for (a hover redraws without moving): painted again only when it moved
+    const key = [cam.t.join(), cam.yaw, cam.pitch, cam.zoom, cam.panX, cam.panY, K.w, K.h, dpr, C.light, near].join("|");
+    if (lg && GX.layerKey !== key) {
+      GX.layerKey = key;
+      lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, lay.width, lay.height);
+      lg.imageSmoothingEnabled = !near;   // zoomed in the cells stay crisp
+      const step = Math.max(1, Math.ceil(Math.max(ch - cl, rh - rl) / 48));
+      for (let r0 = rl; r0 < rh; r0 += step) for (let c0 = cl; c0 < ch; c0 += step) {
+        const a = P(c0, r0), b = P(c0 + step, r0), e = P(c0, r0 + step);
+        if (!a.ok || !b.ok || !e.ok) continue;
+        lg.setTransform(dpr * (b.sx - a.sx) / step, dpr * (b.sy - a.sy) / step, dpr * (e.sx - a.sx) / step, dpr * (e.sy - a.sy) / step, dpr * a.sx, dpr * a.sy);
+        const sw = Math.min(step + 0.6, n - c0), sh = Math.min(step + 0.6, n - r0);
+        lg.drawImage(base, c0, r0, sw, sh, 0, 0, sw, sh);
+      }
+    }
+    if (lg) {
+      g.globalAlpha = C.light ? 0.1 : 0.17; g.drawImage(lay, 0, 0, K.w, K.h); g.globalAlpha = 1;   // pale on a light page
+    }
+  }
+  const S = RG.segs;
+  g.strokeStyle = C.text; g.globalAlpha = gSettings.regions ? (near ? 0.3 : 0.2) : (near ? 0.4 : 0.3); g.lineWidth = 0.8; g.beginPath();
+  for (let i = 0; i < S.length; i += 4) {
+    if (Math.max(S[i], S[i + 2]) < cl || Math.min(S[i], S[i + 2]) > ch || Math.max(S[i + 1], S[i + 3]) < rl || Math.min(S[i + 1], S[i + 3]) > rh) continue;
+    const a = P(S[i], S[i + 1]), b = P(S[i + 2], S[i + 3]);
+    if (a.ok && b.ok) { g.moveTo(a.sx, a.sy); g.lineTo(b.sx, b.sy); }
+  }
+  g.stroke(); g.globalAlpha = 1;
+  g.restore();
+  if (near) { g.strokeStyle = C.line; g.lineWidth = 1; gxDiscPath(g, cam, K, reach); g.stroke(); }
+}
+// where a region's name goes (pure): its label point, or zoomed in with that point off the disc, the nearest spot of
+// the region the disc shows (rings at 15, 45 and 75 % of its radius); null when the disc shows none of it
+function gxLabelAt(L, t, reach, at) {
+  if (!Number.isFinite(reach) || Math.hypot(L.x - t[0], L.z - t[2]) <= reach) return [L.x, L.z];
+  for (const f of [0.15, 0.45, 0.75])
+    for (let i = 0; i < 48; i++) {
+      const a = i / 48 * 2 * Math.PI, x = t[0] + reach * f * Math.cos(a), z = t[2] + reach * f * Math.sin(a);
+      if (at(x, z) === L.n) return [x, z];
+    }
+  return null;
+}
+// the names: landmarks first, then the regions biggest first, each left out where it would overlap one already placed
+function gxDrawNames(g, K, C, near, reserved = []) {
+  const placed = reserved.slice(), cam = GX, hit = b => placed.some(p => !(b[2] < p[0] || b[0] > p[2] || b[3] < p[1] || b[1] > p[3]));
+  g.font = `${tpx(12)}px system-ui, sans-serif`;
+  for (const [name, x, y, z] of GX_LANDMARKS) {
+    const q = gxProj(cam, K, x, y, z); if (!q.ok || q.sx < 0 || q.sx > K.w || q.sy < 0 || q.sy > K.h) continue;
+    g.strokeStyle = C.text; g.globalAlpha = .8; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(q.sx - 5, q.sy); g.lineTo(q.sx + 5, q.sy); g.moveTo(q.sx, q.sy - 5); g.lineTo(q.sx, q.sy + 5); g.stroke();
+    g.globalAlpha = 1; g.fillStyle = C.text; g.fillText(name, q.sx + 7, q.sy - 5);
+    placed.push([q.sx - 6, q.sy - 6 - tpx(12), q.sx + 9 + g.measureText(name).width, q.sy + 6]);
+  }
+  if (!gSettings.names || !RG.labels) return placed;
+  const reach = near ? K.half * GX_DISC : Infinity;
+  for (const L of RG.labels) {
+    const at = gxLabelAt(L, cam.t, reach, hwyRegionAt); if (!at) continue;
+    const q = gxProj(cam, K, at[0], 0, at[1]); if (!q.ok) continue;
+    const size = tpx(Math.max(10, Math.min(near ? 22 : 15, 11 * q.k * (near ? 1.6 : 1) + Math.sqrt(L.cells) / 60)));
+    g.font = `${size}px system-ui, sans-serif`;
+    const tw = g.measureText(L.name).width, box = [q.sx - tw / 2 - 4, q.sy - size, q.sx + tw / 2 + 4, q.sy + 4];
+    if (box[2] < 0 || box[0] > K.w || box[3] < 0 || box[1] > K.h || hit(box)) continue;
+    placed.push(box);
+    g.fillStyle = C.text; g.globalAlpha = .55; g.fillText(L.name, q.sx - tw / 2, q.sy); g.globalAlpha = 1;
+  }
+  return placed;
+}
+// a row's colour and strength (pure): by age, f from 0 (the oldest shown) to 1 (the newest); by discovery its verdict
+function gxColour(r, f, byFound, P) {
+  if (byFound) {
+    const c = P[r.verdict] || P.none;
+    return {rgb: c, a: r.verdict === "new" ? 0.6 : r.verdict ? 0.42 : 0.3};
+  }
+  const e = Math.pow(f, 1.4);
+  return {rgb: P.old.map((x, i) => Math.round(x + (P.fresh[i] - x) * e)), a: 0.22 + 0.33 * e};
+}
+const gxRgba = (rgb, a) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+// the dots to draw (pure): zoomed out one per screen pixel, the newest winning, oldest first so the newest lies on top;
+// zoomed in every one on screen
+function gxThin(points, thin, w, h) {
+  const out = [], seen = new Set();
+  for (let i = points.length - 1; i >= 0; i--) {
+    const p = points[i];
+    if (!p.q.ok || p.q.sx < -10 || p.q.sx > w + 10 || p.q.sy < -10 || p.q.sy > h + 10) continue;
+    if (thin) { const key = Math.round(p.q.sx) * 65536 + Math.round(p.q.sy); if (seen.has(key)) continue; seen.add(key); }
+    out.push(p);
+  }
+  return out.reverse();
+}
+function drawGalaxy() {
+  const cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim();
+  const C = {line: col("--line"), muted: col("--muted"), text: col("--text"), accent: col("--accent"), bg: col("--bg")};
+  C.light = /^#[0-9a-f]{6}$/i.test(C.bg) && parseInt(C.bg.slice(1, 3), 16) > 128;
+  const P = GX_COLS[C.light ? "light" : "dark"], byFound = gSettings.color === "found";
+  if (!RG.data) loadRegions();
+  const rows = gxShown();
+  // the legend first: its height is part of the sizing
+  const dot = (rgb, text) => `<span><i style="background:${gxRgba(rgb, 0.9)}"></i>${text}</span>`;
+  const near0 = gxCamera(GX, mapCanvas.clientWidth || 800, M.h || 500).half < GX_NEAR;   // before the sizing (the legend is part of it)
+  const legend = (byFound ? dot(P.new, "you discovered it") + dot(P.known, "discovered before you") + dot(P.visited, "you had been there before")
+                  : `<span>your path, <span class="grad" style="background:linear-gradient(90deg, ${gxRgba(P.old, 0.4)}, ${gxRgba(P.fresh, 0.85)})"></span> oldest → newest</span>`) +
+    `<span>┄ carrier jumps</span><span>a gap: a login or respawn elsewhere</span><span style="color:${C.accent}">◯ you</span><span>+ landmarks</span>` +
+    (near0 && gSettings.stalks ? `<span>│ stalks to the plane</span>` : "");
+  if (GX.legend !== legend) { GX.legend = legend; mEl("mLegend").innerHTML = legend; }
+  const fit = mapFit();
+  if (!fit) return;
+  const {g, w, h} = fit, cam = GX, K = gxCamera(cam, w, h), near = K.half < GX_NEAR;
+  GX.K = K;
+  if (RG.data && RG.cells) gxDrawRegions(g, K, C, near);
+  // where you are, first: the names keep clear of its label
+  const here = data && data.position, you = here && here.x != null ? gxProj(cam, K, here.x, here.y, here.z) : null;
+  gxDrawNames(g, K, C, near, you && you.ok ? [[you.sx - 9, you.sy - 9, you.sx + 14 + tpx(12) * 2.2, you.sy + 9]] : []);
+  const t0 = rows.length ? rows[0].ms : 0, span = rows.length > 1 ? rows[rows.length - 1].ms - t0 || 1 : 1;
+  const pts = rows.map(r => ({r, q: gxProj(cam, K, r.x, r.y, r.z), c: gxColour(r, rows.length > 1 ? (r.ms - t0) / span : 1, byFound, P)}));
+  // stalks, under the path: zoomed in only (out there they make a picket fence), never from straight above
+  if (near && gSettings.stalks && Math.abs(cam.pitch) < 1.35) {
+    g.lineWidth = 1;
+    for (const p of pts) {
+      if (!p.q.ok || p.q.sx < -20 || p.q.sx > w + 20 || p.q.sy < -20 || p.q.sy > h + 20) continue;
+      const f = gxProj(cam, K, p.r.x, 0, p.r.z); if (!f.ok) continue;
+      g.strokeStyle = gxRgba(p.c.rgb, p.c.a * 0.4); g.beginPath(); g.moveTo(p.q.sx, p.q.sy); g.lineTo(f.sx, f.sy); g.stroke();
+      g.fillStyle = gxRgba(p.c.rgb, p.c.a * 0.5); g.fillRect(f.sx - 1, f.sy - 1, 2, 2);
+    }
+  }
+  // the legs, grouped by colour step and style (one stroke each): a Location starts afresh, a carrier jump is dashed, a
+  // ride (Apex, multicrew) fainter
+  const groups = new Map();
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    if (b.r.kind === "Location" || !a.q.ok || !b.q.ok) continue;
+    const style = b.r.kind === "CarrierJump" ? "c" : b.r.ride ? "r" : "s";
+    const step = byFound ? 0 : Math.round((rows.length > 1 ? (b.r.ms - t0) / span : 1) * (GX_BUCKETS - 1));
+    const key = `${step}|${style}`;
+    if (!groups.has(key)) groups.set(key, {step, style, legs: []});
+    groups.get(key).legs.push(a.q, b.q);
+  }
+  g.lineWidth = near ? 1.2 : 0.9;
+  for (const {step, style, legs} of groups.values()) {
+    const c = byFound ? {rgb: P.line, a: 0.25} : gxColour({}, step / (GX_BUCKETS - 1), false, P);
+    g.strokeStyle = gxRgba(c.rgb, c.a * (style === "r" ? 0.5 : 1)); g.setLineDash(style === "c" ? [4, 4] : []);
+    g.beginPath();
+    for (let i = 0; i < legs.length; i += 2) { g.moveTo(legs[i].sx, legs[i].sy); g.lineTo(legs[i + 1].sx, legs[i + 1].sy); }
+    g.stroke();
+  }
+  g.setLineDash([]);
+  // the dots, a touch stronger than the lines; what is drawn is what a hover finds
+  GX.proj = [];
+  for (const p of gxThin(pts, !near, w, h)) {
+    g.fillStyle = gxRgba(p.c.rgb, Math.min(1, p.c.a * 1.4));
+    g.beginPath(); g.arc(p.q.sx, p.q.sy, near ? 2 : 1.1, 0, 2 * Math.PI); g.fill();
+    GX.proj.push({sx: p.q.sx, sy: p.q.sy, pt: p.r});
+  }
+  // you: the live position, in the accent
+  if (you && you.ok) {
+    const q = you;
+    {
+      g.strokeStyle = C.accent; g.lineWidth = 2; g.beginPath(); g.arc(q.sx, q.sy, 7, 0, 2 * Math.PI); g.stroke();
+      g.fillStyle = C.accent; g.font = `bold ${tpx(12)}px system-ui, sans-serif`; g.fillText("you", q.sx + 10, q.sy + 4);
+    }
+  }
+  if (GX.hover) { g.strokeStyle = C.text; g.lineWidth = 1.5; g.beginPath(); g.arc(GX.hover.sx, GX.hover.sy, 6, 0, 2 * Math.PI); g.stroke(); }
+  // the scale bar
+  const ly = hwyNiceLy(K.S, 110);
+  g.strokeStyle = C.muted; g.lineWidth = 1; g.beginPath(); g.moveTo(16, h - 18); g.lineTo(16 + ly * K.S, h - 18); g.stroke();
+  g.fillStyle = C.muted; g.font = `${tpx(11)}px system-ui, sans-serif`; g.fillText(`${ly.toLocaleString("en-US")} ly`, 16, h - 24);
+}
+setMapMode(mapMode, false);
+// a jump's card: when, which jump, its height off the plane, its region and how far from Sol, what kind of arrival
+function gxPopHtml(r, touch = false) {
+  const all = GX.rows || [], ht = Math.round(Math.abs(r.y));
+  const height = ht < 1 ? "on the plane" : `${ht.toLocaleString("en-US")} ly ${r.y > 0 ? "above" : "below"} the plane`;
+  const region = hwyRegionName(r.x, r.z);
+  const what = [r.verdict === "new" ? "you discovered it" : r.verdict === "known" ? "discovered before you" : r.verdict === "visited" ? "you had been here before" : "",
+                r.kind === "CarrierJump" ? "a carrier jump" : r.kind === "Location" ? "a login or respawn here" : "",
+                r.ride ? "a ride (Apex or multicrew)" : ""].filter(Boolean).join(" · ");
+  const pt = {name: r.name, id: r.id};
+  return `<h3>${esc(r.name)}</h3><div>${esc(r.ts.slice(0, 10))} ${esc(r.ts.slice(11, 16))} UTC · jump ${(r.i + 1).toLocaleString("en-US")} of ${all.length.toLocaleString("en-US")}</div>` +
+    `<div class="unk">${height}${region ? ` · ${esc(region)}` : ""} · ${Math.round(Math.hypot(r.x, r.y, r.z)).toLocaleString("en-US")} ly from Sol</div>` +
+    (what ? `<div class="unk">${what}</div>` : "") +
+    (!touch ? `<div class="sec unk">${mapClickWords(pt)}</div>` : `<div class="sec mapacts">` +
+      (mapAimable(pt) && canAim() ? `<button type="button" class="mini" data-aim="next" data-route="system" data-aimid="${esc(String(pt.id))}">${mk("destination")}Target</button> ` : "") +
+      `<button type="button" class="mini" data-mapcopy="${esc(r.name)}">Copy name</button>${plotBtn(r.name)}</div>`);
+}
 
 // ---- the system map (2026-11-08, project/PLAN-system-map-2026-11-08.md) ----
 // The system you are in drawn in 3D with the suggested order on it: Now's 🪐 map (the desktop: a pane beside the text,
@@ -17344,9 +17758,12 @@ function tabSetup() {
   document.getElementById("tabRailReset").onclick = () => tabRailSave(true);
   // before the page's own handlers (a name's click copies it, which means nothing on a tablet)
   document.addEventListener("click", tabRowTap, true);
-  const hint = document.querySelector("#mapView .hint");   // the galaxy map by touch
+  const hint = document.getElementById("mHintNear");   // the star map by touch
   if (hint) hint.textContent = "One finger rotates · two fingers move · pinch to zoom · tap a system for its card (Target when auto-target works here, Copy name, Plot route). " +
     "The grid is the galactic plane through your position; stalks drop each system onto it.";
+  const ghint = document.getElementById("mHintGal");
+  if (ghint) ghint.textContent = "One finger rotates · two fingers move · pinch to zoom · tap a jump for its card (Target when auto-target works here, Copy name, Plot route). " +
+    "Your path is drawn at each system's real height; the regions lie on the galactic plane, and stalks join each jump to it once you zoom in.";
   tabDrawNav(); tabDrawCaption(); tabDrawAsk();
 }
 // the themes with an emblem under the page list (their stylesheets set it; static/emblems/CREDITS.txt)

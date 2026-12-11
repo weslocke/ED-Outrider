@@ -3661,3 +3661,60 @@ class TaskNames(unittest.TestCase):
         names = set(re.findall(r'watch_task\([^\n]*?, "([\w:]+)"\)', code)) | {f"upload:{s}" for s in ("eddn", "edsm", "inara", "edsm_bf")}
         self.assertGreater(len(names), 10)
         self.assertEqual(sorted(names - set(ed_outrider.State.TASK_NAMES)), [])
+
+
+class GalaxyPath(unittest.TestCase):
+    """Issue #30: the Map's Galaxy mode gets your whole path (State.galaxy_path, GET api/map/galaxy), then only the new
+    rows; a rebuilt table sends everything again."""
+
+    def setUp(self):
+        import types
+        self.db = ed_outrider.open_db(":memory:")
+        self.addCleanup(self.db.close)
+        self.state = ed_outrider.State(self.db, ed_outrider.Journals(self.db), types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+
+    def add(self, ts, id64, x, kind="FSDJump", verdict=None, ride=None):
+        self.db.execute("INSERT INTO jumps (ts, id64, name, x, y, z, kind, verdict, ride) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (ts, id64, f"S{id64}", x, None if x is None else -x / 2, None if x is None else x * 2, kind, verdict, ride))
+
+    def test_whole_path_then_new_rows(self):
+        big = 2 ** 60 + 1   # an id64 past 2^53 stays exact as a string
+        self.add("2026-01-01T00:02:00Z", 2, 20.0, verdict="new")
+        self.add("2026-01-01T00:01:00Z", big, 10.0, kind="Location")
+        self.add("2026-01-01T00:03:00Z", 3, None)   # no position (an old row): left out
+        self.add("2026-01-01T00:04:00Z", 4, 40.0, kind="CarrierJump", ride=1)
+        d = self.state.galaxy_path()
+        self.assertEqual(d["columns"], ["ts", "id", "name", "x", "y", "z", "kind", "verdict", "ride"])
+        self.assertEqual((d["from"], d["reset"], d["total"]), (0, True, 3))
+        self.assertEqual([r[1] for r in d["rows"]], [str(big), "2", "4"])    # oldest first
+        self.assertEqual(d["rows"][1], ["2026-01-01T00:02:00Z", "2", "S2", 20.0, -10.0, 40.0, "FSDJump", "new", 0])
+        self.assertEqual(d["rows"][2][6:], ["CarrierJump", None, 1])
+        self.add("2026-01-01T00:05:00Z", 5, 50.0)
+        d2 = self.state.galaxy_path(3, "2026-01-01T00:04:00Z")
+        self.assertEqual((d2["from"], d2["reset"], d2["total"], [r[1] for r in d2["rows"]]), (3, False, 4, ["5"]))
+        self.assertEqual(self.state.galaxy_path(4, "2026-01-01T00:05:00Z")["rows"], [])   # nothing new
+        # an arrival slotted in earlier (a late journal) or a rebuilt table: the page's last row moved, so all again
+        self.add("2026-01-01T00:00:30Z", 6, 5.0)
+        d3 = self.state.galaxy_path(4, "2026-01-01T00:05:00Z")
+        self.assertEqual((d3["from"], d3["reset"], len(d3["rows"])), (0, True, 5))
+        self.db.execute("DELETE FROM jumps")   # a re-read empties it: more rows asked for than there are
+        self.add("2026-02-01T00:00:00Z", 7, 1.0)
+        self.assertEqual(self.state.galaxy_path(5, "2026-01-01T00:05:00Z")["reset"], True)
+        self.assertEqual(self.state.galaxy_path("x", None)["from"], 0)   # junk asks for everything
+
+    def test_endpoint(self):
+        import asyncio
+        from aiohttp.test_utils import TestClient, TestServer
+        self.add("2026-01-01T00:01:00Z", 1, 1.0)
+        self.add("2026-01-01T00:02:00Z", 2, 2.0)
+
+        async def go():
+            async with TestClient(TestServer(ed_outrider.make_app(self.state))) as c:
+                a = await (await c.get("/api/map/galaxy")).json()
+                b = await (await c.get("/api/map/galaxy?have=1&last=2026-01-01T00:01:00Z")).json()
+                bad = await (await c.get("/api/map/galaxy?have=abc")).json()
+                return a, b, bad
+        a, b, bad = asyncio.run(go())
+        self.assertEqual([r[1] for r in a["rows"]], ["1", "2"])
+        self.assertEqual(([r[1] for r in b["rows"]], b["from"]), (["2"], 1))
+        self.assertEqual(len(bad["rows"]), 2)
