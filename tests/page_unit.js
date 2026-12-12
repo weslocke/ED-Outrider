@@ -1005,8 +1005,8 @@ t("carrierStageDue: locked in and the cooldown over once each near their moment,
   // the cooldown over: not for a jump only assumed (the squadron's here)
   assert.deepStrictEqual(out.ready, {carrier_ready: [["Blue is ready to jump", "its cooldown is over, at B", "Blue has finished its cooldown and can jump again."]]});
 });
-t("galaxy: your carrier's path: its jumps numbered, the Path setting, the switch, its card", () => {
-  const out = JSON.parse(ev(`(() => { const keep = [GX.rows, GX.carrier, gSettings.path, gSettings.carrier, data];
+t("galaxy: your carrier's path: its jumps numbered, the Path setting, Show, its card", () => {
+  const out = JSON.parse(ev(`(() => { const keep = [GX.rows, GX.carrier, gSettings.path, gSettings.show, data];
     try {
       GX.rows = [["2026-01-01T00:00:00Z", "1", "Mine A", 0, 0, 0, "FSDJump", "new", 0], ["2026-03-01T00:00:00Z", "2", "Mine B", 10, 5, 10, "FSDJump", null, 0],
                  ["2026-05-01T00:00:00Z", "3", "Mine C", 20, 0, 20, "FSDJump", null, 0]].map(gxRow);
@@ -1015,21 +1015,28 @@ t("galaxy: your carrier's path: its jumps numbered, the Path setting, the switch
         ["2026-04-01T00:15:00Z", "30", "Seen", 600, 0, 0, "seen", null, null], ["2026-06-01T00:15:00Z", "40", "Hop Two", 900, 0, 0, "jump", 300, null]])};
       data = {carrier: {name: "Blue"}, since_sale: {ts: "2026-02-15T00:00:00Z"}};
       const names = () => gxCarrierShown().map(r => r.name), r = {};
-      gSettings.carrier = true; gSettings.path = "all"; r.all = names(); r.n = GX.carrier.rows.map(x => x.n);
+      gSettings.show = "both"; gSettings.path = "all"; r.all = names(); r.n = GX.carrier.rows.map(x => x.n);
       gSettings.path = "sale"; r.sale = names();   // from your first jump shown, with the stop it was at then
       gSettings.path = "500"; r.last = names();
       gSettings.path = "all"; r.status = gxStatusHtml().replace(/<[^>]+>/g, "");
-      gSettings.carrier = false; r.off = names(); r.statusOff = gxStatusHtml();
+      gSettings.show = "you"; r.off = names(); r.statusOff = gxStatusHtml();
+      gSettings.show = "carrier"; r.only = [names().length, gxShowMode(), gxStatusHtml()];
+      gSettings.path = "sale"; r.onlySale = gxStatusHtml(); gSettings.path = "all"; gxShowSync(); r.bar = [mEl("gShowL").hidden, mEl("gColor").disabled];
+      // with no carrier path: your path whatever the setting, and no Show
+      const cr = GX.carrier; GX.carrier = {key: "x", rows: [], missing: 0}; r.none = gxShowMode(); gxShowSync(); r.barNone = [mEl("gShowL").hidden, mEl("gColor").disabled];
+      GX.carrier = cr; gSettings.show = "both"; gxShowSync();
       const box = document.createElement("div");
       box.innerHTML = gxPopHtml(GX.carrier.rows[1]); r.jump = box.textContent;
       box.innerHTML = gxPopHtml(GX.carrier.rows[2]); r.seen = box.textContent;
       box.innerHTML = gxPopHtml(GX.carrier.rows[0]); r.start = box.textContent;
       return JSON.stringify(r);
-    } finally { [GX.rows, GX.carrier, gSettings.path, gSettings.carrier, data] = keep; } })()`));
+    } finally { [GX.rows, GX.carrier, gSettings.path, gSettings.show, data] = keep; gxShowSync(); } })()`));
   assert.deepStrictEqual([out.all, out.n], [["Start", "Hop One", "Seen", "Hop Two"], [0, 1, 0, 2]]);
   assert.deepStrictEqual(out.sale, ["Hop One", "Seen", "Hop Two"]);
   assert.deepStrictEqual(out.last, ["Start", "Hop One", "Seen", "Hop Two"]);
   assert.deepStrictEqual([out.off, out.status, out.statusOff], [[], "3 jumps since Jan 2026 · carrier 2", "3 jumps since Jan 2026"]);
+  assert.deepStrictEqual([out.only, out.bar, out.none, out.barNone], [[4, "carrier", "your carrier: 2 jumps since Feb 2026"], [false, true], "you", [true, false]]);
+  assert.strictEqual(out.onlySale, "your carrier: 2 jumps since Feb 2026");
   assert.ok(out.jump.includes("2026-02-01 00:15 UTC · Blue: jump 1 of 2") && out.jump.includes("40 ly below the plane") &&
             out.jump.includes("a 301.2 ly jump · 88 t of tritium") && !out.jump.includes("you discovered"), out.jump);
   assert.ok(out.seen.includes("Blue: found here, with no booking in your journals") && !out.seen.includes("ly jump"), out.seen);

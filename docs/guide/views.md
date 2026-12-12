@@ -530,7 +530,8 @@ which).
 - **Hover a jump** for its card: when (UTC), which jump it was, its height off the plane, its region and how far from
   Sol. A click works as on the nearby map.
 - **Your carrier's own jumps** are a path of their own in purple, every jump it made from your journals, with a
-  diamond where it is now. **carrier** in the bar shows or hides them, and the Path setting applies to them too.
+  diamond where it is now. **Show** in the bar picks **you + carrier**, **your path** or **carrier only** (your path
+  hidden, the "you" marker kept, Colour greyed out as it is your path's); the Path setting applies to them too.
   Hover a stop for when it got there, which of its jumps it was, how long the jump was and the tritium it burned
   (when the depot was read before and after). A dotted leg is a move with no booking in your journals, and a dashed
   one to the diamond a booked jump the journal has not confirmed yet. A system it went to that Outrider has no

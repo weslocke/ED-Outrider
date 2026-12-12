@@ -2100,7 +2100,11 @@ default (the `tints` box leaves the outlines), it opens on the whole galaxy tilt
   are systems you visited; one nothing places is left out and counted). Sent with the Galaxy reply only when the
   carrier's history changed (`ckey`), and the page asks again when the carrier moves, not only you. Its own colour
   (purple: neither the age nor the discovery palette has it), as quiet as your trail, never thinned (a few hundred
-  stops). A squadron carrier is left out: a member's journal has only its login sightings, no path.
+  stops). A squadron carrier is left out: a member's journal has only its login sightings, no path. **Show** is one
+  select (you + carrier | your path | carrier only), not a second checkbox under the first (the author asked for a
+  "carrier only" box): one control has no contradictory state and the bar does not grow as it is ticked. Carrier only
+  keeps the "you" marker, its window still follows the Path setting (your jumps' window), and the status is the
+  carrier's.
 
 ## Known limits
 

@@ -2,6 +2,15 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Galaxy mode: Show you + carrier, your path, or carrier only
+The author asked for a "carrier only" checkbox under "carrier"; one select instead (no contradictory state, the bar
+does not grow).
+- **Show** (`#gShow`, `gSettings.show`, replacing the `carrier` box): both, your path only, or the carrier only (your
+  path's lines, dots, stalks and legend left out; the "you" marker kept; Colour greyed; the hover finds its stops
+  only; the status "your carrier: 220 jumps since Oct 2024"). Hidden with no carrier path (`gxShowMode` is then yours).
+- Tests: page unit "galaxy: your carrier's path…" covers Show and the status. Docs: views.md, whats-new.md,
+  DESIGN_NOTES, AGENT_GUIDE.
+
 ## 2026-12-12 · Galaxy mode: your carrier's own path
 The author asked whether the carrier's jumps are kept and could go on the Galaxy map.
 - **The path:** `outrider.cargo.carrier_path` (pure: the first place, each booked jump made at its departure, a move
