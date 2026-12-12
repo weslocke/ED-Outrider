@@ -6403,6 +6403,11 @@ const releasePayloads = async () => {
       const lostBody = body(true);
       lostBody.organics[0] = Object.assign({}, lostBody.organics[0], {lost: true, value: 1e6});
       obData = {region: 18, bodies: [lostBody]}; renderNow(); o.lost = nowSlot("next"); o.todoLost = todo();
+      // under a per-species minimum the row is "small": its name dimmed and in italics (the author, 2026-12-12), "small" at its end
+      const min0 = bioSpeciesMinCfg; bioSpeciesMinCfg = 2000000; renderNow();
+      o.todoSmall = [...document.querySelectorAll("#nowMapLegend .lg-todo")].map(r => [r.classList.contains("small"), r.textContent.trim().endsWith("small")]);
+      bioSpeciesMinCfg = 5e5; renderNow(); o.todoBig = [...document.querySelectorAll("#nowMapLegend .lg-todo")].map(r => r.classList.contains("small"));
+      bioSpeciesMinCfg = min0; renderNow();
       // before the DSS: the signals and what they could be; one genus sampled without a DSS, one signal left
       obData = {region: 18, bodies: [{name: "8", genera: [], bio: 3, geo: 2, value_parts: {bio_factor: 1}, organics: [],
         bio_guess: [{genus: "Stratum"}, {genus: "Bacterium"}, {genus: "Fungoida"}, {genus: "Osseus"}]}]}; renderNow(); o.todoPre = todo();
@@ -6438,6 +6443,7 @@ const releasePayloads = async () => {
       lost: /^Next Bacterium lost ✗ sample again · 1\.0M Bacterium lost ✗/, docked: [false, "Smojooe ZC-D c12-22", []],
       todo: [["🧬 Stratum likely Tectonicas · 19.0M"], ["Unscanned", "Samples", "Rigs", "Sites and places"]],
       todoDone: [[], ["Samples", "Rigs", "Sites and places"]], todoLost: ["🧬 Bacterium lost ✗ sample again · 1.0M"],
+      todoSmall: [[true, true]], todoBig: [false],
       todoPre: ["🧬 3 bio signals, not DSS'd · could be Stratum, Bacterium, Fungoida"],
       todoOne: ["🧬 1 more bio signal not identified · could be Stratum"],
       todoTagged: [[], ["Samples", "Tagged", "Rigs", "Sites and places"]],

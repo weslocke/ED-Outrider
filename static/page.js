@@ -2424,16 +2424,22 @@ const spPicData = (code, variant, name) => name ? ` data-sppic="${esc(code || ""
 const spLegendName = b => `<b class="sppic"${spPicData(b.code, b.variant_code, b.variant || b.species)}>${colourName(b.variant || b.species)}</b>${clCam(b.own_pic)}`;
 // a sampled species' value on its Samples row (the author, 2026-12-12: the rows had none): the body's organics entry
 // for it (by its code, else its name) times the body's first-footfall factor, as the Unscanned rows; "" when unknown
+const sampleOrganic = (b, body) => body && (body.organics || []).find(o => b.code ? o.code === b.code : o.species === b.species);
 function sampleValueHtml(b, body) {
-  const o = body && (body.organics || []).find(o => b.code ? o.code === b.code : o.species === b.species);
+  const o = sampleOrganic(b, body);
   return o && o.value ? ` <span class="unk lg-nw"><span class="lg-sep">· </span>${credits(o.value * bioFactor(body))}</span>${speciesSmallHtml(o.value)}` : "";
 }
 // a species worth less than your per-species minimum (issue #31's Settings → Worth stopping for, when set): "small"
 // after its value (the author, 2026-12-12), the level in its hover. By bioCounting's rule: its bonus-free value, and
-// never one new to your codex while codex finds count (`codexNew`)
+// never one new to your codex while codex finds count (`codexNew`). Its row is "small" too: the name dimmed and in
+// italics (page.css .lg-row.small; the author, 2026-12-12)
+function speciesIsSmall(value, codexNew = false) {
+  const min = bioSpeciesMinNow();
+  return !!(min && value > 0 && value < min && !(codexNew && codexNewCounts()));
+}
 function speciesSmallHtml(value, codexNew = false) {
   const min = bioSpeciesMinNow();
-  return min && value != null && value < min && !(codexNew && codexNewCounts())
+  return speciesIsSmall(value, codexNew)
     ? ` <span class="unk skipq" title="under your ${credits(min)} per-species minimum (Settings → Worth stopping for)">small</span>` : "";
 }
 // a legend row's details after the species' (or genus') name: the same line on the desktop, a line of their own under
@@ -2461,7 +2467,8 @@ function surfaceLegend(s, L, cfg) {
     for (const g of known) {
       const o = (ob_b.organics || []).find(o => o.genus === g), x = (ob_b.bio_guess || []).find(q => q.genus === g);
       if (o && !o.lost || !o && tagged.has(g)) continue;
-      todo.push(row(`class="lg-row lg-todo"`, `<span class="tg bio">🧬</span>`, `<b>${esc(g)}</b>` + lgDt(o
+      const small = o ? speciesIsSmall(o.value) : !!(x && x.best) && speciesIsSmall(x.value, x.codex_new || x.codex_galaxy_new);
+      todo.push(row(`class="lg-row lg-todo${small ? " small" : ""}"`, `<span class="tg bio">🧬</span>`, `<b>${esc(g)}</b>` + lgDt(o
         ? ` <span class="bad">lost ✗</span> <span class="unk">sample again${o.value ? ` · ${credits(o.value * f)}` : ""}</span>${o.value ? speciesSmallHtml(o.value) : ""}`
         : x && x.best ? ` <span class="unk">likely ${esc(x.best.split(" ").slice(1).join(" "))}${x.value ? ` · ${credits(x.value * f)}` : ""}</span>` +
           (x.value ? speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new) : "") : "")));
@@ -2480,10 +2487,10 @@ function surfaceLegend(s, L, cfg) {
     .sort((x, y) => (x.it ? x.it.dist : 1e9) - (y.it ? y.it.dist : 1e9));
   const done = (s.bio || []).filter(b => b.done);
   if (species.length || done.length) rows.push(`<div class="lg-h">Samples</div>` + species.map(({b, it}) =>
-    row(`class="lg-row lg-bio${b.current ? " cur" : " faint"}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
+    row(`class="lg-row lg-bio${b.current ? " cur" : " faint"}${speciesIsSmall((sampleOrganic(b, ob_b) || {}).value) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
       spLegendName(b) + lgDt(` ${b.samples ?? "?"}/3${sampleValueHtml(b, ob_b)}${b.need ? ` <span class="unk lg-nw">· ${b.need} m</span>` : ""}` +
       (b.clear ? ` <span class="lg-nw">· <span class="ok">✓ clear</span></span>` : it && b.need ? ` <span class="unk lg-nw">· ${Math.round(it.dist)} of ${b.need} m</span>` : "")))).join("") +
-    done.map(b => row(`class="lg-row lg-bio done" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
+    done.map(b => row(`class="lg-row lg-bio done${speciesIsSmall((sampleOrganic(b, ob_b) || {}).value) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
       spLegendName(b) + lgDt(`${sampleValueHtml(b, ob_b)} <span class="ok">✓ done</span>${b.points && b.points.length ? "" : ` <span class="unk" title="sampled while Outrider was not reading the game live: no positions">(no spots)</span>`}`, true))).join(""));
   // plants you tagged with the composition scanner, per species: how many, the nearest one a sample would count at
   const tagged = new Map();

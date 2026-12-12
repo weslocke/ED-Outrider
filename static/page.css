@@ -1272,6 +1272,8 @@ details.speechlog { margin-top: 12px; } details.speechlog summary { cursor: poin
 .smap-legend .lg-slot { font-size: .88em; }
 #nowView .now-warn .nowsell { color: var(--muted); } #nowView .now-warn .nowsell b { color: var(--text); }
 .smap-legend .lg-bio.faint { opacity: .6; }
+/* a species under your per-species minimum ("small" after its value): its name dimmed and in italics (the author, 2026-12-12) */
+.smap-legend .lg-row.small .lg-tx > b { color: var(--muted); font-style: italic; font-weight: 500; }
 .smap-legend .sw { display: inline-block; width: .8em; height: .8em; border-radius: 50%; margin-right: .4em; vertical-align: -.05em; }
 .smap-legend .tg { display: inline-block; min-width: 2em; font-weight: 600; color: var(--muted); }
 .smap-legend .tg.loc { color: var(--warn); } .smap-legend .tg.ship { color: var(--panel); background: var(--info); border-radius: 3px; padding: 0 3px; font-weight: bold; }

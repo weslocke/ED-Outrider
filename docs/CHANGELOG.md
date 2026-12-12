@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · The surface legend: a small species' name dimmed and in italics
+The author asked for the name of a species under the per-species minimum to be dimmer and in italics, to stand out.
+- `speciesIsSmall(value, codexNew)` (`speciesSmallHtml`'s test; a value of 0 is never small) marks the row `.small`
+  (Samples under way and done, through `sampleOrganic`; Unscanned lost and likely); page.css dims its name
+  (`--muted`, italic, weight 500). "small" stays after the value.
+- Tests: page unit "speciesSmallHtml…" (`is`); smoke "now tidy slots" (`todoSmall`, `todoBig`). Docs: now.md, whats-new.md.
+
 ## 2026-12-12 · The surface legend: "small" species, two lines on the tablet
 The author asked to mark species under the per-species minimum, and on the tablet for a row's details to go under the
 name rather than wrap.

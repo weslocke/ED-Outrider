@@ -1094,6 +1094,7 @@ t("speciesSmallHtml: \"small\" under the per-species minimum (bonus-free), none 
       bioSpeciesMinCfg = 2000000; codexNewCounts = () => true;
       r.under = speciesSmallHtml(1362000); r.at = speciesSmallHtml(2000000); r.unknown = speciesSmallHtml(null);
       r.codex = speciesSmallHtml(1362000, true);
+      r.is = [speciesIsSmall(1362000), speciesIsSmall(2000000), speciesIsSmall(0), speciesIsSmall(1362000, true)];
       codexNewCounts = () => false; r.codexOff = txt(speciesSmallHtml(1362000, true));
       // on a Samples row: the value with the ×5 shown, judged bonus-free (1.4M ×5 = 6.8M is still under 2M as 1.4M)
       r.row = txt(sampleValueHtml({species: "Stratum Paleas"}, {value_parts: {bio_factor: 5}, organics: [{species: "Stratum Paleas", value: 1362000}]}));
@@ -1103,6 +1104,7 @@ t("speciesSmallHtml: \"small\" under the per-species minimum (bonus-free), none 
   assert.strictEqual(out.off, "");
   assert.ok(/>small<\/span>/.test(out.under) && /under your 2.0M per-species minimum/.test(out.under), out.under);
   assert.deepStrictEqual([out.at, out.unknown, out.codex, out.codexOff], ["", "", "", " small"]);
+  assert.deepStrictEqual(out.is, [true, false, false, false]);
   assert.deepStrictEqual([out.row, out.big], [" · 6.8M small", " · 7.8M"]);
 });
 t("lgDt: a legend row's details in their own span (the tablet's second line); `lead` marks a leading \"· \" to drop", () => {
