@@ -8792,14 +8792,15 @@ for (const [id, key, prop] of [["mRadius", "radius", "value"], ["mPath", "path",
 // issue #30: Nearby (the systems round you) or Galaxy (your whole path over the regions), per device; Galaxy's own
 // settings and camera (its code follows the star map's controls below)
 let mapMode = store.get("mapMode", "nearby") === "galaxy" ? "galaxy" : "nearby";
-const gSettings = Object.assign({path: "all", color: "age", regions: true, names: true, stalks: true}, (v => isObj(v) ? v : {})(store.get("mapGalaxy", {})));
-const GX = {rows: null, key: null, loading: false, failedAt: 0, error: null, proj: [], hover: null, legend: null, base: null, K: null,
+const gSettings = Object.assign({path: "all", color: "age", regions: true, names: true, stalks: true, carrier: true}, (v => isObj(v) ? v : {})(store.get("mapGalaxy", {})));
+const GX = {rows: null, carrier: null, key: null, loading: false, failedAt: 0, error: null, proj: [], hover: null, legend: null, base: null, K: null,
             t: [0, 0, 25000], yaw: -0.35, pitch: 0.62, zoom: 1, panX: 0, panY: 0, drag: null, minZoom: 0.4, maxZoom: 3000};
 mEl("gPath").value = gSettings.path; mEl("gColor").value = gSettings.color;
 mEl("gRegions").checked = gSettings.regions; mEl("gNames").checked = gSettings.names; mEl("gStalks").checked = gSettings.stalks;
+mEl("gCarrier").checked = gSettings.carrier;
 for (const [id, key, prop] of [["gPath", "path", "value"], ["gColor", "color", "value"], ["gRegions", "regions", "checked"],
-                               ["gNames", "names", "checked"], ["gStalks", "stalks", "checked"]])
-  mEl(id).onchange = () => { gSettings[key] = mEl(id)[prop]; gxSettingsSave(); if (key === "path") mEl("mStatus").innerHTML = gxStatusHtml(); drawMap(); };
+                               ["gNames", "names", "checked"], ["gStalks", "stalks", "checked"], ["gCarrier", "carrier", "checked"]])
+  mEl(id).onchange = () => { gSettings[key] = mEl(id)[prop]; gxSettingsSave(); if (key === "path" || key === "carrier") mEl("mStatus").innerHTML = gxStatusHtml(); drawMap(); };
 for (const b of document.querySelectorAll("#mMode [data-mmode]")) b.onclick = () => setMapMode(b.dataset.mmode);
 mEl("gYou").onclick = () => gxYou();
 mEl("mTop").onclick = () => {
@@ -9318,9 +9319,10 @@ const GX_LANDMARKS = [["Sol", 0, 0, 0], ["Sagittarius A*", 25.21875, -20.90625, 
                       ["Colonia", -9530.5, -910.28125, 19808.125], ["Beagle Point", -1111.5625, -134.21875, 65269.75]];
 // the path's colours [r, g, b]: by age from the oldest to the newest, by discovery per verdict (State.note_verdict:
 // new = you discovered it, known = someone had, visited = you had been there before); dark and light themes
-const GX_COLS = {dark: {old: [120, 160, 220], fresh: [225, 155, 85], line: [150, 160, 175],
+// carrier: your fleet carrier's own path, a colour neither palette uses
+const GX_COLS = {dark: {old: [120, 160, 220], fresh: [225, 155, 85], line: [150, 160, 175], carrier: [200, 125, 235],
                         new: [235, 195, 85], known: [120, 160, 220], visited: [160, 165, 175], none: [125, 135, 148]},
-                 light: {old: [80, 110, 170], fresh: [185, 100, 25], line: [110, 118, 130],
+                 light: {old: [80, 110, 170], fresh: [185, 100, 25], line: [110, 118, 130], carrier: [140, 55, 175],
                          new: [170, 125, 0], known: [60, 100, 175], visited: [110, 115, 125], none: [140, 146, 156]}};
 const GX_BUCKETS = 16;   // the age colours, in steps: one stroke a step, not one a leg
 function gxSettingsSave() { store.set("mapGalaxy", gSettings); }
@@ -9342,20 +9344,29 @@ function setMapMode(mode, save = true) {
 function gxRow(a, i) {
   return {ts: a[0], ms: Date.parse(a[0]) || 0, id: a[1], name: a[2], x: a[3], y: a[4], z: a[5], kind: a[6], verdict: a[7], ride: !!a[8], i};
 }
-// asked when the Map shows Galaxy and you moved since (render calls loadMap on every payload: cheap when nothing moved)
+// your carrier's stops (State.galaxy_carrier's rows): n is its jump's number (the "jump" stops counted), i its index
+function gxCarrierRows(rows) {
+  let n = 0;
+  return rows.map((a, i) => ({ts: a[0], ms: Date.parse(a[0]) || 0, id: a[1], name: a[2], x: a[3], y: a[4], z: a[5], kind: a[6],
+                              ly: a[7], burned: a[8], carrier: true, n: a[6] === "jump" ? ++n : 0, i}));
+}
+// asked when the Map shows Galaxy and you moved since, or your carrier did (render calls loadMap on every payload:
+// cheap when nothing moved); the carrier's path comes along only when it changed (ckey)
 async function loadGalaxy() {
-  const key = posId() || "-";
+  const key = `${posId() || "-"}|${(data && data.carrier && data.carrier.moved_ts) || ""}`;
   if (GX.loading || (GX.key === key && GX.rows) || (GX.failedAt && Date.now() - GX.failedAt < 30000 && GX.key === key)) return;
   GX.loading = true;
   const have = GX.rows ? GX.rows.length : 0, last = have ? GX.rows[have - 1].ts : "";
   let d;
-  try { d = await apiJson(`api/map/galaxy?have=${have}&last=${encodeURIComponent(last)}`); }
+  const ckey = GX.carrier ? GX.carrier.key : "";
+  try { d = await apiJson(`api/map/galaxy?have=${have}&last=${encodeURIComponent(last)}&ckey=${encodeURIComponent(ckey)}`); }
   catch (err) { d = {error: err.message}; }
   GX.loading = false;
   if (d.error || !Array.isArray(d.rows)) { GX.failedAt = Date.now(); GX.key = key; GX.error = d.error || "no answer"; }
   else {
     const base = d.reset || !GX.rows ? [] : GX.rows.slice(0, d.from);
     GX.rows = base.concat(d.rows.map((a, k) => gxRow(a, base.length + k)));
+    if (d.carrier && Array.isArray(d.carrier.rows)) GX.carrier = {key: d.carrier.key, rows: gxCarrierRows(d.carrier.rows), missing: d.carrier.missing || 0};
     GX.key = key; GX.failedAt = 0; GX.error = null;
   }
   if (galaxyOn()) mEl("mStatus").innerHTML = gxStatusHtml();
@@ -9368,14 +9379,25 @@ function gxShown() {
   const since = gSettings.path === "sale" && data && data.since_sale && data.since_sale.ts;
   return since ? rows.filter(r => r.ts > since) : rows;
 }
+// the carrier's stops the Path setting keeps: everything, or from the first of your jumps shown, with the stop it was
+// at then (the line starts where it was); none with the carrier switched off
+function gxCarrierShown(shown = gxShown()) {
+  const rows = gSettings.carrier && GX.carrier ? GX.carrier.rows : [];
+  if (gSettings.path === "all" || !rows.length) return rows;
+  if (!shown.length) return [];
+  const from = shown[0].ts, k = rows.findIndex(r => r.ts >= from);
+  return k < 0 ? rows.slice(-1) : rows.slice(Math.max(0, k - 1));
+}
 function gxStatusHtml() {
   if (GX.error && !GX.rows) return `<span class="err">your path did not load: ${esc(GX.error)}</span>`;
   if (!GX.rows) return "loading your path…";
   const all = GX.rows, shown = gxShown();
   if (!all.length) return "no jumps with a position yet";
   const when = new Date(all[0].ms).toLocaleDateString("en-GB", {month: "short", year: "numeric", timeZone: "UTC"});
+  const car = gSettings.carrier && GX.carrier ? GX.carrier : null, cj = car ? car.rows.filter(r => r.kind === "jump").length : 0;
   return `${all.length.toLocaleString("en-US")} jump${all.length === 1 ? "" : "s"} since ${esc(when)}` +
-    (shown.length !== all.length ? ` · ${shown.length.toLocaleString("en-US")} shown` : "");
+    (shown.length !== all.length ? ` · ${shown.length.toLocaleString("en-US")} shown` : "") +
+    (cj ? ` · <span title="your fleet carrier's jumps made, from your journals${car.missing ? `; ${car.missing} system${car.missing === 1 ? "" : "s"} it went to with no position here left out` : ""}">carrier ${cj.toLocaleString("en-US")}</span>` : "");
 }
 // the camera at canvas size w × h (pure): the scale at zoom 1 fits the tilted galaxy, S the scale now (px per ly), the
 // view's half-width in ly, the perspective depth D
@@ -9585,7 +9607,9 @@ function drawGalaxy() {
   const near0 = gxCamera(GX, mapCanvas.clientWidth || 800, M.h || 500).half < GX_NEAR;   // before the sizing (the legend is part of it)
   const legend = (byFound ? dot(P.new, "you discovered it") + dot(P.known, "discovered before you") + dot(P.visited, "you had been there before")
                   : `<span>your path, <span class="grad" style="background:linear-gradient(90deg, ${gxRgba(P.old, 0.4)}, ${gxRgba(P.fresh, 0.85)})"></span> oldest → newest</span>`) +
-    `<span>┄ carrier jumps</span><span>a gap: a login or respawn elsewhere</span><span style="color:${C.accent}">◯ you</span><span>+ landmarks</span>` +
+    `<span>┄ carrier jumps you rode</span>` +
+    (gSettings.carrier && GX.carrier && GX.carrier.rows.length ? `<span style="color:${gxRgba(P.carrier, 1)}">◆ your carrier's own jumps</span>` : "") +
+    `<span>a gap: a login or respawn elsewhere</span><span style="color:${C.accent}">◯ you</span><span>+ landmarks</span>` +
     (near0 && gSettings.stalks ? `<span>│ stalks to the plane</span>` : "");
   if (GX.legend !== legend) { GX.legend = legend; mEl("mLegend").innerHTML = legend; }
   const fit = mapFit();
@@ -9600,7 +9624,13 @@ function drawGalaxy() {
   const youText = here && here.name ? `you · ${here.name}` : "you", youW = g.measureText(youText).width + 10;
   const youLeft = youOn && you.sx + 14 + youW > w;   // the label goes left of the marker near the right edge
   const youBox = youOn ? [youLeft ? you.sx - 14 - youW : you.sx - 14, you.sy - 14, youLeft ? you.sx + 14 : you.sx + 14 + youW, you.sy + 14] : null;
-  gxDrawNames(g, K, C, near, youBox ? [youBox] : []);
+  // your carrier where it is now (its marker and "carrier" beside it, unless it is right by you): the names keep clear too
+  const car = gSettings.carrier && data && data.carrier && data.carrier.x != null && !(data.carrier.decommission && data.carrier.decommission.done) ? data.carrier : null;
+  const carQ = car ? gxProj(cam, K, car.x, car.y, car.z) : null, carOn = !!carQ && carQ.ok && carQ.sx >= 0 && carQ.sx <= w && carQ.sy >= 0 && carQ.sy <= h;
+  g.font = `${tpx(11)}px system-ui, sans-serif`;
+  const carLabel = carOn && !(youOn && Math.hypot(carQ.sx - you.sx, carQ.sy - you.sy) < 40), carW = g.measureText("carrier").width;
+  const carBox = carLabel ? [carQ.sx - 8, carQ.sy - 10, carQ.sx + 12 + carW, carQ.sy + 8] : null;
+  gxDrawNames(g, K, C, near, [youBox, carBox].filter(Boolean));
   const t0 = rows.length ? rows[0].ms : 0, span = rows.length > 1 ? rows[rows.length - 1].ms - t0 || 1 : 1;
   const pts = rows.map(r => ({r, q: gxProj(cam, K, r.x, r.y, r.z), c: gxColour(r, rows.length > 1 ? (r.ms - t0) / span : 1, byFound, P)}));
   // stalks, under the path: zoomed in only (out there they make a picket fence), never from straight above
@@ -9641,6 +9671,54 @@ function drawGalaxy() {
     g.beginPath(); g.arc(p.q.sx, p.q.sy, near ? 2 : 1.1, 0, 2 * Math.PI); g.fill();
     GX.proj.push({sx: p.q.sx, sy: p.q.sy, pt: p.r});
   }
+  // your carrier's own path (the author, 2026-12-12): its colour over yours, solid (a move with no booking in your
+  // journals dotted: the way between is unknown), every stop a dot (a few hundred at most: never thinned), stalks
+  // zoomed in; from its last stop to where it is now dashed when they differ (a booked jump the journal has not
+  // confirmed); its marker, a diamond. Its stops come first in what a hover finds: where you rode it, its card
+  const cpts = gxCarrierShown(rows).map(r => ({r, q: gxProj(cam, K, r.x, r.y, r.z)})), cc = P.carrier, cproj = [];
+  const onCanvas = q => q.ok && q.sx >= -20 && q.sx <= w + 20 && q.sy >= -20 && q.sy <= h + 20;
+  if (cpts.length) {
+    if (near && gSettings.stalks && Math.abs(cam.pitch) < 1.35) {
+      g.lineWidth = 1; g.strokeStyle = gxRgba(cc, 0.3);
+      g.beginPath();
+      for (const p of cpts) {
+        if (!onCanvas(p.q)) continue;
+        const f = gxProj(cam, K, p.r.x, 0, p.r.z); if (f.ok) { g.moveTo(p.q.sx, p.q.sy); g.lineTo(f.sx, f.sy); }
+      }
+      g.stroke();
+    }
+    g.lineWidth = near ? 1.3 : 1;
+    for (const dotted of [false, true]) {
+      g.strokeStyle = gxRgba(cc, dotted ? 0.3 : 0.4); g.setLineDash(dotted ? [2, 4] : []);
+      g.beginPath();
+      for (let i = 1; i < cpts.length; i++) {
+        const a = cpts[i - 1].q, b = cpts[i].q;
+        if (a.ok && b.ok && (cpts[i].r.kind === "seen") === dotted) { g.moveTo(a.sx, a.sy); g.lineTo(b.sx, b.sy); }
+      }
+      g.stroke();
+    }
+    g.setLineDash([]);
+    g.fillStyle = gxRgba(cc, 0.7);
+    for (const p of cpts) {
+      if (!onCanvas(p.q)) continue;
+      g.beginPath(); g.arc(p.q.sx, p.q.sy, near ? 2.2 : 1.5, 0, 2 * Math.PI); g.fill();
+      cproj.push({sx: p.q.sx, sy: p.q.sy, pt: p.r});
+    }
+  }
+  if (car && carQ.ok) {
+    const lastStop = cpts.length ? cpts[cpts.length - 1] : null;
+    if (lastStop && lastStop.q.ok && String(lastStop.r.id) !== String(car.id64)) {
+      g.strokeStyle = gxRgba(cc, 0.45); g.lineWidth = 1; g.setLineDash([4, 4]);
+      g.beginPath(); g.moveTo(lastStop.q.sx, lastStop.q.sy); g.lineTo(carQ.sx, carQ.sy); g.stroke(); g.setLineDash([]);
+    }
+    if (carOn) {
+      g.fillStyle = gxRgba(cc, 1); g.strokeStyle = C.bg; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(carQ.sx, carQ.sy - 7); g.lineTo(carQ.sx + 6, carQ.sy); g.lineTo(carQ.sx, carQ.sy + 7); g.lineTo(carQ.sx - 6, carQ.sy); g.closePath();
+      g.fill(); g.stroke();
+      if (carLabel) { g.font = `${tpx(11)}px system-ui, sans-serif`; g.fillText("carrier", carQ.sx + 10, carQ.sy + 4); }
+    }
+  }
+  GX.proj = cproj.concat(GX.proj);
   // you: the live position, in the accent
   // you: the live position, a marker in the accent over everything (the trail is quiet, this is not): a halo, a ring,
   // a dot, a dashed line to the plane (never from straight above), your system's name on a plate; off screen, an arrow
@@ -9690,7 +9768,8 @@ function gxEdge(q, here, cam, K, w, h, m = 18) {
   const f = Math.min((w / 2 - m) / Math.abs(dx || 1e-9), (h / 2 - m) / Math.abs(dy || 1e-9));
   return {x: w / 2 + dx * f, y: h / 2 + dy * f, angle: Math.atan2(dy, dx)};
 }
-// a jump's card: when, which jump, its height off the plane, its region and how far from Sol, what kind of arrival
+// a jump's card: when, which jump, its height off the plane, its region and how far from Sol, what kind of arrival; a
+// carrier stop's: when, which of its jumps, its length and tritium
 function gxPopHtml(r, touch = false) {
   const all = GX.rows || [], ht = Math.round(Math.abs(r.y));
   const height = ht < 1 ? "on the plane" : `${ht.toLocaleString("en-US")} ly ${r.y > 0 ? "above" : "below"} the plane`;
@@ -9699,9 +9778,16 @@ function gxPopHtml(r, touch = false) {
                 r.kind === "CarrierJump" ? "a carrier jump" : r.kind === "Location" ? "a login or respawn here" : "",
                 r.ride ? "a ride (Apex or multicrew)" : ""].filter(Boolean).join(" · ");
   const pt = {name: r.name, id: r.id};
-  return `<h3>${esc(r.name)}</h3><div>${esc(r.ts.slice(0, 10))} ${esc(r.ts.slice(11, 16))} UTC · jump ${(r.i + 1).toLocaleString("en-US")} of ${all.length.toLocaleString("en-US")}</div>` +
+  const cjumps = r.carrier && GX.carrier ? GX.carrier.rows.filter(x => x.kind === "jump").length : 0;
+  const carName = (data && data.carrier && (data.carrier.name || data.carrier.callsign)) || "your carrier";
+  const head = !r.carrier ? `jump ${(r.i + 1).toLocaleString("en-US")} of ${all.length.toLocaleString("en-US")}`
+    : r.kind === "jump" ? `${esc(carName)}: jump ${r.n.toLocaleString("en-US")} of ${cjumps.toLocaleString("en-US")}`
+    : r.kind === "start" ? `${esc(carName)}: first seen here in your journals` : `${esc(carName)}: found here, with no booking in your journals`;
+  const carWhat = r.carrier && r.kind === "jump" ? [r.ly != null ? `a ${r.ly.toLocaleString("en-US", {maximumFractionDigits: 1})} ly jump` : "",
+    r.burned != null ? `${r.burned.toLocaleString("en-US")} t of tritium` : ""].filter(Boolean).join(" · ") : "";
+  return `<h3>${esc(r.name)}</h3><div>${esc(r.ts.slice(0, 10))} ${esc(r.ts.slice(11, 16))} UTC · ${head}</div>` +
     `<div class="unk">${height}${region ? ` · ${esc(region)}` : ""} · ${Math.round(Math.hypot(r.x, r.y, r.z)).toLocaleString("en-US")} ly from Sol</div>` +
-    (what ? `<div class="unk">${what}</div>` : "") +
+    (!r.carrier && what ? `<div class="unk">${what}</div>` : "") + (carWhat ? `<div class="unk">${carWhat}</div>` : "") +
     (!touch ? `<div class="sec unk">${mapClickWords(pt)}</div>` : `<div class="sec mapacts">` +
       (mapAimable(pt) && canAim() ? `<button type="button" class="mini" data-aim="next" data-route="system" data-aimid="${esc(String(pt.id))}">${mk("destination")}Target</button> ` : "") +
       `<button type="button" class="mini" data-mapcopy="${esc(r.name)}">Copy name</button>${plotBtn(r.name)}</div>`);

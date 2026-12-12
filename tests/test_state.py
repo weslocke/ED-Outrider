@@ -3734,6 +3734,58 @@ class GalaxyPath(unittest.TestCase):
         self.assertEqual(self.state.galaxy_path(5, "2026-01-01T00:05:00Z")["reset"], True)
         self.assertEqual(self.state.galaxy_path("x", None)["from"], 0)   # junk asks for everything
 
+    def test_carrier_path(self):
+        """Your carrier's own path beside yours (2026-12-12): its booked jumps made, where it was found with no booking
+        in your journals, a stop with no position left out (and the length after it unknown), the measured burn, the
+        key that keeps it out of the reply while the page has it."""
+        cid = 99
+        self.state.journals.carrier = {"id": cid}
+        for id64, x in ((10, 0.0), (20, 300.0), (30, 600.0), (50, 900.0)):   # 40 has no position here
+            self.db.execute("INSERT INTO visits (id64, name, x, y, z) VALUES (?, ?, ?, 0, 0)", (id64, f"V{id64}", x))
+        n = 0
+
+        def ev(ts, event, **kw):
+            nonlocal n
+            n += 1
+            kw.setdefault("CarrierID", cid)
+            self.db.execute("INSERT INTO cargo_events VALUES (?, ?, ?, ?, ?)",
+                            (f"src{n}", ts, event, cid, json.dumps(dict(kw, event=event, timestamp=ts))))
+            self.state.journals.carrier_version += 1
+        ev("2026-01-01T00:00:00Z", "CarrierLocation", StarSystem="A", SystemAddress=10)
+        ev("2026-01-01T00:01:00Z", "CarrierStats", FuelLevel=1000, SpaceUsage={"TotalCapacity": 25000, "FreeSpace": 25000})
+        ev("2026-01-01T01:00:00Z", "CarrierJumpRequest", SystemName="B", SystemAddress=20, DepartureTime="2026-01-01T01:15:00Z")
+        ev("2026-01-01T01:15:00Z", "CarrierLocation", StarSystem="B", SystemAddress=20)
+        ev("2026-01-01T01:16:00Z", "CarrierJump", CarrierID=None, MarketID=cid, StarSystem="B", SystemAddress=20)   # aboard
+        ev("2026-01-01T01:30:00Z", "CarrierStats", FuelLevel=940, SpaceUsage={"TotalCapacity": 25000, "FreeSpace": 25000})
+        ev("2026-01-02T01:00:00Z", "CarrierJumpRequest", SystemName="C", SystemAddress=30, DepartureTime="2026-01-02T01:15:00Z")
+        ev("2026-01-02T01:02:00Z", "CarrierJumpCancelled")
+        ev("2026-01-02T03:00:00Z", "CarrierLocation", StarSystem="B", SystemAddress=20)   # a login: still there
+        ev("2026-01-03T01:00:00Z", "CarrierJumpRequest", SystemName="C", SystemAddress=30, DepartureTime="2026-01-03T01:15:00Z")
+        ev("2026-01-03T01:15:00Z", "CarrierLocation", StarSystem="C", SystemAddress=30)
+        ev("2026-01-04T01:00:00Z", "CarrierJumpRequest", SystemName="D", SystemAddress=40, DepartureTime="2026-01-04T01:15:00Z")
+        ev("2026-01-04T01:15:00Z", "CarrierLocation", StarSystem="D", SystemAddress=40)
+        ev("2026-01-05T01:00:00Z", "CarrierJumpRequest", SystemName="E", SystemAddress=50, DepartureTime="2026-01-05T01:15:00Z")
+        ev("2026-01-05T01:15:00Z", "CarrierLocation", StarSystem="E", SystemAddress=50)
+        ev("2026-01-09T00:00:00Z", "CarrierLocation", StarSystem="A", SystemAddress=10)   # moved with no booking here
+        ev("2026-01-09T00:00:01Z", "CarrierLocation", CarrierID=7, StarSystem="Q", SystemAddress=20)   # another carrier
+        d = self.state.galaxy_path()
+        car = d["carrier"]
+        self.assertEqual(car["columns"], ["ts", "id", "name", "x", "y", "z", "kind", "ly", "burned"])
+        self.assertEqual(car["missing"], 1)
+        self.assertEqual(car["rows"], [
+            ["2026-01-01T00:00:00Z", "10", "A", 0.0, 0.0, 0.0, "start", None, None],
+            ["2026-01-01T01:15:00Z", "20", "B", 300.0, 0.0, 0.0, "jump", 300.0, 60],   # measured: 1000 -> 940
+            ["2026-01-03T01:15:00Z", "30", "C", 600.0, 0.0, 0.0, "jump", 300.0, None],
+            ["2026-01-05T01:15:00Z", "50", "E", 900.0, 0.0, 0.0, "jump", None, None],   # after D, which has no position
+            ["2026-01-09T00:00:00Z", "10", "A", 0.0, 0.0, 0.0, "seen", None, None]])
+        # the page has it: none in the reply until the carrier's history changes
+        self.assertIsNone(self.state.galaxy_path(carrier_key=car["key"])["carrier"])
+        ev("2026-01-10T00:00:00Z", "CarrierJumpRequest", SystemName="B", SystemAddress=20, DepartureTime="2026-01-10T00:15:00Z")
+        self.assertEqual(len(self.state.galaxy_path(carrier_key=car["key"])["carrier"]["rows"]), 5)
+        # no carrier: an empty path
+        self.state.journals.carrier = None
+        self.assertEqual(self.state.galaxy_path()["carrier"]["rows"], [])
+
     def test_endpoint(self):
         import asyncio
         from aiohttp.test_utils import TestClient, TestServer
@@ -3750,3 +3802,4 @@ class GalaxyPath(unittest.TestCase):
         self.assertEqual([r[1] for r in a["rows"]], ["1", "2"])
         self.assertEqual(([r[1] for r in b["rows"]], b["from"]), (["2"], 1))
         self.assertEqual(len(bad["rows"]), 2)
+        self.assertEqual(a["carrier"]["rows"], [])   # no carrier: the path is there, empty

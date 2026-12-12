@@ -2,6 +2,20 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Galaxy mode: your carrier's own path
+The author asked whether the carrier's jumps are kept and could go on the Galaxy map.
+- **The path:** `outrider.cargo.carrier_path` (pure: the first place, each booked jump made at its departure, a move
+  with no booking "seen"), placed by `State.galaxy_carrier` (`locate`; with each jump's length and its measured burn
+  from carrier_burns; cached on the carrier's history) and sent in the Galaxy reply as `carrier` only when its `ckey`
+  changed. The author's: 224 stops, 220 jumps drawn, 3 systems with no position left out, 214 burns measured.
+- **The page:** a purple path over yours (as quiet), stalks zoomed in, a dotted leg for a move with no booking, a
+  diamond where it is now (dashed to it from an unconfirmed booking), the **carrier** box, the Path setting applied
+  (from your first jump shown), "carrier N" in the status, and its card ("Blue: jump 201 of 220 · a 406.4 ly jump ·
+  82 t of tritium"). The page asks again when the carrier moves. The legend's "carrier jumps" is now "carrier jumps
+  you rode".
+- Tests: test_state `GalaxyPath.test_carrier_path`, the endpoint's empty path; page unit "galaxy: your carrier's
+  path…". Docs: views.md, whats-new.md, DESIGN_NOTES, AGENT_GUIDE.
+
 ## 2026-12-12 · A carrier jump's stages on the tile and in the voice
 The author asked whether a carrier jump's stages could be followed: preparing, locked in, jumping, cooldown.
 - **The stages** (page `carrierStage`, pure), by the clock from the booking's departure, since the journal writes

@@ -730,6 +730,40 @@ def carrier_burns(carrier_id, events, where=None):
     return out
 
 
+def carrier_path(carrier_id, events):
+    """Your carrier's path for the Map's Galaxy mode (the author, 2026-12-12): where it was first seen, then each system
+    it moved to, oldest first, from its history in time order (cargo_events: [(ts, event dict)]). A booked jump made, by
+    carrier_burns' rule (a CarrierJumpRequest not cancelled before a CarrierLocation or CarrierJump in the system it
+    booked), is a "jump" at its departure (the line's own time when that is sooner, as carrier_burns' move times, so
+    its burn joins on ts); somewhere new with no booking in your journals (a gap in them) is "seen" at the line's time;
+    the first place is "start". [{ts, id64, name, kind}]"""
+    out, system, pending = [], None, None
+    for ts, ev in events:
+        name = ev.get("event")
+        if name == "CarrierJump":
+            if ev.get("MarketID") != carrier_id:
+                continue
+        elif ev.get("CarrierID") != carrier_id:
+            continue
+        if name == "CarrierJumpRequest":
+            dep = ev.get("DepartureTime")
+            pending = {"id64": ev.get("SystemAddress"), "name": ev.get("SystemName"),
+                       "ts": dep if isinstance(dep, str) and dep >= ts else ts}
+        elif name == "CarrierJumpCancelled":
+            pending = None
+        elif name in ("CarrierLocation", "CarrierJump") and ev.get("SystemAddress") is not None:
+            here = ev["SystemAddress"]
+            booked = bool(pending) and pending["id64"] == here
+            if here != system:
+                out.append({"ts": min(pending["ts"], ts) if booked else ts, "id64": here,
+                            "name": ev.get("StarSystem") or (pending["name"] if booked else None),
+                            "kind": "start" if system is None else "jump" if booked else "seen"})
+                system = here
+            if booked:
+                pending = None
+    return out
+
+
 def burn_factor(samples):
     """The carrier's own factor on carrier_burn (S13 B): the median of its last BURN_SAMPLES measured jumps' burned ÷
     formula, held to BURN_K_RANGE; {k, n (the jumps it is from), raw (the median before the hold)} or None with fewer

@@ -1005,6 +1005,36 @@ t("carrierStageDue: locked in and the cooldown over once each near their moment,
   // the cooldown over: not for a jump only assumed (the squadron's here)
   assert.deepStrictEqual(out.ready, {carrier_ready: [["Blue is ready to jump", "its cooldown is over, at B", "Blue has finished its cooldown and can jump again."]]});
 });
+t("galaxy: your carrier's path: its jumps numbered, the Path setting, the switch, its card", () => {
+  const out = JSON.parse(ev(`(() => { const keep = [GX.rows, GX.carrier, gSettings.path, gSettings.carrier, data];
+    try {
+      GX.rows = [["2026-01-01T00:00:00Z", "1", "Mine A", 0, 0, 0, "FSDJump", "new", 0], ["2026-03-01T00:00:00Z", "2", "Mine B", 10, 5, 10, "FSDJump", null, 0],
+                 ["2026-05-01T00:00:00Z", "3", "Mine C", 20, 0, 20, "FSDJump", null, 0]].map(gxRow);
+      GX.carrier = {key: "9:1", missing: 0, rows: gxCarrierRows([
+        ["2025-12-01T00:00:00Z", "10", "Start", 0, 0, 0, "start", null, null], ["2026-02-01T00:15:00Z", "20", "Hop One", 300, -40, 0, "jump", 301.2, 88],
+        ["2026-04-01T00:15:00Z", "30", "Seen", 600, 0, 0, "seen", null, null], ["2026-06-01T00:15:00Z", "40", "Hop Two", 900, 0, 0, "jump", 300, null]])};
+      data = {carrier: {name: "Blue"}, since_sale: {ts: "2026-02-15T00:00:00Z"}};
+      const names = () => gxCarrierShown().map(r => r.name), r = {};
+      gSettings.carrier = true; gSettings.path = "all"; r.all = names(); r.n = GX.carrier.rows.map(x => x.n);
+      gSettings.path = "sale"; r.sale = names();   // from your first jump shown, with the stop it was at then
+      gSettings.path = "500"; r.last = names();
+      gSettings.path = "all"; r.status = gxStatusHtml().replace(/<[^>]+>/g, "");
+      gSettings.carrier = false; r.off = names(); r.statusOff = gxStatusHtml();
+      const box = document.createElement("div");
+      box.innerHTML = gxPopHtml(GX.carrier.rows[1]); r.jump = box.textContent;
+      box.innerHTML = gxPopHtml(GX.carrier.rows[2]); r.seen = box.textContent;
+      box.innerHTML = gxPopHtml(GX.carrier.rows[0]); r.start = box.textContent;
+      return JSON.stringify(r);
+    } finally { [GX.rows, GX.carrier, gSettings.path, gSettings.carrier, data] = keep; } })()`));
+  assert.deepStrictEqual([out.all, out.n], [["Start", "Hop One", "Seen", "Hop Two"], [0, 1, 0, 2]]);
+  assert.deepStrictEqual(out.sale, ["Hop One", "Seen", "Hop Two"]);
+  assert.deepStrictEqual(out.last, ["Start", "Hop One", "Seen", "Hop Two"]);
+  assert.deepStrictEqual([out.off, out.status, out.statusOff], [[], "3 jumps since Jan 2026 · carrier 2", "3 jumps since Jan 2026"]);
+  assert.ok(out.jump.includes("2026-02-01 00:15 UTC · Blue: jump 1 of 2") && out.jump.includes("40 ly below the plane") &&
+            out.jump.includes("a 301.2 ly jump · 88 t of tritium") && !out.jump.includes("you discovered"), out.jump);
+  assert.ok(out.seen.includes("Blue: found here, with no booking in your journals") && !out.seen.includes("ly jump"), out.seen);
+  assert.ok(out.start.includes("Blue: first seen here in your journals"), out.start);
+});
 later.push(["the strip's reference system: found first, the game's spelling saved; blank is Sol; a miss says why", async () => {
   const out = JSON.parse(await ev(`(async () => { const api = apiJson, rend = renderOverlay, posts = []; renderOverlay = () => {};
     apiJson = async (u, o) => { if (String(u).startsWith("api/find")) return /nowhere/.test(u) ? {error: "No system called nowhere"} : {name: "Beagle Point"};

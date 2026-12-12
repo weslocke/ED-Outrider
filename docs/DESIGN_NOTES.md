@@ -2095,6 +2095,12 @@ default (the `tints` box leaves the outlines), it opens on the whole galaxy tilt
   alpha seamed where they overlapped), and reused while the view stays (a hover redraws).
 - **Heights are real** (y off the plane); at galaxy zoom they look nearly flat (90,000 ly wide, a few thousand thick).
 - **As far back as your journals**: EDSM shows older paths because it was sent them at the time.
+- **Your carrier's path** (the author, 2026-12-12): its booked jumps made, from cargo_events (`outrider.cargo.
+  carrier_path`, carrier_burns' rule, so its measured burns join by time), placed by `locate` (221 of the author's 224
+  are systems you visited; one nothing places is left out and counted). Sent with the Galaxy reply only when the
+  carrier's history changed (`ckey`), and the page asks again when the carrier moves, not only you. Its own colour
+  (purple: neither the age nor the discovery palette has it), as quiet as your trail, never thinned (a few hundred
+  stops). A squadron carrier is left out: a member's journal has only its login sightings, no path.
 
 ## Known limits
 

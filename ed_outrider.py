@@ -9630,6 +9630,7 @@ class State:
         self.counts_version = 0     # bumps with every Recount (the carrier's fold is cached on it and carrier_version)
         self._carrier_fold = (None, None)   # (key, outrider.cargo.carrier_fold's answer)
         self._carrier_k = (None, None)      # (key, carrier_burn_factor's answer)
+        self._galaxy_carrier = (None, None)  # (key, galaxy_carrier's answer)
         # leaving_summary per system: id64 -> (key, answer); the key is (Journals.data_seq, where the system is,
         # bio_rules_gen). The payload asks for it on every poll with a target set (S17)
         self._leaving = {}
@@ -19003,7 +19004,48 @@ class State:
 
     GALAXY_COLUMNS = ("ts", "id", "name", "x", "y", "z", "kind", "verdict", "ride")
 
-    def galaxy_path(self, have=0, last=None):
+    GALAXY_CARRIER_COLUMNS = ("ts", "id", "name", "x", "y", "z", "kind", "ly", "burned")
+
+    def galaxy_carrier(self):
+        """Your fleet carrier's path for the Map's Galaxy mode (the author, 2026-12-12): outrider.cargo.carrier_path's
+        stops with a position (`locate`; one nothing here places is left out, counted in `missing`), as rows of
+        GALAXY_CARRIER_COLUMNS: `ly` the jump's length from the stop before (None after a stop left out, and for "start"
+        and "seen"), `burned` its measured tritium (carrier_burns, when depot readings bracket it). `key` changes with
+        the carrier's history (the page sends it back and gets None while it holds). Cached on that key."""
+        cid = (self.journals.carrier or {}).get("id")
+        key = f"{cid}:{self.journals.carrier_version}"
+        if self._galaxy_carrier[0] == key:
+            return self._galaxy_carrier[1]
+        rows, missing = [], 0
+        if cid is not None:
+            events = [(r["ts"], json.loads(r["data"])) for r in
+                      self.db.execute("SELECT ts, data FROM cargo_events WHERE market = ? ORDER BY ts", (cid,))]
+            places = {}
+
+            def where(id64):
+                if id64 not in places:
+                    w = self.locate(id64) if isinstance(id64, int) else None
+                    places[id64] = w if w and None not in w[1:4] else None
+                return places[id64]
+            burns = {b["ts"]: b["burned"] for b in
+                     outrider.cargo.carrier_burns(cid, events, lambda i: (lambda w: w and tuple(w[1:4]))(where(i)))}
+            before = None
+            for st in outrider.cargo.carrier_path(cid, events):
+                w = where(st["id64"])
+                if not w:
+                    missing += 1
+                    before = None
+                    continue
+                jump = st["kind"] == "jump"
+                ly = round(math.dist(before, w[1:4]), 1) if jump and before else None
+                rows.append([st["ts"], str(st["id64"]), st["name"] or w[0], w[1], w[2], w[3], st["kind"], ly,
+                             burns.get(st["ts"]) if jump else None])
+                before = tuple(w[1:4])
+        out = {"columns": list(self.GALAXY_CARRIER_COLUMNS), "key": key, "rows": rows, "missing": missing}
+        self._galaxy_carrier = (key, out)
+        return out
+
+    def galaxy_path(self, have=0, last=None, carrier_key=None):
         """Your whole path for the Map's Galaxy mode (issue #30, project/PLAN-galaxy-map-2026-12-11.md): every arrival
         with a position, oldest first, as rows of GALAXY_COLUMNS (`id` the id64 as a string, as with_id). The page
         keeps what it has and asks again with `have` (its row count) and `last` (its last row's ts): the rows after
@@ -19019,7 +19061,10 @@ class State:
         rows = [[r["ts"], str(r["id64"]), r["name"], r["x"], r["y"], r["z"], r["kind"], r["verdict"], 1 if r["ride"] else 0]
                 for r in self.db.execute("SELECT ts, id64, name, x, y, z, kind, verdict, ride FROM jumps WHERE x IS NOT NULL "
                                          "ORDER BY ts, id64 LIMIT -1 OFFSET ?", (have,))]
-        return {"columns": list(self.GALAXY_COLUMNS), "from": have, "reset": not have, "total": total, "rows": rows}
+        # your carrier's path (galaxy_carrier): None while the page's `carrier_key` is still its key
+        car = self.galaxy_carrier()
+        return {"columns": list(self.GALAXY_COLUMNS), "from": have, "reset": not have, "total": total, "rows": rows,
+                "carrier": None if carrier_key == car["key"] else car}
 
     def supercharge_now(self):
         """The ship flown's neutron supercharge (4, the SCO Mk II's 6) for the Map's boosted ring and card (complete review
@@ -24912,13 +24957,13 @@ def make_app(state, hosts=None):
         return web.json_response(await state.map_payload(radius, path_len, boost))
 
     async def galaxy_path_view(request):
-        """GET /api/map/galaxy?have=&last=: your whole path for the Map's Galaxy mode (State.galaxy_path), only the rows
+        """GET /api/map/galaxy?have=&last=&ckey=: your whole path for the Map's Galaxy mode (State.galaxy_path), only the rows
         after the page's own when it has some, compressed (a long history is a few MB once)."""
         try:
             have = max(0, int(request.query.get("have", 0)))
         except ValueError:
             have = 0
-        resp = web.json_response(state.galaxy_path(have, request.query.get("last")), dumps=lambda o: json.dumps(o, separators=(",", ":")))
+        resp = web.json_response(state.galaxy_path(have, request.query.get("last"), request.query.get("ckey")), dumps=lambda o: json.dumps(o, separators=(",", ":")))
         resp.enable_compression()
         return resp
 
