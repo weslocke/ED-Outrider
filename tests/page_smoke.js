@@ -7451,6 +7451,9 @@ const releasePayloads = async () => {
   // auto-target run, the 🔔 and a reset followed across windows, a declined confirm, Save redrawn with the focus kept
   the_fable_sweeps_page_fixes: { if (skip("the_fable_sweeps_page_fixes")) break the_fable_sweeps_page_fixes;
     const w = dom.window, before = errors.length;
+    // it sets data.uploads and waits for the Save's redraw: a payload landing meanwhile replaced it (inaraSaved false,
+    // twice on 2026-12-12), so the server's answers wait until it is done
+    holdPayloads();
     const got = await w.eval(`(async () => {
       const r = {}, src = f => String(f);
       r.copilot = src(takeCopilot).includes("fresh && speechOn && speakerHere()");
@@ -7504,6 +7507,7 @@ const releasePayloads = async () => {
       r.thresholds = hlCfg.body === 1234567 && document.getElementById("hlBody").value === "1234567";
       store.set("highlightCfg", {body: hb, bio: null}); window.dispatchEvent(Object.assign(new Event("storage"), {key: "highlightCfg"}));
       return r; })()`);
+    await releasePayloads();
     const want = {copilot: true, timeout: true, superseded: true, bell: true, reset: true, declined: true, saved: true, inaraSaved: true, thresholds: true};
     const goodF = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && goodF;

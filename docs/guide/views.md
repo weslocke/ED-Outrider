@@ -532,6 +532,7 @@ which).
 - **Your carriers** have markers like yours: your fleet carrier in purple and your squadron's in teal, each a diamond
   with its name and system on a plate, a dashed line to the plane, and an arrow at the edge when it is off screen.
   Hover one for its callsign, how far it is from you and a booked jump's stage; a click targets or copies its system.
+  **squadron carrier** in the bar (there when you have one) shows or hides your squadron's; **Show** covers your own.
 - **Your carrier's own jumps** are a path of their own in purple, every jump it made from your journals. **Show** in the bar picks **you + carrier**, **your path** or **carrier only** (your path
   hidden, the "you" marker kept, Colour greyed out as it is your path's); the Path setting applies to them too.
   Hover a stop for when it got there, which of its jumps it was, how long the jump was and the tritium it burned

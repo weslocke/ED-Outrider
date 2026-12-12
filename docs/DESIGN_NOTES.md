@@ -2105,7 +2105,8 @@ default (the `tints` box leaves the outlines), it opens on the whole galaxy tilt
   "carrier only" box): one control has no contradictory state and the bar does not grow as it is ticked. Carrier only
   keeps the "you" marker, its window still follows the Path setting (your jumps' window), and the status is the
   carrier's. **The carriers' markers** (the author: like "you", with the name and system): both carriers (your
-  squadron's in teal), shown unless Show is "your path"; each plate goes right, left, below or above, the first clear
+  squadron's in teal); yours unless Show is "your path", your squadron's by its own **squadron carrier** box (Show
+  stays your own carrier's: one control each, no overlap); each plate goes right, left, below or above, the first clear
   of yours and the other's (`gxPlateAt`), so a carrier you are aboard or beside never covers your own plate.
 
 ## Known limits

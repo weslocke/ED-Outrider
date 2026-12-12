@@ -2,6 +2,16 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Galaxy mode: a "squadron carrier" box
+The author asked for a checkbox for the squadron carrier.
+- `#gSquadron` (`gSettings.squadron`, on by default) shows or hides your squadron's carrier marker; the box is there
+  only with one to mark (`gxMarkable`, `gxShowSync`, run each draw: a squadron carrier comes or goes with a payload).
+  Show now covers your own carrier only ("your path" no longer hides the squadron's).
+- Tests: page unit "galaxy: the carriers' markers…" (the box, its visibility). Docs: views.md, DESIGN_NOTES,
+  AGENT_GUIDE.
+- Smoke: "the Fable sweep's page fixes" holds payloads while it runs (it injects `data.uploads` and waits for the
+  Save's redraw: a payload landing then replaced it, failing `inaraSaved` twice today).
+
 ## 2026-12-12 · Galaxy mode: markers for your carrier and your squadron's
 The author wanted the carrier marked as "you" is, with its name and where it is, and the squadron carrier too.
 - Both carriers (`gxMarkerCarriers`: yours purple, your squadron's teal; not while Show is "your path", none

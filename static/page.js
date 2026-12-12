@@ -8792,15 +8792,15 @@ for (const [id, key, prop] of [["mRadius", "radius", "value"], ["mPath", "path",
 // issue #30: Nearby (the systems round you) or Galaxy (your whole path over the regions), per device; Galaxy's own
 // settings and camera (its code follows the star map's controls below)
 let mapMode = store.get("mapMode", "nearby") === "galaxy" ? "galaxy" : "nearby";
-const gSettings = Object.assign({path: "all", color: "age", regions: true, names: true, stalks: true, show: "both"}, (v => isObj(v) ? v : {})(store.get("mapGalaxy", {})));
+const gSettings = Object.assign({path: "all", color: "age", regions: true, names: true, stalks: true, show: "both", squadron: true}, (v => isObj(v) ? v : {})(store.get("mapGalaxy", {})));
 const GX = {rows: null, carrier: null, markPts: {}, key: null, loading: false, failedAt: 0, error: null, proj: [], hover: null, legend: null, base: null, K: null,
             t: [0, 0, 25000], yaw: -0.35, pitch: 0.62, zoom: 1, panX: 0, panY: 0, drag: null, minZoom: 0.4, maxZoom: 3000};
 mEl("gPath").value = gSettings.path; mEl("gColor").value = gSettings.color;
 mEl("gRegions").checked = gSettings.regions; mEl("gNames").checked = gSettings.names; mEl("gStalks").checked = gSettings.stalks;
 if (!["both", "you", "carrier"].includes(gSettings.show)) gSettings.show = "both";
-mEl("gShow").value = gSettings.show;
+mEl("gShow").value = gSettings.show; mEl("gSquadron").checked = gSettings.squadron !== false;
 for (const [id, key, prop] of [["gPath", "path", "value"], ["gColor", "color", "value"], ["gRegions", "regions", "checked"],
-                               ["gNames", "names", "checked"], ["gStalks", "stalks", "checked"], ["gShow", "show", "value"]])
+                               ["gNames", "names", "checked"], ["gStalks", "stalks", "checked"], ["gShow", "show", "value"], ["gSquadron", "squadron", "checked"]])
   mEl(id).onchange = () => {
     gSettings[key] = mEl(id)[prop]; gxSettingsSave(); gxShowSync();
     if (key === "path" || key === "show") { gxUnhover(); mEl("mStatus").innerHTML = gxStatusHtml(); }
@@ -9392,6 +9392,7 @@ const gxShowMode = () => gxHasCarrier() ? gSettings.show : "you";
 // the bar as the setting stands: Show only with a carrier path; Colour (your path's) greyed while only the carrier shows
 function gxShowSync() {
   mEl("gShowL").hidden = !gxHasCarrier();
+  mEl("gSquadronL").hidden = !gxMarkable(data && data.squadron_carrier);   // only with a squadron carrier to mark
   mEl("gColor").disabled = gxShowMode() === "carrier";
 }
 // the carrier's stops the Path setting keeps: everything, or from the first of your jumps shown, with the stop it was
@@ -9624,6 +9625,7 @@ function drawGalaxy() {
   if (!RG.data) loadRegions();
   // rows: your jumps the Path setting keeps (the carrier's window too); mine: your path drawn (Show is not carrier only)
   const rows = gxShown(), show = gxShowMode(), mine = show !== "carrier";
+  gxShowSync();   // a squadron carrier can come or go with any payload
   // the legend first: its height is part of the sizing
   const dot = (rgb, text) => `<span><i style="background:${gxRgba(rgb, 0.9)}"></i>${text}</span>`;
   const near0 = gxCamera(GX, mapCanvas.clientWidth || 800, M.h || 500).half < GX_NEAR;   // before the sizing (the legend is part of it)
@@ -9824,13 +9826,14 @@ function gxEdge(q, here, cam, K, w, h, m = 18) {
   const f = Math.min((w / 2 - m) / Math.abs(dx || 1e-9), (h / 2 - m) / Math.abs(dy || 1e-9));
   return {x: w / 2 + dx * f, y: h / 2 + dy * f, angle: Math.atan2(dy, dx)};
 }
-// the carriers drawn as markers: [{c, kind ("fc" your fleet carrier, "sc" your squadron's), rgb}] with a position, not
-// decommissioned; none while Show is "your path" (picked: with a carrier path to pick from)
+// a carrier with a place to mark: a position, not decommissioned
+const gxMarkable = c => !!c && c.x != null && !(c.decommission && c.decommission.done);
+// the carriers drawn as markers: [{c, kind ("fc" your fleet carrier, "sc" your squadron's), rgb}]; yours not while Show
+// is "your path" (picked: with a carrier path to pick from), your squadron's while "squadron carrier" is ticked
 function gxMarkerCarriers(P) {
-  if (gxHasCarrier() && gSettings.show === "you") return [];
-  const ok = c => c && c.x != null && !(c.decommission && c.decommission.done);
-  return [[data && data.carrier, "fc", P.carrier], [data && data.squadron_carrier, "sc", P.squadron]]
-    .filter(([c]) => ok(c)).map(([c, kind, rgb]) => ({c, kind, rgb}));
+  return [[data && data.carrier, "fc", P.carrier, !(gxHasCarrier() && gSettings.show === "you")],
+          [data && data.squadron_carrier, "sc", P.squadron, gSettings.squadron !== false]]
+    .filter(([c, , , on]) => on && gxMarkable(c)).map(([c, kind, rgb]) => ({c, kind, rgb}));
 }
 // where a marker's plate goes (pure): right of the marker at (x, y), else left, below, above: the first inside the
 // canvas and clear of the `taken` boxes, else the first inside, else right. [x0, y0, x1, y1]
