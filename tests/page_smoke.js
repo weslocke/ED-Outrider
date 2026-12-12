@@ -1389,6 +1389,12 @@ const releasePayloads = async () => {
         hereData = Object.assign({}, hd, {bodies: [picB], tree: null}); renderHere();
         const prow = document.querySelector('#hereRows tr[data-body="Fake 3"]');
         o.ownPic = prow ? [...prow.querySelectorAll("td.bio .sp")].map(e => !!e.querySelector(".clcam")) : null;
+        // a finished species' ✓ where a run's "2/3" goes, after its name (the author, 2026-12-12); 📖 leads, else nothing
+        const doneTxt = r => r ? [...r.querySelectorAll("td.bio .sp.done")].map(e => { const c = e.cloneNode(true); c.querySelectorAll(".sf").forEach(x => x.remove()); return c.textContent.replace(/ +/g, " ").trim(); }) : null;
+        o.doneTick = doneTxt(prow);
+        hereData = Object.assign({}, hd, {bodies: [Object.assign({}, picB, {name: "Fake 4", codex: []})], tree: null}); renderHere();
+        o.doneTick.push(...doneTxt(document.querySelector('#hereRows tr[data-body="Fake 4"]')));
+        hereData = Object.assign({}, hd, {bodies: [picB], tree: null}); renderHere();
         // what it orbits under its distance from arrival (Hiner399, discussion #3)
         const ob = prow && prow.querySelector("div.orbit");
         o.orbit = ob ? [ob.textContent, ob.title] : null;
@@ -1534,7 +1540,7 @@ const releasePayloads = async () => {
     fast(); w.fetch = realFetch;
     w.eval("search = null; searchWant = 0; searchRefused = false; render()");
     w.speak = realSpeak; w.play = realPlay;
-    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, here: true, seenMark: [true, 1, true], seenOne: [1, true, false], ownPic: [true, false, true], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
+    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, here: true, seenMark: [true, 1, true], seenOne: [1, true, false], ownPic: [true, false, true], doneTick: ["📖 Bacterium Aurasus - Green ✓ 💰 📷 1.0M", "Bacterium Aurasus - Green ✓ 📷 1.0M"], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
                   streak: 2, nulls: ["{}", "ts"], impNull: "bioSort", saved: true, dock: "2026-01-01T01:00:00Z", hlRender: true, more: true};
     const want2 = {onbody: true, here: true, logError: null};
     const goodH = JSON.stringify(out) === JSON.stringify(want) && JSON.stringify(out2) === JSON.stringify(want2)

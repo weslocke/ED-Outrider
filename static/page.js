@@ -6254,7 +6254,8 @@ function renderHere() {
         if (c) merged.add(c);
         bio.push(`<span class="sp done" title="${c ? `codex: ${esc(name)} · analysed` : `${esc(name)}: analysed (no codex entry on this body)`}${colonyM(g) ? ` · samples ${colonyM(g)} m apart` : ""}"` +
                  `${spPicData(o.code, o.variant_code || (c && c.code), name !== g ? name : "")}>` +
-                 `${c ? "📖" : "✓"} ${dual(colourName(name), esc(g), {title: false})}${c ? (c.voucher ? " 💰" : c.new ? " ✦" : "") : ""}${clCam(o.own_pic || (c && c.own_pic))}` +
+                 // its ✓ where a run's "2/3" is (the author, 2026-12-12), so the leading mark is 📖 or nothing
+                 `${c ? "📖 " : ""}${dual(colourName(name), esc(g), {title: false})} ✓${c ? (c.voucher ? " 💰" : c.new ? " ✦" : "") : ""}${clCam(o.own_pic || (c && c.own_pic))}` +
                  `${o.value ? ` <span class="unk">${credits(o.value * f)}</span>` : ""}</span>`);
         continue;
       }

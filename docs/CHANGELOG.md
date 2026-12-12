@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Here: a finished species' ✓ after its name
+The author asked for a ✓ where the "#/3" goes on a fully sampled species.
+- A finished species' item: "📖 Name ✓ ✦ 36.3M" (📖 leads when the body's codex has it, else nothing; the ✓ that led
+  an item with no codex entry moved after the name too).
+- Tests: smoke "batch_3_page" (`doneTick`, with and without a codex entry; failed without the change). Docs: views.md,
+  whats-new.md.
+
 ## 2026-12-12 · Here: a tagged species is one item
 The author's Here row showed "Bacterium 0/3" and "📖 Bacterium Aurasus - Teal 5.0M" on two lines and asked why
 Bacterium was there twice: one genus, its count and its composition scan's codex entry, two items that wrapped apart.

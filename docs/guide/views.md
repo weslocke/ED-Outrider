@@ -376,14 +376,15 @@ made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-
   the same region once you have 5 such runs there.
 - **Until you know better** the guess stays the likeliest by value. A composition scan of a plant, from the ship as
   well as on foot, logs it in your codex ("📖 Bacterium Vesicula - Red"). That species, its colour and what it pays
-  replace the guess at once.
+  replace the guess at once, with the genus's samples in the same item ("📖 Bacterium Vesicula - Red 0/3 1.0M").
 - **A genus's tooltip** gives its colony distance.
 - **✪** on a bio line (✦: this region only) says a species that could be there is new to your codex; hover it for
   which. Before the DSS the table and the body's hover mark each possible genus the same way.
 - **👥** beside a genus is a species other commanders reported to Spansh on that body, with the colour they reported
   ("👥 Bacterium Vesicula - Mulberry 1.0M"): a fact, not a guess. It is asked once a day for the system you are in
   when its bodies have life. A genus you have analysed shows yours instead.
-- **A finished species** is one line, its codex entry with what it pays ("📖 Bacterium Alcyoneum - Red ✦ 8.3M"). The
+- **A finished species** is one line, its codex entry with ✓ where the samples count was, and what it pays
+  ("📖 Bacterium Alcyoneum - Red ✓ ✦ 8.3M"). The
   colour's word shows in that colour (Settings → Display can turn that off).
 - **📷** beside a species (sampled, being sampled, or logged with the composition scanner) says your codex folders
   already hold a picture of that colour (Settings → Screenshots, see [Screenshots](automation.md#-screenshots)), so
