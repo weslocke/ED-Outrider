@@ -19,10 +19,11 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
   distances on a second line under the name instead of wrapping.
   Each species also carries Here's codex marks: 📖 once your codex has it from this body, ✦ / ✪ while it is still new.
 - **Here, a tagged species is one item:** a species your composition scan named, not sampled yet, reads
-  "📖 Bacterium Aurasus - Teal 0/3 5.0M" instead of "Bacterium 0/3" beside it, which wrapped and looked like Bacterium twice.
-  A finished species has its ✓ in the same place, after its name ("📖 Aleoida Arcus - Emerald ✓ ✦ 36.3M").
+  "Bacterium Aurasus - Teal 📖 0/3 5.0M" instead of "Bacterium 0/3" beside it, which wrapped and looked like Bacterium twice.
+  A finished species has its ✓ in the same place ("Aleoida Arcus - Emerald 📷 📖✦ ✓ 36.3M"): the name, 📷, the codex
+  mark, the samples, the value, the same order as the map's legend.
   Each genus now has a line of its own, A to Z, written the same way whether it is a guess ("Bacterium Aurasus? 0/3
-  5.0M"), under way ("📖 Stratum Paleas - Green 2/3 6.8M") or finished.
+  5.0M"), under way ("Stratum Paleas - Green 📖 2/3 6.8M") or finished.
 - **A carrier jump's stages:** the Carrier tile now shows where a booked jump is: departs in 12:30 (it can still be
   cancelled), **locked in** (the last 10 minutes), **lockdown** (the last 3:20), jumping, then the 5-minute
   **cooldown** before it can jump again, a trip or not. The Quartermaster says when it is locked in, when lockdown

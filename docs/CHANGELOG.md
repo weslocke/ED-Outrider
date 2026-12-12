@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Here: each item in the map legend's order
+The author preferred the map legend's placement: the name, 📷, then the codex mark, then the samples.
+- Here's Bio items: name, `clCam` 📷, `cxIcons` (📖 with ✦ a new entry or 💰 a voucher, no space: the legend's), then
+  the samples ("2/3", ✓ when done, "lost ✗"), then the value; a guess's ✦ / ✪ before its "0/3"; a codex line with no
+  run the same ("Name 📷 📖✦"). No leading 📖 any more.
+- Tests: smoke "batch_3_page" (`runOne`, `dssLines`, `doneTick`, `finished`). Docs: views.md, whats-new.md.
+
 ## 2026-12-12 · Here: one line per genus, A to Z
 The author asked, after a DSS, for the species one per line in the manner of the finished ones, alphabetically.
 - rowHtml collects each genus' item (`lines`), sorts them by genus and writes each in a `.bl` block; what follows (the

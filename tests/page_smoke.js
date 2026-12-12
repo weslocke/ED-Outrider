@@ -1365,7 +1365,7 @@ const releasePayloads = async () => {
           && cx.title === "codex: Osseus Discus - Teal" && cx.querySelector(".lf").textContent === "Osseus Discus - Teal"
           && cx.querySelector(".sf").textContent === "" && /✦/.test(cx.textContent);
         // a run under way is one item with its codex entry from this body, as a finished one (the author, 2026-12-12):
-        // "📖 Stratum Paleas - Teal 1/3 ✦ 1.4M", not "Stratum 1/3 1.4M" and the codex line apart
+        // "Stratum Paleas - Teal 📖✦ 1/3 1.4M" (the map legend's order), not "Stratum 1/3 1.4M" and the codex line apart
         const runSp = sps.find(e => e.classList.contains("part")), noSf = e => { const c = e.cloneNode(true); c.querySelectorAll(".sf").forEach(x => x.remove()); return c.textContent.replace(/ +/g, " ").trim(); };
         o.runOne = [runSp ? noSf(runSp) : null, sps.filter(e => /Paleas/.test(e.textContent)).length];
         o.here = !!row && row.textContent.includes("1.4M") && !row.textContent.includes("Tectonicas?") && !row.textContent.includes("19.0M")
@@ -1380,7 +1380,7 @@ const releasePayloads = async () => {
         const srow = document.querySelector('#hereRows tr[data-body="Fake 2"]'), seenSp = srow && srow.querySelector("td.bio .sp.seen");
         o.seenMark = [!!seenSp && /✦/.test(seenSp.textContent), srow ? (srow.querySelector("td.bio").textContent.match(/📖/g) || []).length : -1,
                       !!seenSp && !!seenSp.querySelector(".clcam")];   // its 📷 too (2026-10-26)
-        // one item, its samples in it ("📖 Bacterium Vesicula - Red 0/3 ✦ 1.0M"), not "Bacterium 0/3" beside it: the two
+        // one item, its samples in it ("Bacterium Vesicula - Red 📷 📖✦ 0/3 1.0M"), not "Bacterium 0/3" beside it: the two
         // wrapped apart and read as Bacterium twice (the author, 2026-12-12)
         // after a DSS, one line per genus, A to Z, each as a finished one is written: the genus and its likeliest
         // species ("Bacterium Aurasus? 0/3 5.0M", the guess muted), its marks, its value (the author, 2026-12-12)
@@ -1404,7 +1404,7 @@ const releasePayloads = async () => {
         hereData = Object.assign({}, hd, {bodies: [picB], tree: null}); renderHere();
         const prow = document.querySelector('#hereRows tr[data-body="Fake 3"]');
         o.ownPic = prow ? [...prow.querySelectorAll("td.bio .sp")].map(e => !!e.querySelector(".clcam")) : null;
-        // a finished species' ✓ where a run's "2/3" goes, after its name (the author, 2026-12-12); 📖 leads, else nothing
+        // a finished species' ✓ where a run's "2/3" goes, after its name and marks (📷, then 📖: the map legend's order, the author, 2026-12-12)
         const doneTxt = r => r ? [...r.querySelectorAll("td.bio .sp.done")].map(e => { const c = e.cloneNode(true); c.querySelectorAll(".sf").forEach(x => x.remove()); return c.textContent.replace(/ +/g, " ").trim(); }) : null;
         o.doneTick = doneTxt(prow);
         hereData = Object.assign({}, hd, {bodies: [Object.assign({}, picB, {name: "Fake 4", codex: []})], tree: null}); renderHere();
@@ -1468,9 +1468,9 @@ const releasePayloads = async () => {
         const colOff = !!dc && !dc.querySelector(".vc");
         if (hb1 === null) localStorage.removeItem("hereBio"); else localStorage.setItem("hereBio", hb1);
         o.finished = !!fin && sp.filter(e => /Bacterium/.test(e.textContent)).length === 1 && !dc.textContent.includes("3/3")
-          && fin.textContent.startsWith("📖 ") && lf(fin) === "Bacterium Alcyoneum - Red" && fin.querySelector(".sf").textContent === "Bacterium"
-          && fin.textContent.endsWith(" ✦ 8.3M")
-          && fin.title.startsWith("codex: Bacterium Alcyoneum - Red") && dc.textContent.includes("Stratum 1/3")
+          && fin.textContent.startsWith("Bacterium Alcyoneum") && lf(fin) === "Bacterium Alcyoneum - Red" && fin.querySelector(".sf").textContent === "Bacterium"
+          && fin.textContent.endsWith(" 📖✦ ✓ 8.3M")
+          && fin.title.startsWith("codex: Bacterium Alcyoneum - Red") && dc.textContent.includes("Stratum 📖 1/3")
           && sp.some(e => lf(e) === "Stratum Tectonicas - Grey") && colOn && colOff
           && !!rc && rc.textContent === "2🗺/3" && rc.title === "2 rings, 2 mapped (🗺), 3 hotspots\\nA Ring · Metallic: Platinum 3\\nB Ring · Icy: mapped, no hotspots"
           ? true : [fin && fin.textContent, fin && fin.title, colOn, colOff, rc && rc.textContent, dc && dc.textContent];
@@ -1555,7 +1555,7 @@ const releasePayloads = async () => {
     fast(); w.fetch = realFetch;
     w.eval("search = null; searchWant = 0; searchRefused = false; render()");
     w.speak = realSpeak; w.play = realPlay;
-    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, runOne: ["📖 Stratum Paleas - Teal 1/3 ✦ 1.4M", 1], here: true, seenMark: [true, 1, true], dssLines: ["Bacterium Aurasus? 0/3 5.0M", "Frutexa Acus? 0/3 38.9M", "Stratum Excutitus? 0/3 ✪ Green 12.2M", "Tussock Ignis? 0/3 9.2M"], seenOne: [1, true, false], ownPic: [true, false, true], doneTick: ["📖 Bacterium Aurasus - Green ✓ 💰 📷 1.0M", "Bacterium Aurasus - Green ✓ 📷 1.0M"], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
+    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, runOne: ["Stratum Paleas - Teal 📖✦ 1/3 1.4M", 1], here: true, seenMark: [true, 1, true], dssLines: ["Bacterium Aurasus? 0/3 5.0M", "Frutexa Acus? 0/3 38.9M", "Stratum Excutitus? ✪ Green 0/3 12.2M", "Tussock Ignis? 0/3 9.2M"], seenOne: [1, true, false], ownPic: [true, false, true], doneTick: ["Bacterium Aurasus - Green 📷 📖💰 ✓ 1.0M", "Bacterium Aurasus - Green 📷 ✓ 1.0M"], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
                   streak: 2, nulls: ["{}", "ts"], impNull: "bioSort", saved: true, dock: "2026-01-01T01:00:00Z", hlRender: true, more: true};
     const want2 = {onbody: true, here: true, logError: null};
     const goodH = JSON.stringify(out) === JSON.stringify(want) && JSON.stringify(out2) === JSON.stringify(want2)

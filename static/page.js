@@ -6230,11 +6230,14 @@ function renderHere() {
     if (hb.minSig && b.bio && b.bio < hb.minSig) bio.push(`<span class="unk" title="fewer than ${hb.minSig} signals: left out (Settings, Display)">${b.bio} sig</span>`);
     // n: the genus' samples ("0/3") when the guess stands for the genus, none taken (the author, 2026-12-12: "Bacterium
     // 0/3" and its codex line wrapped apart and read as Bacterium twice: one item now, as a finished species is)
+    // each item in the map legend's order (the author, 2026-12-12): the name, 📷, the codex mark (📖, ✦ a new entry, 💰
+    // a voucher), then the samples or ✓, then what it pays
+    const cxIcons = c => c ? ` 📖${c.voucher ? "💰" : c.new ? "✦" : ""}` : "";
     const guessTxt = (x, n = "") => !x || !x.best ? "" : x.seen
       // your codex entry on this body names it (a composition scan, the ship's too: the author, 2026-10-23): no guess
-      ? ` <span class="sp seen" title="your codex entry on this body: ${esc(x.variant || x.best)} (a composition scan)${n && colonyM(x.genus) ? ` · samples ${colonyM(x.genus)} m apart` : ""}"${spPicData("", "", x.variant || x.best)}>📖 ${dual(colourName(x.variant || x.best), esc(x.best.split(" ").slice(1).join(" ")), {title: false})}${n ? ` ${n}` : ""}` +
+      ? ` <span class="sp seen" title="your codex entry on this body: ${esc(x.variant || x.best)} (a composition scan)${n && colonyM(x.genus) ? ` · samples ${colonyM(x.genus)} m apart` : ""}"${spPicData("", "", x.variant || x.best)}>${dual(colourName(x.variant || x.best), esc(x.best.split(" ").slice(1).join(" ")), {title: false})}` +
         // its codex line is merged into the row: its marks with it (💰 a voucher, ✦ new: review 2026-10-23 M3)
-        `${(c => c ? (c.voucher ? " 💰" : c.new ? " ✦" : "") + clCam(c.own_pic) : "")(b.codex.find(c => c.name === x.variant))} <span class="unk">${credits(x.value * f)}</span></span>`
+        `${(c => c ? clCam(c.own_pic) + cxIcons(c) : " 📖")(b.codex.find(c => c.name === x.variant))}${n ? ` ${n}` : ""} <span class="unk">${credits(x.value * f)}</span></span>`
       : ` <span class="unk" title="likeliest by value: ${esc(x.species.join(" / ") + historyTip(x))}"${spPicData("", "", x.best)}>(${esc(x.best.split(" ").slice(1).join(" "))}? ${credits(x.value * f)})</span>` + codexMark(x, h.region);
     // S23: the species commanders' uploads reported to Spansh here, with the colour they reported: facts, beside the guess
     const rep = b.reported || [], repShown = new Set();
@@ -6258,8 +6261,8 @@ function renderHere() {
         if (c) merged.add(c);
         bio.push(`<span class="sp done" title="${c ? `codex: ${esc(name)} · analysed` : `${esc(name)}: analysed (no codex entry on this body)`}${colonyM(g) ? ` · samples ${colonyM(g)} m apart` : ""}"` +
                  `${spPicData(o.code, o.variant_code || (c && c.code), name !== g ? name : "")}>` +
-                 // its ✓ where a run's "2/3" is (the author, 2026-12-12), so the leading mark is 📖 or nothing
-                 `${c ? "📖 " : ""}${dual(colourName(name), esc(g), {title: false})} ✓${c ? (c.voucher ? " 💰" : c.new ? " ✦" : "") : ""}${clCam(o.own_pic || (c && c.own_pic))}` +
+                 // its ✓ where a run's "2/3" is (the author, 2026-12-12), after the marks as in the map's legend
+                 `${dual(colourName(name), esc(g), {title: false})}${clCam(o.own_pic || (c && c.own_pic))}${cxIcons(c)} ✓` +
                  `${o.value ? ` <span class="unk">${credits(o.value * f)}</span>` : ""}</span>`);
         continue;
       }
@@ -6268,14 +6271,14 @@ function renderHere() {
       const c = o && !o.lost ? codexOf(o) : null, name = c ? c.name : o && (o.variant || o.species) || g;
       if (c) merged.add(c);
       bio.push(o ? `<span class="sp ${o.lost ? "lost" : "part"}" title="${c ? `codex: ${esc(name)} · ` : ""}${esc(o.species || "")}${!c && o.variant ? " · " + esc(o.variant) : ""}${o.lost ? " · lost with the ship, sample again" : ""}${colonyTxt(g)}"${spPicData(o.code, o.variant_code || (c && c.code), o.variant || o.species)}>` +
-                   `${c ? "📖 " : ""}${o.lost ? esc(g) : dual(colourName(name), esc(g), {title: false})} ${o.lost ? "lost ✗" : `${o.samples}/3`}${c ? (c.voucher ? " 💰" : c.new ? " ✦" : "") : ""}${!o.lost && o.value ? ` <span class="unk">${credits(o.value * f)}</span>` : ""}${clCam(o.own_pic || (c && c.own_pic))}</span>` +
+                   `${o.lost ? esc(g) : dual(colourName(name), esc(g), {title: false})}${clCam(o.own_pic || (c && c.own_pic))}${cxIcons(c)} ${o.lost ? "lost ✗" : `${o.samples}/3`}${!o.lost && o.value ? ` <span class="unk">${credits(o.value * f)}</span>` : ""}</span>` +
                    // a run under way prices the species you logged (known from its first sample), like the pop-up and
                    // the panel; the predictor's guess is only for a lost run or one whose species has no price
                    (o.lost || (!o.done && !o.value) ? guessTxt(guessOf(g)) : "") + repTxt(g)
                  : (x => x && x.best && x.seen ? guessTxt(x, "0/3").trimStart()
                    // not started: the genus and the likeliest species ("Bacterium Aurasus? 0/3 ✪ Green 5.0M"), the guess muted
                    : x && x.best ? `<span class="sp guess" title="likeliest by value: ${esc(x.species.join(" / ") + colonyTxt(g) + historyTip(x))}"${spPicData("", "", x.best)}>` +
-                     `${dual(`${esc(g)} <span class="unk">${esc(x.best.split(" ").slice(1).join(" "))}?</span>`, esc(g), {title: false})} 0/3${codexMark(x, h.region)} <span class="unk">${credits(x.value * f)}</span></span>`
+                     `${dual(`${esc(g)} <span class="unk">${esc(x.best.split(" ").slice(1).join(" "))}?</span>`, esc(g), {title: false})}${codexMark(x, h.region)} 0/3 <span class="unk">${credits(x.value * f)}</span></span>`
                    : `<span class="sp"${ct(g)}>${esc(g)} 0/3</span>`)(guessOf(g)) + repTxt(g));
       { const x = !o && guessOf(g), c = x && x.seen && b.codex.find(c => c.name === x.variant);
         if (c) merged.add(c); }   // its codex line is the row's already
@@ -6299,7 +6302,7 @@ function renderHere() {
     }
     // the codex name ("Bacterium Volu - Gold") repeats the run's species: a compact table shows only 📖 and its mark
     const codex = b.codex.filter(c => !merged.has(c)).map(c =>
-      `<span class="sp" title="codex: ${esc(c.name)}">📖 ${dual(colourName(c.name), "", {title: false})}${c.voucher ? " 💰" : c.new ? " ✦" : ""}${clCam(c.own_pic)}</span>`).join("");
+      `<span class="sp" title="codex: ${esc(c.name)}">${dual(colourName(c.name), "", {title: false})}${clCam(c.own_pic)}${cxIcons(c)}</span>`).join("");
     const firsts = [b.first_discovered && `<span class="fl" title="first discovered">🏁</span>`, b.first_mapped && `<span class="fl" title="first mapped">🗺</span>`,
                     !b.first_mapped && b.mapped && `<span class="fl unk" title="mapped (not first)">🗺</span>`,
                     b.first_footfall && `<span class="fl" title="first footfall">👣</span>`, !b.scanned && `<span class="unk" title="known to Spansh, not scanned by you">—</span>`].filter(Boolean).join("");
