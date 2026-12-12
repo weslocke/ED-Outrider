@@ -6417,6 +6417,12 @@ const releasePayloads = async () => {
       const cxLost = body(true); cxLost.codex = [{name: "Bacterium Volu - Gold", voucher: 9000}];
       cxLost.organics[0] = Object.assign({}, cxLost.organics[0], {lost: true, value: 1e6});
       obData = {region: 18, bodies: [cxLost]}; renderNow(); o.todoCodexLost = todo();
+      // a tagged species has its value too (the server's, ×1; ×5 here), and so its "small" (the author, 2026-12-12)
+      obData = {region: 18, bodies: [Object.assign(body(false), {value_parts: {bio_factor: 5}})]};
+      data.surface = Object.assign({}, data.surface, {tags: [Object.assign(tag("Bacterium Aurasus", "Bacterium"), {value: 1000000})]});
+      bioSpeciesMinCfg = 2000000; renderNow();
+      o.tagRow = [...document.querySelectorAll("#nowMapLegend .lg-tag")].map(r => [r.classList.contains("small"), r.textContent.replace(/\\s+/g, " ").trim()]);
+      bioSpeciesMinCfg = min0; data.surface = Object.assign({}, data.surface, {tags: keepTags}); renderNow();
       // before the DSS: the signals and what they could be; one genus sampled without a DSS, one signal left
       obData = {region: 18, bodies: [{name: "8", genera: [], bio: 3, geo: 2, value_parts: {bio_factor: 1}, organics: [],
         bio_guess: [{genus: "Stratum"}, {genus: "Bacterium"}, {genus: "Fungoida"}, {genus: "Osseus"}]}]}; renderNow(); o.todoPre = todo();
@@ -6455,6 +6461,7 @@ const releasePayloads = async () => {
       todoSmall: [[true, true]], todoBig: [false],
       todoCodex: ["🧬 Stratum ✦ Lime likely Tectonicas · 19.0M"], todoCodexLost: ["🧬 Bacterium 📖💰 lost ✗ sample again · 1.0M"],
       bioCodex: [["Bacterium Volu", "📖✦"], ["Fonticulua Campestris", ""]],
+      tagRow: [[true, "Bacterium Aurasus 1 · 5.0M small · nearest 3 m · 000° ↑"]],
       todoPre: ["🧬 3 bio signals, not DSS'd · could be Stratum, Bacterium, Fungoida"],
       todoOne: ["🧬 1 more bio signal not identified · could be Stratum"],
       todoTagged: [[], ["Samples", "Tagged", "Rigs", "Sites and places"]],

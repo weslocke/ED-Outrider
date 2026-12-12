@@ -813,6 +813,10 @@ class SampleSpacing(unittest.TestCase):
         self.assertEqual([(t["variant"], t["variant_code"], t["own_pic"]) for t in tags][1:], [
             ("Tussock Pennata", "$Codex_Ent_Tussocks_01_A_Name;", False),
             ("Bacterium Acies - Cyan", "$Codex_Ent_Bacterial_04_Antimony_Name;", False)])
+        # each with its species' value (×1), for the legend's row and its "small" (the author, 2026-12-12)
+        self.assertEqual([t["value"] for t in tags], [ed_outrider.outrider.bio.species_value(n) for n in
+                                                      ("Tussock Pennata", "Tussock Pennata", "Bacterium Acies")])
+        self.assertTrue(all(t["value"] and t["value"] > 0 for t in tags))
         # a journal re-read keeps them (live only: the ship's position could not be rebuilt)
         self.db.executescript(ed_outrider.RESET_JOURNAL_DATA)
         self.assertEqual(self.db.execute("SELECT count(*) FROM bio_tags").fetchone()[0], 3)

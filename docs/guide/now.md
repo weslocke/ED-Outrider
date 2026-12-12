@@ -292,11 +292,11 @@ mark in a column on the left (the species' colour, U1, L3, H) and its details mu
 - **Species:** each sampled and tagged species is named as Here does, with its colour as the game names it, and 📷 when
   your codex folders have a picture of it. On a PC, a mouse over the name shows a picture of it: one of your own at
   random, else Canonn's.
-- **Values:** each sampled species shows what it pays, with first footfall's ×5 when it applies, both while you are
-  sampling it and once it is done, as the Unscanned rows do.
+- **Values:** each sampled or tagged species shows what it pays, with first footfall's ×5 when it applies, both while
+  you are sampling it and once it is done, as the Unscanned rows do.
 - **Small:** with a per-species minimum set (⚙ Settings → Worth stopping for → "skip a species worth under"), a
-  species under it says **small** after its value and its name is dimmed and in italics, on the Samples and Unscanned
-  rows. As the minimum itself, it goes by
+  species under it says **small** after its value and its name is dimmed and in italics, on the Samples, Tagged and
+  Unscanned rows. As the minimum itself, it goes by
   the value before first footfall's ×5, and a species new to your codex is never small while codex finds count.
 - **Codex:** after a species' name, 📖 when your codex has it from this body (📖✦ a new entry, 📖💰 a voucher), and on
   the Unscanned rows ✦ (new to your codex in this region) or ✪ (new anywhere) with the colour to look for, as Here

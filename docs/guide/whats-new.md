@@ -13,7 +13,7 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 ## Next release · not released yet
 
-- **Sample values on the surface map:** the legend's Samples rows now show what each species pays (with first
+- **Sample values on the surface map:** the legend's Samples and Tagged rows now show what each species pays (with first
   footfall's ×5), while you sample it and once it is done.
   With a per-species minimum set, a species worth less says **small** and its name is dimmed and in italics; on a tablet each row puts its count, value and
   distances on a second line under the name instead of wrapping.

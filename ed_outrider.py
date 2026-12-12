@@ -11029,7 +11029,9 @@ class State:
                         "dist": round(surface_m(h["lat"], h["lon"], t["lat"], t["lon"], h["radius"])),
                         "bearing": round(bearing), "way": which_way(bearing, h.get("heading")),
                         "current": cur, "usable": usable, "code": t["species"], "variant": variant,
-                        "variant_code": t["variant"], "own_pic": own_pic(t["species"], t["variant"], variant)})
+                        "variant_code": t["variant"], "own_pic": own_pic(t["species"], t["variant"], variant),
+                        # its value (×1), for the legend's row and its "small" (the author, 2026-12-12)
+                        "value": outrider.bio.species_value(t["name"]) if outrider.bio else None})
         return sorted(out, key=lambda t: t["dist"])
 
     # ---- commander, materials, fuel, carrier, current system ----

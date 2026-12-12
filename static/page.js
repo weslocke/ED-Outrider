@@ -2425,9 +2425,12 @@ const spLegendName = b => `<b class="sppic"${spPicData(b.code, b.variant_code, b
 // a sampled species' value on its Samples row (the author, 2026-12-12: the rows had none): the body's organics entry
 // for it (by its code, else its name) times the body's first-footfall factor, as the Unscanned rows; "" when unknown
 const sampleOrganic = (b, body) => body && (body.organics || []).find(o => b.code ? o.code === b.code : o.species === b.species);
+// A tagged species (the author, 2026-12-12: its row had no value and so no "small") has none sampled: the server's
+// value for it (bio_tags_here's `value`); both shown only with the body's data, which gives the ×5
+const sampleValue = (b, body) => body ? ((sampleOrganic(b, body) || {}).value || b.value || null) : null;
 function sampleValueHtml(b, body) {
-  const o = sampleOrganic(b, body);
-  return o && o.value ? ` <span class="unk lg-nw"><span class="lg-sep">· </span>${credits(o.value * bioFactor(body))}</span>${speciesSmallHtml(o.value)}` : "";
+  const v = sampleValue(b, body);
+  return v ? ` <span class="unk lg-nw"><span class="lg-sep">· </span>${credits(v * bioFactor(body))}</span>${speciesSmallHtml(v)}` : "";
 }
 // a species worth less than your per-species minimum (issue #31's Settings → Worth stopping for, when set): "small"
 // after its value (the author, 2026-12-12), the level in its hover. By bioCounting's rule: its bonus-free value, and
@@ -2500,18 +2503,19 @@ function surfaceLegend(s, L, cfg) {
   // a sampled or tagged species' codex mark: its entry from this body, else the body's guess for it while new to you
   const spCodex = b => legendCodexHtml(ob_b, b, ob_b && (ob_b.bio_guess || []).find(q => q.best === b.species), ob_b && obData.region);
   if (species.length || done.length) rows.push(`<div class="lg-h">Samples</div>` + species.map(({b, it}) =>
-    row(`class="lg-row lg-bio${b.current ? " cur" : " faint"}${speciesIsSmall((sampleOrganic(b, ob_b) || {}).value) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
+    row(`class="lg-row lg-bio${b.current ? " cur" : " faint"}${speciesIsSmall(sampleValue(b, ob_b)) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
       spLegendName(b) + spCodex(b) + lgDt(` ${b.samples ?? "?"}/3${sampleValueHtml(b, ob_b)}${b.need ? ` <span class="unk lg-nw">· ${b.need} m</span>` : ""}` +
       (b.clear ? ` <span class="lg-nw">· <span class="ok">✓ clear</span></span>` : it && b.need ? ` <span class="unk lg-nw">· ${Math.round(it.dist)} of ${b.need} m</span>` : "")))).join("") +
-    done.map(b => row(`class="lg-row lg-bio done${speciesIsSmall((sampleOrganic(b, ob_b) || {}).value) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
+    done.map(b => row(`class="lg-row lg-bio done${speciesIsSmall(sampleValue(b, ob_b)) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
       spLegendName(b) + spCodex(b) + lgDt(`${sampleValueHtml(b, ob_b)} <span class="ok">✓ done</span>${b.points && b.points.length ? "" : ` <span class="unk" title="sampled while Outrider was not reading the game live: no positions">(no spots)</span>`}`, true))).join(""));
   // plants you tagged with the composition scanner, per species: how many, the nearest one a sample would count at
   const tagged = new Map();
   for (const it of by("tag")) { const g = tagged.get(it.species) || {n: 0, near: null}; g.n++; if (!it.faint && !g.near) g.near = it; tagged.set(it.species, g); }
   if (tagged.size) rows.push(`<div class="lg-h">Tagged <span class="unk">(○ a sample would count · faint: inside a colony)</span></div>` +
-    [...tagged].map(([sp, g]) => row(`class="lg-row lg-tag"`, `<i class="sw ring" style="border-color:${colours.get(sp)}"></i>`,
-      (t => spLegendName(t) + spCodex(t))((s.tags || []).find(t => t.species === sp) || {species: sp}) +
-      lgDt(` ${g.n}` + (g.near ? ` · <span class="unk">nearest ${surfWhere(g.near)}</span>` : "")))).join(""));
+    [...tagged].map(([sp, g]) => { const t = (s.tags || []).find(t => t.species === sp) || {species: sp};
+      return row(`class="lg-row lg-tag${speciesIsSmall(sampleValue(t, ob_b)) ? " small" : ""}"`, `<i class="sw ring" style="border-color:${colours.get(sp)}"></i>`,
+        spLegendName(t) + spCodex(t) +
+        lgDt(` ${g.n}${sampleValueHtml(t, ob_b)}` + (g.near ? ` · <span class="unk">nearest ${surfWhere(g.near)}</span>` : ""))); }).join(""));
   const rigs = by("rig"), slot = n => rigs.find(r => r.n === n);
   if (rigs.length || s.rhino) rows.push(`<div class="lg-h">Rigs <span class="unk">(○ filling · ● probably full${cfg.spacing ? ` · ring ~${cfg.spacing} m, an estimate` : ""})</span></div>` +
     `<div class="lg-slots">` + [1, 2, 3, 4, 5, 6].map(n => { const r = slot(n);

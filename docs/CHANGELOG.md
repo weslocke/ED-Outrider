@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · The surface legend: a tagged species' value and "small"
+The author tagged a small Bacterium: its Tagged row had no value, no "small" and a full-brightness name.
+- `bio_tags_here` gives each tag its species' `value` (×1, `outrider.bio.species_value`); the page's `sampleValue`
+  takes the body's organics entry, else that; the Tagged rows show it (×5 when it applies) with "small", and the row
+  is `.small` (the name dimmed, in italics) under the per-species minimum. Only with the body's data, as the Samples.
+- Tests: test_values (the tags' value); smoke "now tidy slots" (`tagRow`). Docs: now.md, whats-new.md.
+
 ## 2026-12-12 · The surface legend: Here's codex marks on its species rows
 The author asked for the codex to-do and done marks on the map's species listings.
 - `legendCodexHtml(body, sp, guess, region)`: 📖 when the body's codex (api/system's `codex`, as obData has it) holds the
