@@ -2,6 +2,11 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Version 2026.12.12: The Galaxy Map Release
+- **Release:** `__version__` 2026.12.12; whats-new.md's coming-release section named "2026.12.12 · 12 December 2026 ·
+  The Galaxy Map Release" and grouped under headings (galaxy, carrier, exobiology, selling, the page, fixes). No
+  re-read (PARSER_VERSION 76 and CACHE_VERSION 20 as in 2026.11.15); API_VERSION 1.
+
 ## 2026-12-12 · Fix: the legend and Here's species in other languages and names (review round 13 Q, R, S, T, U, V, W, #33)
 - Q: a tag was priced by its localised name, so a German game's Tagged row had no value and no "small" (and the genus
   "Bakterium"). bio_tags_here finds the species by its code first (`species_of_entry`).

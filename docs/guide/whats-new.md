@@ -11,7 +11,30 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 ---
 
-## Next release · not released yet
+## 2026.12.12 · 12 December 2026 · The Galaxy Map Release
+
+**Your whole path over the galaxy on the Map, your fleet carrier's jumps and jump stages, what each species on the
+surface map pays, a per-species minimum that skips cheap species, a text size for every device, and DSSA carriers
+as places to sell.** Nothing is re-read at the first start.
+
+### 🌌 The galaxy on the Map
+
+- **The galaxy on the Map** (AivarasAK's idea, #30): Map → **Galaxy** shows your whole path over the galaxy's
+  regions, in 3D, at each system's real height. Zoom from the whole galaxy down to single jumps (the wheel zooms
+  where the pointer is), colour it by age or by discovery, and hover a jump for when you were there and how far above
+  or below the plane. **you** takes you to where you are. Your fleet carrier's own jumps are there too, in purple,
+  with the length and tritium of each; **Show** picks you + carrier, your path, or the carrier only. Your carrier
+  and your squadron's are marked where they are now, with their names, as you are.
+
+### 🚢 Your fleet carrier
+
+- **A carrier jump's stages:** the Carrier tile now shows where a booked jump is: departs in 12:30 (it can still be
+  cancelled), **locked in** (the last 10 minutes), **lockdown** (the last 3:20), jumping, then the 5-minute
+  **cooldown** before it can jump again, a trip or not. The Quartermaster says when it is locked in, when lockdown
+  starts while you are aboard, and when the cooldown is over (the new **Carrier jump stages** row in Settings →
+  Alerts).
+
+### 🧬 Exobiology
 
 - **The surface map's species:** the legend's Samples and Tagged rows show what each species pays (with first
   footfall's ×5), while you sample it and once it is done. Each carries its codex mark: 📖 once your codex has it from
@@ -23,17 +46,6 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
   species your composition scan named: "Bacterium Aurasus - Teal 📖 0/3 5.0M" (it used to sit apart from "Bacterium
   0/3" and read as Bacterium twice); under way: "Stratum Paleas - Green 📖 2/3 6.8M"; finished: "Aleoida Arcus -
   Emerald 📷 📖✦ ✓ 36.3M". A species under your per-species minimum is marked **small** there too.
-- **A carrier jump's stages:** the Carrier tile now shows where a booked jump is: departs in 12:30 (it can still be
-  cancelled), **locked in** (the last 10 minutes), **lockdown** (the last 3:20), jumping, then the 5-minute
-  **cooldown** before it can jump again, a trip or not. The Quartermaster says when it is locked in, when lockdown
-  starts while you are aboard, and when the cooldown is over (the new **Carrier jump stages** row in Settings →
-  Alerts).
-- **The galaxy on the Map** (AivarasAK's idea, #30): Map → **Galaxy** shows your whole path over the galaxy's
-  regions, in 3D, at each system's real height. Zoom from the whole galaxy down to single jumps (the wheel zooms
-  where the pointer is), colour it by age or by discovery, and hover a jump for when you were there and how far above
-  or below the plane. **you** takes you to where you are. Your fleet carrier's own jumps are there too, in purple,
-  with the length and tritium of each; **Show** picks you + carrier, your path, or the carrier only. Your carrier
-  and your squadron's are marked where they are now, with their names, as you are.
 - **Skip cheap species** (Zafford's idea, #31): Settings → Worth stopping for → "skip a species worth under" leaves
   species below your level out of what a body is worth, out of Now's next stop and the suggested order, and a body is
   done once only those are left. Off by default. Species you have started or that are new to your codex still count.
@@ -41,24 +53,33 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
   the voice's "left behind" answer and the tablets. Before, those used the config file's value only.
 - **"Nothing worth staying for":** finishing the last species worth sampling on a body, with only small ones left, is
   now said in its own words in every voice and personality, so you know to head on.
-- **Text size** (AivarasAK's question): Settings > Display has a Text size from 80 % to 150 %, for this device only;
-  on the tablet it is in the ⚙ sheet. It makes the text bigger and keeps the layout, the maps' labels included.
-  The tablet's frame (top strip, page list, game controls, bottom bar) grows to 110 % at most, so it stays on screen.
-  To make everything bigger, the browser's own zoom (Ctrl + and Ctrl −) still works too.
-- **Linux with a Python newer than Piper supports** (Fedora 45's Python 3.15, for one): when your system already has
-  Piper from its own packages (Fedora: `sudo dnf install python3-piper-tts`), the launcher now uses it instead of
-  saying Piper cannot be installed. Already set up without Piper? Delete the `.venv` folder and start again.
+- **Colour variants in systems with several stars:** a plant's colour comes from the star that shines brightest on its
+  body, not always the one it orbits, so the ✦ "new to your codex" mark can now name the colour in multi-star systems
+  once you've scanned them fully (it used to give up there). Thanks to SrvSurvey for the idea.
+
+### 💰 Selling
+
 - **DSSA carriers as places to sell** (Hiner399's idea): Now's "sell" line and the nearest places to sell now count
   the Deep Space Support Array's carriers, marked **DSSA**, as they do stations. Far out in the black they are often
   the nearest place by thousands of light years.
 - **UC pays 75% at a carrier:** Universal Cartographics at a carrier that is not yours keeps a quarter; the sell line
   marks it ("UC 75%") and its tooltip says what your cartographics would bring there. Vista Genomics pays in full.
+
+### 🖥 The page
+
+- **Text size** (AivarasAK's question): Settings > Display has a Text size from 80 % to 150 %, for this device only;
+  on the tablet it is in the ⚙ sheet. It makes the text bigger and keeps the layout, the maps' labels included.
+  The tablet's frame (top strip, page list, game controls, bottom bar) grows to 110 % at most, so it stays on screen.
+  To make everything bigger, the browser's own zoom (Ctrl + and Ctrl −) still works too.
+
+### 🐛 Fixes
+
 - **Plot a route works with a ship that has no cargo rack** (AivarasAK, #29): the Plot button did nothing, for every
   plotter, when the ship you fly carries no cargo rack. The trade form's hidden Hold field was filled with 0 t, and the
   browser refused the whole form over it.
-- **Colour variants in systems with several stars:** a plant's colour comes from the star that shines brightest on its
-  body, not always the one it orbits, so the ✦ "new to your codex" mark can now name the colour in multi-star systems
-  once you've scanned them fully (it used to give up there). Thanks to SrvSurvey for the idea.
+- **Linux with a Python newer than Piper supports** (Fedora 45's Python 3.15, for one): when your system already has
+  Piper from its own packages (Fedora: `sudo dnf install python3-piper-tts`), the launcher now uses it instead of
+  saying Piper cannot be installed. Already set up without Piper? Delete the `.venv` folder and start again.
 
 ---
 
