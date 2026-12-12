@@ -100,7 +100,8 @@ Optional, off until you tick it. Made for the top of the screen: two short lines
 system).
 
 - **The first line** says where you are: the system, its region and the star (⛽ scoopable, ⚡ a neutron star or
-  white dwarf), and in a populated system, on its right, the security level.
+  white dwarf), and in a populated system, on its right, the security level as the game names it (since Law &
+  Disorder an anarchy's is Low, Medium or High Criminal).
 - **The second line,** condensed:
   - the distance from Sol, or from the system you name under **Strip's distance to** in Settings → In-game overlay
     (say an expedition's end or your home system);

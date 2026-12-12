@@ -89,6 +89,8 @@ as places to sell, and how much data you still have to sell for your next explor
 
 ### 🐛 Fixes
 
+- **Law & Disorder's security levels:** the overlay's system strip names a lawless system's new levels (Low, Medium
+  or High Criminal) as the game does, and an empty system's "Un-policed".
 - **Plot a route works with a ship that has no cargo rack** (AivarasAK, #29): the Plot button did nothing, for every
   plotter, when the ship you fly carries no cargo rack. The trade form's hidden Hold field was filled with 0 t, and the
   browser refused the whole form over it.

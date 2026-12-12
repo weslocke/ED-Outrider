@@ -2,6 +2,18 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · The security words for Law & Disorder's levels
+- **The ask (the author):** do the security levels still work with 4.5? The strip shows the game's own
+  `SystemSecurity_Localised`, so yes; `SECURITY_WORDS` (only for a line without it) gains the three criminal symbols
+  (`$GALAXY_MAP_SECURITY_low/medium/high_criminal;`, names from EDCD's FDevIDs) and the anarchy symbol reads
+  "Un-policed", as the game now writes it. Checked against EDDN's traffic since 4.5 (582,629 jump/location/dock
+  messages, all senders): the criminal symbols only with `$government_Anarchy;`, always populated with a faction;
+  the anarchy symbol only with `$government_None;`; no other new key or government. The author's 4.5 journals: no
+  new event names; ShipTargeted gains Power, SquadronID, GlobalBounty, GlobalFine and LegalStatus "Lawless",
+  Statistics gains Crime and Smuggling counters, none of them read.
+- **Tests:** test_overlay `test_standing_from_the_journal` (the three levels, the game's words first, "Un-policed").
+- **Docs:** JOURNAL_REFERENCE (FSDJump row), overlay.md, What's new (Fixes).
+
 ## 2026-12-12 · CMDR tab: credits to the next Exploration and Exobiology rank, measured from your sales
 - **The ask (the author):** how much data is still to sell for the next rank, exploration especially. Checked first
   on the author's journals: Explorer's Progress moves with exploration sales' TotalEarnings (bonus in) since the

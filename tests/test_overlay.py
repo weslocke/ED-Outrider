@@ -1087,6 +1087,16 @@ class Strip(unittest.TestCase):
                          {"security": "High Security", "faction": "Pilots' Federation Local Branch", "rep": 100.0})
         self.assertEqual(ed_outrider.system_standing(dict(ev, SystemSecurity_Localised=None))["security"], "High Security")
         self.assertIsNone(ed_outrider.system_standing({"SystemSecurity": "$GAlAXY_MAP_INFO_state_anarchy;", "Population": 0}))
+        # 4.5 (Law & Disorder): a populated anarchy's three criminal levels (EDDN since 4.5: LTT 7548 is high_criminal)
+        crim = {"SystemSecurity": "$GALAXY_MAP_SECURITY_high_criminal;", "SystemGovernment": "$government_Anarchy;",
+                "Population": 19918087, "SystemFaction": {"Name": "Diamond Frogs"}}
+        self.assertEqual(ed_outrider.system_standing(crim), {"security": "High Criminal", "faction": "Diamond Frogs", "rep": None})
+        self.assertEqual([ed_outrider.system_standing(dict(crim, SystemSecurity=f"$GALAXY_MAP_SECURITY_{w}_criminal;"))["security"]
+                          for w in ("low", "medium")], ["Low Criminal", "Medium Criminal"])
+        self.assertEqual(ed_outrider.system_standing(dict(crim, SystemSecurity_Localised="Hoher Krimineller"))["security"],
+                         "Hoher Krimineller")   # the game's own words first
+        self.assertEqual(ed_outrider.system_standing({"SystemSecurity": "$GAlAXY_MAP_INFO_state_anarchy;", "Population": 0,
+                                                      "SystemFaction": {"Name": "Settlers"}})["security"], "Un-policed")
         db = ed_outrider.open_db(":memory:")
         self.addCleanup(db.close)
         j = ed_outrider.Journals(db)

@@ -2732,15 +2732,22 @@ def away_text(seconds):
     return f"{days} day{'' if days == 1 else 's'}"
 
 
+# A line's SystemSecurity_Localised comes first; these words only for a line without it. Since 4.5 (Law & Disorder, 9 Dec
+# 2026) the anarchy symbol is an unpopulated system's ("Un-policed", as the game writes it), and a populated anarchy
+# (government still $government_Anarchy;, shown "Criminal") has one of three new criminal levels: the names as EDCD's
+# FDevIDs security.csv gives them (2026-12-11); the symbols checked against EDDN's traffic since 4.5 (2026-12-12:
+# _criminal only with $government_Anarchy;, always populated with a faction; state_anarchy only with $government_None;).
 SECURITY_WORDS = {"$system_security_high;": "High Security", "$system_security_medium;": "Medium Security",
-                  "$system_security_low;": "Low Security", "$galaxy_map_info_state_anarchy;": "Anarchy",
-                  "$galaxy_map_info_state_lawless;": "Lawless"}
+                  "$system_security_low;": "Low Security", "$galaxy_map_info_state_anarchy;": "Un-policed",
+                  "$galaxy_map_info_state_lawless;": "Lawless", "$galaxy_map_security_low_criminal;": "Low Criminal",
+                  "$galaxy_map_security_medium_criminal;": "Medium Criminal",
+                  "$galaxy_map_security_high_criminal;": "High Criminal"}
 
 
 def system_standing(ev):
     """A populated system's security and your reputation with its controlling faction, from an FSDJump, Location or
     CarrierJump: {security, faction, rep (the journal's MyReputation, -100..100, or None)}; None for an unpopulated
-    system (in the black every one is "Anarchy" with no faction: nothing worth showing). The overlay's system strip
+    system (in the black every one is "Un-policed", "Anarchy" before 4.5, with no faction: nothing worth showing). The overlay's system strip
     shows it (the author, 2026-10-14)."""
     sf = ev.get("SystemFaction")
     faction = sf.get("Name") if isinstance(sf, dict) else sf if isinstance(sf, str) else None
