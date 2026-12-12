@@ -2,6 +2,15 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · The surface legend: Here's codex marks on its species rows
+The author asked for the codex to-do and done marks on the map's species listings.
+- `legendCodexHtml(body, sp, guess, region)`: 📖 when the body's codex (api/system's `codex`, as obData has it) holds the
+  species (`legendCodexOf`, Here's codexOf: by colour, else the species), with 💰 a voucher or ✦ a new entry; else
+  `codexMark(guess)`'s ✦ / ✪ and colour. After the name (on the name's line on the tablet) on the Samples, Tagged
+  and Unscanned rows (lost: its organics entry; likely: its guess, or 📖 when `seen`).
+- Tests: page unit "legendCodexHtml…"; smoke "now tidy slots" (`todoCodex`, `todoCodexLost`, `bioCodex`). Docs:
+  now.md, whats-new.md.
+
 ## 2026-12-12 · The surface legend: a small species' name dimmed and in italics
 The author asked for the name of a species under the per-species minimum to be dimmer and in italics, to stand out.
 - `speciesIsSmall(value, codexNew)` (`speciesSmallHtml`'s test; a value of 0 is never small) marks the row `.small`

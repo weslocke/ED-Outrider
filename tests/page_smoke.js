@@ -6408,6 +6408,15 @@ const releasePayloads = async () => {
       o.todoSmall = [...document.querySelectorAll("#nowMapLegend .lg-todo")].map(r => [r.classList.contains("small"), r.textContent.trim().endsWith("small")]);
       bioSpeciesMinCfg = 5e5; renderNow(); o.todoBig = [...document.querySelectorAll("#nowMapLegend .lg-todo")].map(r => r.classList.contains("small"));
       bioSpeciesMinCfg = min0; renderNow();
+      // the codex marks on the legend's species rows (the author, 2026-12-12): ✦ and its colour for a guess still new to
+      // your codex, 📖 (✦ a new entry) for a species your codex has from this body
+      const cxBody = body(false); cxBody.codex = [{name: "Bacterium Volu - Gold", new: true}];
+      cxBody.bio_guess = [Object.assign({}, cxBody.bio_guess[0], {codex_new: true, variants: ["Stratum Tectonicas - Lime"]})];
+      obData = {region: 18, bodies: [cxBody]}; renderNow(); o.todoCodex = todo();
+      o.bioCodex = [...document.querySelectorAll("#nowMapLegend .lg-bio")].map(r => [r.dataset.species, (r.querySelector(".lg-cx") || {}).textContent || ""]);
+      const cxLost = body(true); cxLost.codex = [{name: "Bacterium Volu - Gold", voucher: 9000}];
+      cxLost.organics[0] = Object.assign({}, cxLost.organics[0], {lost: true, value: 1e6});
+      obData = {region: 18, bodies: [cxLost]}; renderNow(); o.todoCodexLost = todo();
       // before the DSS: the signals and what they could be; one genus sampled without a DSS, one signal left
       obData = {region: 18, bodies: [{name: "8", genera: [], bio: 3, geo: 2, value_parts: {bio_factor: 1}, organics: [],
         bio_guess: [{genus: "Stratum"}, {genus: "Bacterium"}, {genus: "Fungoida"}, {genus: "Osseus"}]}]}; renderNow(); o.todoPre = todo();
@@ -6444,6 +6453,8 @@ const releasePayloads = async () => {
       todo: [["🧬 Stratum likely Tectonicas · 19.0M"], ["Unscanned", "Samples", "Rigs", "Sites and places"]],
       todoDone: [[], ["Samples", "Rigs", "Sites and places"]], todoLost: ["🧬 Bacterium lost ✗ sample again · 1.0M"],
       todoSmall: [[true, true]], todoBig: [false],
+      todoCodex: ["🧬 Stratum ✦ Lime likely Tectonicas · 19.0M"], todoCodexLost: ["🧬 Bacterium 📖💰 lost ✗ sample again · 1.0M"],
+      bioCodex: [["Bacterium Volu", "📖✦"], ["Fonticulua Campestris", ""]],
       todoPre: ["🧬 3 bio signals, not DSS'd · could be Stratum, Bacterium, Fungoida"],
       todoOne: ["🧬 1 more bio signal not identified · could be Stratum"],
       todoTagged: [[], ["Samples", "Tagged", "Rigs", "Sites and places"]],

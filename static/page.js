@@ -2442,6 +2442,16 @@ function speciesSmallHtml(value, codexNew = false) {
   return speciesIsSmall(value, codexNew)
     ? ` <span class="unk skipq" title="under your ${credits(min)} per-species minimum (Settings → Worth stopping for)">small</span>` : "";
 }
+// a species' codex marks on its legend row, after its name (the author, 2026-12-12: Here's marks on the map too):
+// 📖 when your codex has it from this body (Here's codexOf: by its colour, else the species), with 💰 a voucher or ✦
+// a new entry; else the guess's ✦ / ✪ (codexMark) while it is still new to your codex. "" with no body data
+const legendCodexOf = (body, sp) => body && sp && (body.codex || []).find(c => sp.variant ? c.name === sp.variant : !!sp.species && c.name.startsWith(sp.species + " - "))
+  || (body && sp && sp.variant && sp.species ? (body.codex || []).find(c => c.name.startsWith(sp.species + " - ")) : null) || null;
+function legendCodexHtml(body, sp, guess, region) {
+  const c = legendCodexOf(body, sp);
+  if (c) return ` <span class="lg-cx" title="in your codex from this body: ${esc(c.name)}${c.voucher ? ` · a ${c.voucher.toLocaleString()} cr voucher` : c.new ? " · a new entry" : ""}">📖${c.voucher ? "💰" : c.new ? "✦" : ""}</span>`;
+  return guess ? codexMark(guess, region) : "";
+}
 // a legend row's details after the species' (or genus') name: the same line on the desktop, a line of their own under
 // the name on the tablet (the author, 2026-12-12: "two lines over wrapping"; tablet.css). `lead`: the details start
 // with a fact whose "· " (its .lg-sep) joins it to the name, dropped on the tablet's line of its own
@@ -2468,7 +2478,8 @@ function surfaceLegend(s, L, cfg) {
       const o = (ob_b.organics || []).find(o => o.genus === g), x = (ob_b.bio_guess || []).find(q => q.genus === g);
       if (o && !o.lost || !o && tagged.has(g)) continue;
       const small = o ? speciesIsSmall(o.value) : !!(x && x.best) && speciesIsSmall(x.value, x.codex_new || x.codex_galaxy_new);
-      todo.push(row(`class="lg-row lg-todo${small ? " small" : ""}"`, `<span class="tg bio">🧬</span>`, `<b>${esc(g)}</b>` + lgDt(o
+      const cx = o ? legendCodexHtml(ob_b, o) : x && x.best ? legendCodexHtml(ob_b, x.seen ? {variant: x.variant, species: x.best} : null, x, obData.region) : "";
+      todo.push(row(`class="lg-row lg-todo${small ? " small" : ""}"`, `<span class="tg bio">🧬</span>`, `<b>${esc(g)}</b>${cx}` + lgDt(o
         ? ` <span class="bad">lost ✗</span> <span class="unk">sample again${o.value ? ` · ${credits(o.value * f)}` : ""}</span>${o.value ? speciesSmallHtml(o.value) : ""}`
         : x && x.best ? ` <span class="unk">likely ${esc(x.best.split(" ").slice(1).join(" "))}${x.value ? ` · ${credits(x.value * f)}` : ""}</span>` +
           (x.value ? speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new) : "") : "")));
@@ -2486,18 +2497,20 @@ function surfaceLegend(s, L, cfg) {
   const species = (s.bio || []).filter(b => !b.done && b.points && b.points.length).map(b => ({b, it: bio.get(b.species)}))
     .sort((x, y) => (x.it ? x.it.dist : 1e9) - (y.it ? y.it.dist : 1e9));
   const done = (s.bio || []).filter(b => b.done);
+  // a sampled or tagged species' codex mark: its entry from this body, else the body's guess for it while new to you
+  const spCodex = b => legendCodexHtml(ob_b, b, ob_b && (ob_b.bio_guess || []).find(q => q.best === b.species), ob_b && obData.region);
   if (species.length || done.length) rows.push(`<div class="lg-h">Samples</div>` + species.map(({b, it}) =>
     row(`class="lg-row lg-bio${b.current ? " cur" : " faint"}${speciesIsSmall((sampleOrganic(b, ob_b) || {}).value) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
-      spLegendName(b) + lgDt(` ${b.samples ?? "?"}/3${sampleValueHtml(b, ob_b)}${b.need ? ` <span class="unk lg-nw">· ${b.need} m</span>` : ""}` +
+      spLegendName(b) + spCodex(b) + lgDt(` ${b.samples ?? "?"}/3${sampleValueHtml(b, ob_b)}${b.need ? ` <span class="unk lg-nw">· ${b.need} m</span>` : ""}` +
       (b.clear ? ` <span class="lg-nw">· <span class="ok">✓ clear</span></span>` : it && b.need ? ` <span class="unk lg-nw">· ${Math.round(it.dist)} of ${b.need} m</span>` : "")))).join("") +
     done.map(b => row(`class="lg-row lg-bio done${speciesIsSmall((sampleOrganic(b, ob_b) || {}).value) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
-      spLegendName(b) + lgDt(`${sampleValueHtml(b, ob_b)} <span class="ok">✓ done</span>${b.points && b.points.length ? "" : ` <span class="unk" title="sampled while Outrider was not reading the game live: no positions">(no spots)</span>`}`, true))).join(""));
+      spLegendName(b) + spCodex(b) + lgDt(`${sampleValueHtml(b, ob_b)} <span class="ok">✓ done</span>${b.points && b.points.length ? "" : ` <span class="unk" title="sampled while Outrider was not reading the game live: no positions">(no spots)</span>`}`, true))).join(""));
   // plants you tagged with the composition scanner, per species: how many, the nearest one a sample would count at
   const tagged = new Map();
   for (const it of by("tag")) { const g = tagged.get(it.species) || {n: 0, near: null}; g.n++; if (!it.faint && !g.near) g.near = it; tagged.set(it.species, g); }
   if (tagged.size) rows.push(`<div class="lg-h">Tagged <span class="unk">(○ a sample would count · faint: inside a colony)</span></div>` +
     [...tagged].map(([sp, g]) => row(`class="lg-row lg-tag"`, `<i class="sw ring" style="border-color:${colours.get(sp)}"></i>`,
-      spLegendName((s.tags || []).find(t => t.species === sp) || {species: sp}) +
+      (t => spLegendName(t) + spCodex(t))((s.tags || []).find(t => t.species === sp) || {species: sp}) +
       lgDt(` ${g.n}` + (g.near ? ` · <span class="unk">nearest ${surfWhere(g.near)}</span>` : "")))).join(""));
   const rigs = by("rig"), slot = n => rigs.find(r => r.n === n);
   if (rigs.length || s.rhino) rows.push(`<div class="lg-h">Rigs <span class="unk">(○ filling · ● probably full${cfg.spacing ? ` · ring ~${cfg.spacing} m, an estimate` : ""})</span></div>` +

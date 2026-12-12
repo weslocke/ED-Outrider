@@ -1107,6 +1107,20 @@ t("speciesSmallHtml: \"small\" under the per-species minimum (bonus-free), none 
   assert.deepStrictEqual(out.is, [true, false, false, false]);
   assert.deepStrictEqual([out.row, out.big], [" · 6.8M small", " · 7.8M"]);
 });
+t("legendCodexHtml: a legend species' 📖 from this body (💰 / ✦), else the guess's ✦ / ✪ while new, else nothing", () => {
+  const out = JSON.parse(ev(`(() => {
+    const txt = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };
+    const body = {codex: [{name: "Frutexa Acus - Grey", new: true}, {name: "Stratum Paleas - Teal", voucher: 50000}, {name: "Bacterium Volu - Gold"}]};
+    return JSON.stringify([
+      txt(legendCodexHtml(body, {species: "Frutexa Acus", variant: "Frutexa Acus - Grey"})),
+      txt(legendCodexHtml(body, {species: "Stratum Paleas"})),                                   // no colour: by the species
+      txt(legendCodexHtml(body, {species: "Bacterium Volu", variant: "Bacterium Volu - Red"})),  // another colour logged here
+      txt(legendCodexHtml(body, {species: "Tussock Albata"}, {best: "Tussock Albata", codex_new: true, variants: ["Tussock Albata - Emerald"]}, "Inner Orion Spur")),
+      txt(legendCodexHtml(body, {species: "Tussock Albata"}, {best: "Tussock Albata", codex_galaxy_new: true, variants: []})),
+      legendCodexHtml(body, {species: "Tussock Albata"}, {best: "Tussock Albata", variants: []}),
+      legendCodexHtml(null, {species: "Frutexa Acus"}), legendCodexHtml(body, null)]); })()`));
+  assert.deepStrictEqual(out, [" 📖✦", " 📖💰", " 📖", " ✦ Emerald", " ✪", "", "", ""]);
+});
 t("lgDt: a legend row's details in their own span (the tablet's second line); `lead` marks a leading \"· \" to drop", () => {
   const out = JSON.parse(ev(`JSON.stringify([lgDt(""), lgDt(" 1/3"), lgDt(" x", true),
     sampleValueHtml({species: "A"}, {organics: [{species: "A", value: 1000000}]})])`));
