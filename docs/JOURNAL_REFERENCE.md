@@ -160,7 +160,11 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   departure time a `CarrierLocation` (only while the game runs; otherwise the next login's) and, only when you are
   aboard, a `CarrierJump` a minute later. `CarrierJump` has **no CarrierID** (its `MarketID` is the carrier's, with
   `StationType` FleetCarrier) and carries `StarPos`; `CarrierLocation` has none. Of the author's 248 requests, 172 have
-  a CarrierJump. A squadron's carrier writes `CarrierLocation` too (`CarrierType` SquadronCarrier, at every login).
+  a CarrierJump. Timings (2026-12-12, the author's 248 bookings): the departure 15:10 to 18:14 after the booking
+  mostly, up to 64 minutes in a busy system (`DepartureTime` already holds the delay); the 4 cancels 13-16 minutes
+  before the departure; aboard, `CarrierJump` 60-63 s after it; the next booking never sooner than 296 s after the
+  departure before (the cooldown). Nothing is written at the cancel cut-off, the lockdown or the cooldown's end.
+  A squadron's carrier writes `CarrierLocation` too (`CarrierType` SquadronCarrier, at every login).
   At a login (the author's journals, 2025-11 to 2026-10, checked 2026-10-30): `SquadronStartup`, then the squadron
   carrier's `CarrierLocation`, 0-17 s later (all 93 such logins), before or after `Location`: the order varies. Some
   logins have neither line though you are still a member (2026-07-01 and -04). So only a session with

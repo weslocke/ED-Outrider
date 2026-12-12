@@ -890,6 +890,38 @@ class Batch1Alerts(unittest.TestCase):
         self.carrier_event("CarrierJumpCancelled", "2026-01-06T00:01:00Z", CarrierID=99)
         self.assertIsNone(self.j.carrier["planned"])
 
+    def test_carrier_jump_made_keeps_its_departure(self):
+        """The Carrier tile's cooldown (2026-12-12): a booked jump made keeps its departure and destination in `jumped`,
+        whichever line says it went (the CarrierLocation at the departure, a CarrierJump aboard without one, the
+        server's settle); a jump that did not happen, or a login somewhere else, records none."""
+        self.carrier_event("CarrierStats", "2026-01-01T00:00:00Z", CarrierType="FleetCarrier", CarrierID=99,
+                           Name="OUT OF THE BLUE", Callsign="XYZ-123")
+        self.carrier_event("CarrierLocation", "2026-01-01T00:00:01Z", StarSystem="A", SystemAddress=10)
+        self.assertIsNone(self.j.carrier.get("jumped"))
+        book = lambda ts, system, id64, dep: self.carrier_event("CarrierJumpRequest", ts, SystemName=system,
+                                                                 SystemAddress=id64, DepartureTime=dep)
+        book("2026-01-02T01:00:00Z", "B", 20, "2026-01-02T01:15:00Z")
+        self.carrier_event("CarrierLocation", "2026-01-02T01:15:00Z", StarSystem="B", SystemAddress=20)
+        self.assertEqual(self.j.carrier["jumped"], {"departure": "2026-01-02T01:15:00Z", "system": "B"})
+        self.assertEqual(self.state.carrier_summary()["jumped"], {"departure": "2026-01-02T01:15:00Z", "system": "B"})
+        # aboard with no CarrierLocation first (before 2025): the CarrierJump a minute after the departure says it
+        book("2026-01-03T01:00:00Z", "C", 30, "2026-01-03T01:15:00Z")
+        self.j.handle({"event": "CarrierJump", "timestamp": "2026-01-03T01:16:00Z", "StarSystem": "C", "SystemAddress": 30,
+                       "StarPos": [5, 0, 0], "MarketID": 99, "Docked": True, "StationType": "FleetCarrier"})
+        self.assertEqual(self.j.carrier["jumped"], {"departure": "2026-01-03T01:15:00Z", "system": "C"})
+        # the game closed: the settle assumes it went
+        book("2026-01-04T01:00:00Z", "D", 40, "2026-01-04T01:15:00Z")
+        self.assertTrue(self.j.settle_carrier(ed_outrider.ts_seconds("2026-01-04T01:15:00Z") + 400))
+        self.assertEqual(self.j.carrier["jumped"], {"departure": "2026-01-04T01:15:00Z", "system": "D"})
+        # still here well after the departure: it did not go, the last jump made stays
+        book("2026-01-05T01:00:00Z", "E", 50, "2026-01-05T01:15:00Z")
+        self.carrier_event("CarrierLocation", "2026-01-05T02:00:00Z", StarSystem="D", SystemAddress=40)
+        self.assertEqual(self.j.carrier["jumped"]["system"], "D")
+        # a login that finds it somewhere the booking did not go (moved with no booking in these journals): no jump made
+        book("2026-01-06T01:00:00Z", "F", 60, "2026-01-06T01:15:00Z")
+        self.carrier_event("CarrierLocation", "2026-01-06T03:00:00Z", StarSystem="G", SystemAddress=70)
+        self.assertEqual(self.j.carrier["jumped"]["system"], "D")
+
     def test_on_foot_in_a_station_is_still_docked(self):   # F6
         self.j.handle({"event": "Docked", "timestamp": "2026-01-01T01:00:00Z", "StationName": "Port", "StationType": "Coriolis",
                        "MarketID": 5, "StarSystem": "Sys", "SystemAddress": 1, "StationServices": ["exploration", "vistagenomics"]})

@@ -505,6 +505,93 @@ function carrierDepartWarn(...due) {
   alertOut("carrier", due.map(d => d.title).join(" · "), due.map(d => d.body).join(" · "),
            {sound: "alert", tag: "carrier_departs", say: () => due.map(d => d.say()).join(" ")});
 }
+// ---- a carrier jump's stages (the author, 2026-12-12), by the clock from its booking's DepartureTime: the game writes
+// nothing between the booking and the departure, nor at the cooldown's end. booked (it can still be cancelled), locked
+// (under 10 minutes: too late to cancel), lockdown (the last 3:20: its services offline), jumping (the minute in
+// hyperspace: aboard, the CarrierJump comes 60-63 s after the departure, 34 of 34 in the author's journals), cooldown
+// (to 5 minutes after the departure: of the author's 245 bookings after a jump, none came sooner than 296 s), then
+// none. The 10 minutes and the 3:20 are the wiki's: the journal has no line for either. A booking past its cooldown
+// the journal has not confirmed (the game was not running; a squadron's until its next login) is "unconfirmed"
+const FC_CANCEL_S = 600, FC_LOCKDOWN_S = 200, FC_JUMP_S = 60, FC_COOLDOWN_S = 300;
+// a carrier (data.carrier or data.squadron_carrier) at `now`: {stage, left (s to the departure; the cooldown's: to its
+// end), system (where it goes or went), key (the booking)} or null. From its booking (planned) or, once the journal or
+// the server's settle says it went, its last jump made (jumped: {departure, system})
+function carrierStage(c, now = Date.now()) {
+  if (!c || (c.decommission && c.decommission.done)) return null;
+  const pl = c.planned && c.planned.departure ? c.planned : null, b = pl || (c.jumped && c.jumped.departure ? c.jumped : null);
+  const dep = b ? Date.parse(b.departure) : NaN;
+  if (Number.isNaN(dep)) return null;
+  const t = (dep - now) / 1000, at = {system: b.system || "", key: `${c.carrier_id || c.id}|${b.departure}`};
+  if (pl && t > FC_CANCEL_S) return {stage: "booked", left: t, ...at};
+  if (pl && t > FC_LOCKDOWN_S) return {stage: "locked", left: t, ...at};
+  if (pl && t > 0) return {stage: "lockdown", left: t, ...at};
+  if (t > -FC_JUMP_S) return {stage: "jumping", left: t, ...at};
+  if (t > -FC_COOLDOWN_S) return {stage: "cooldown", left: t + FC_COOLDOWN_S, ...at};
+  return pl ? {stage: "unconfirmed", left: t, ...at} : null;
+}
+const mmssLeft = t => t >= 3600 ? `${Math.floor(t / 3600)} h ${Math.floor(t % 3600 / 60)} min` : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const FC_STAGE_TITLE = {booked: "booked: it can still be cancelled until 10 minutes before the departure",
+  locked: "locked in: under 10 minutes to go, too late to cancel",
+  lockdown: "pre-flight lockdown: the last 3 minutes 20, the carrier's services offline",
+  jumping: "in hyperspace: about a minute",
+  cooldown: "the cooldown: it can be booked again 5 minutes after the departure (busy systems can take longer)",
+  unconfirmed: "the booked jump's departure has passed: the journal confirms where it is at your next login, or when you dock at it"};
+// the tile's movement line for a stage ("departs for X in 12:30", "locked in for X · departs in 8:10", "lockdown ·
+// departs for X in 2:40", "jumping to X", "cooldown 3:12"); red in the last five minutes while you are not aboard
+function carrierStageHtml(s, aboard) {
+  const to = `<b>${esc(s.system)}</b>`, cd = `<b class="cd">${mmssLeft(Math.max(0, s.left))}</b>`;
+  const urgent = s.left > 0 && s.left < 300 && !aboard && (s.stage === "locked" || s.stage === "lockdown");
+  const words = {booked: `departs for ${to} in ${cd}`, locked: `<b>locked in</b> for ${to} · departs in ${cd}`,
+    lockdown: `<b>lockdown</b> · departs for ${to} in ${cd}`, jumping: `jumping to ${to}`, cooldown: `cooldown ${cd}`,
+    unconfirmed: `jumped to ${to}?`}[s.stage];
+  return `<span class="${urgent ? "noscoop" : ""}" title="${esc(FC_STAGE_TITLE[s.stage])}">${words}</span>`;
+}
+// the folded tiles line's few words for it (" · locked in 8:10"), and whether they are urgent
+function carrierStageBit(s, aboard) {
+  if (!s || s.stage === "unconfirmed") return {text: "", urgent: false};
+  const cd = `<span class="cd">${mmssLeft(Math.max(0, s.left))}</span>`;
+  const text = {booked: ` · departs in ${cd}`, locked: ` · locked in, departs ${cd}`, lockdown: ` · lockdown, departs ${cd}`,
+    jumping: " · jumping", cooldown: ` · cooldown ${cd}`}[s.stage];
+  return {text, urgent: s.left > 0 && s.left < 300 && !aboard && (s.stage === "locked" || s.stage === "lockdown")};
+}
+// the stages said (the "carrierjump" row), each once and only near its moment (a page opened later says nothing):
+// locked in (within its first minute), lockdown (only aboard: away, the departure warning has said it), the cooldown
+// over (within 2 minutes; not for an assumed jump: the game was not running; not for your carrier on a trip: the trip's
+// own line says it). {tag: [{title, body, say}]}, both carriers' in one alert per tag
+const carrierStageSaid = new Set();
+function carrierStageDue(now = Date.now()) {
+  const due = {};
+  const t = carrierTripNow(), onTrip = !!(t && !t.off && t.next);
+  for (const [c, sq] of [[data && data.carrier, false], [data && data.squadron_carrier, true]]) {
+    if (!c || (c.decommission && c.decommission.done)) continue;
+    const name = c.name || c.callsign || (sq ? "your squadron's carrier" : "your carrier"), s = carrierStage(c, now);
+    const add = (tag, key, title, body, say) => {
+      if (carrierStageSaid.has(key)) return;
+      carrierStageSaid.add(key);
+      (due[tag] = due[tag] || []).push({title, body, say});
+    };
+    if (s && s.stage === "locked" && s.left > FC_CANCEL_S - 60)
+      add("carrier_locked", `${s.key}|locked`, `${name} is locked in`, `departs for ${s.system} in under 10 minutes: too late to cancel`,
+          () => line("carrier_locked", {carrier: name, system: s.system}, `${name} is locked in for ${s.system}. The jump can no longer be cancelled.`));
+    else if (s && s.stage === "lockdown" && c.aboard && s.left > FC_LOCKDOWN_S - 60)
+      add("carrier_lockdown", `${s.key}|lockdown`, `${name}: lockdown`, `departs for ${s.system} in about 3 minutes; its services are offline`,
+          () => line("carrier_lockdown", {carrier: name, system: s.system}, `${name} is in lockdown. Departure for ${s.system} in about three minutes.`));
+    const j = !c.planned && c.jumped && c.jumped.departure ? c.jumped : null;
+    const late = j ? (now - Date.parse(j.departure)) / 1000 - FC_COOLDOWN_S : NaN;
+    if (late >= 0 && late < 120 && !c.assumed && !(onTrip && !sq)) {
+      const where = c.system || j.system;
+      add("carrier_ready", `${c.carrier_id || c.id}|${j.departure}|ready`, `${name} is ready to jump`, `its cooldown is over, at ${where}`,
+          () => line("carrier_ready", {carrier: name, system: where}, `${name} has finished its cooldown and can jump again.`));
+    }
+  }
+  return due;
+}
+function carrierStageTick(now = Date.now()) {
+  const due = carrierStageDue(now);
+  for (const [tag, ds] of Object.entries(due))
+    alertOut("carrierjump", ds.map(d => d.title).join(" · "), ds.map(d => d.body).join(" · "), {tag, say: () => ds.map(d => d.say()).join(" ")});
+  return Object.keys(due).length > 0;
+}
 // 🎯 beside your carrier when it is in another system (the author, 2026-10-11): auto-target puts its system in the
 // galaxy map, as 🎯 on a route's row does; where auto-target can work (hwyAimBtn: canAim)
 const carrierAim = c => c && !c.aboard && !c.here && c.system && !(c.decommission && c.decommission.done)
@@ -643,13 +730,11 @@ function squadronCarrierHtml(c) {
       + sysAimBtn(c.system, c.id64) + carrierPlot(c);
   if (c.source === "Spansh") where += ` <span class="unk" title="Spansh's report of it, newer than your journal's word at your last login: it moved since">(Spansh, ${esc(shortDay(c.spansh_ts || ""))})</span>`;
   let move = "";
-  const pl = c.planned, left = pl && pl.departure ? (Date.parse(pl.departure) - Date.now()) / 1000 : null;
-  if (left != null) {
-    const mmss = t => t >= 3600 ? `${Math.floor(t / 3600)} h ${Math.floor(t % 3600 / 60)} min` : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-    const urgent = left > 0 && left < 300 && !c.aboard;
+  const pl = c.planned, st = carrierStage(c);
+  if (st) {
     // its length and where it leaves it from you, as your carrier's line; no tritium (the formula does not fit it, #16)
-    const fmtJ = pl.jump_ly ? ` <span class="unk">(${fmtLy(pl.jump_ly)} ly jump${pl.distance_from_you != null ? `, then ${fmtLy(pl.distance_from_you)} ly from you` : ""})</span>` : "";
-    move = `<span class="${urgent ? "noscoop" : ""}">${left > 0 ? `departs for <b>${esc(pl.system)}</b> in <b class="cd">${mmss(left)}</b>` : `jumping to <b>${esc(pl.system)}</b>`}</span>` + fmtJ;
+    const fmtJ = pl && pl.departure && pl.jump_ly ? ` <span class="unk">(${fmtLy(pl.jump_ly)} ly jump${pl.distance_from_you != null ? `, then ${fmtLy(pl.distance_from_you)} ly from you` : ""})</span>` : "";
+    move = carrierStageHtml(st, c.aboard) + fmtJ;
   } else if (!c.here && !c.aboard && c.distance && effRange()) {
     const mine = jumpsFor(c.distance);
     move = `<span title="about ${mine} jump${mine === 1 ? "" : "s"} for you to reach it (a straight line: the real route is never shorter)">To it <b>${mine}</b> jump${mine === 1 ? "" : "s"}</span>`;
@@ -707,13 +792,9 @@ function renderCarrier() {
            `<span title="about ${theirs} carrier jump${theirs === 1 ? "" : "s"} for it to reach you">to you <b>${theirs}</b></span>` + carrierTripHtml(c.trip, c.burn_factor);
   }
   let plan = "";
-  const pl = c.planned, trip = carrierTripNow();
-  if (pl && pl.departure) {
-    const left = (Date.parse(pl.departure) - Date.now()) / 1000;
-    const mmss = t => t >= 3600 ? `${Math.floor(t / 3600)} h ${Math.floor(t % 3600 / 60)} min` : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-    const urgent = left > 0 && left < 300 && !c.aboard;
-    plan = `<span class="${urgent ? "noscoop" : ""}">${left > 0 ? `departs for <b>${esc(pl.system)}</b> in <b class="cd">${mmss(left)}</b>` : `jumping to <b>${esc(pl.system)}</b>`}</span>` +
-      (pl.jump_ly ? ` <span class="unk">(${fmtLy(pl.jump_ly)} ly jump${carrierPlanBurn(pl, c.burn_factor)}${pl.distance_from_you != null ? `${pl.burn != null ? ";" : ","} then ${fmtLy(pl.distance_from_you)} ly from you` : ""})</span>` : "");
+  const pl = c.planned, trip = carrierTripNow(), st = carrierStage(c);
+  if (st) {
+    plan = carrierStageHtml(st, c.aboard) + (pl && pl.departure && pl.jump_ly ? ` <span class="unk">(${fmtLy(pl.jump_ly)} ly jump${carrierPlanBurn(pl, c.burn_factor)}${pl.distance_from_you != null ? `${pl.burn != null ? ";" : ","} then ${fmtLy(pl.distance_from_you)} ly from you` : ""})</span>` : "");
   }
   // the tritium: only while it is on a sell order at your carrier (its count confirmed) the depot gets its name and the
   // total and the 500 ly jumps it gives take one line; otherwise the depot as before
@@ -722,7 +803,8 @@ function renderCarrier() {
     `${dc.refund ? ` · ${credits(dc.refund)} cr back` : ""}</span>` : "";
   // the tile, tightened (the author, 2026-10-17): the name, where, one movement line (a carrier trip, else a booked jump,
   // else the meeting line), "UC ✓ · Vista ✓ · Tritium: depot/total", the balance and upkeep
-  const move = trip ? carrierTripLineHtml(trip, pl, c) : plan || meet;
+  // the cooldown keeps the meeting line beside it: the carrier is where it is
+  const move = trip ? carrierTripLineHtml(trip, pl, c) : st && st.stage === "cooldown" ? [plan, meet].filter(Boolean).join(" · ") : plan || meet;
   const depot = tr ? tr.depot : c.fuel;
   // the jumps since the last reading taken off it (S6-B3): "≈", and the reading in the hover
   const est = c.fuel_estimated, estNote = est ? `; ≈ estimated: ${c.fuel_read != null ? c.fuel_read.toLocaleString() + " t" : "the depot"} when last read` +
@@ -762,9 +844,11 @@ function carrierTripLineHtml(t, pl, c) {
   if (!nx) return "";
   const mmss = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   let when = "";
-  if (pl && pl.departure) {
-    const left = (Date.parse(pl.departure) - Date.now()) / 1000;
-    when = left > 0 ? ` · departs <b class="cd">${mmss(left)}</b>` : " · jumping";
+  const st = pl && pl.departure ? carrierStage(c) : null;
+  if (st) {
+    const cd = `<b class="cd">${mmss(Math.max(0, st.left))}</b>`;
+    when = st.stage === "booked" ? ` · departs ${cd}` : st.stage === "locked" ? ` · <span title="${esc(FC_STAGE_TITLE.locked)}">locked in</span> · departs ${cd}`
+      : st.stage === "lockdown" ? ` · <span title="${esc(FC_STAGE_TITLE.lockdown)}">lockdown</span> · departs ${cd}` : " · jumping";
   } else if (t.ready_at) {
     const left = t.ready_at - Date.now() / 1000;
     when = left > 0 ? ` · <span title="the cooldown after a jump (busy systems can take longer)">cooldown <span class="cd">${mmss(left)}</span></span>`
@@ -843,11 +927,15 @@ document.getElementById("carrierLine").addEventListener("click", e => {
   else if (b.dataset.fctrip === "replot" && t && t.request) carrierTripPost({replot: true});   // the server takes the figures as they are now (S4-B1)
 });
 // the countdown ticks without new data
+// (and once more as a stage ends, so "cooldown 0:00" does not stay)
+let carrierTicking = false;
 setInterval(() => {
-  if (data && (data.carrier && (data.carrier.planned || carrierTripNow()) || data.squadron_carrier && data.squadron_carrier.planned)) {
-    renderCarrier(); if (tilesFolded) renderTilesLine();
-  }
+  const live = !!(data && (data.carrier && (data.carrier.planned || carrierTripNow() || carrierStage(data.carrier))
+    || data.squadron_carrier && (data.squadron_carrier.planned || carrierStage(data.squadron_carrier))));
+  if (live || carrierTicking) { renderCarrier(); if (tilesFolded) renderTilesLine(); }
+  carrierTicking = live;
   try { carrierTripTick(); } catch (err) { console.warn("carrier trip:", err); }
+  try { carrierStageTick(); } catch (err) { console.warn("carrier stage:", err); }
 }, 1000);
 document.addEventListener("click", async e => {
   if (!e.target.closest || !e.target.closest("#backupBtn, #srvBackupBtn")) return;
@@ -1178,15 +1266,14 @@ function tilesLineHtml() {
   if (on("cmdr") && cm && cm.credits != null) out.push(bit(`${credits(cm.credits)} cr`, "", "credits at login plus exploration and exobiology sales since"));
   if (on("unsold") && u && !u.error && u.total != null) out.push(bit(`unsold ${credits(u.total)}`, tileLevel("tUnsold"), "unsold data on board (estimate): hover the tiles for the detail"));
   if (on("carrier") && c) {
-    const pl = c.planned, left = pl && pl.departure ? (Date.parse(pl.departure) - Date.now()) / 1000 : null;
     const where = c.aboard ? "aboard" : c.here ? "here" : c.distance != null ? ly(c.distance) : esc(c.system || "");
-    // the countdown in a "cd" span: setLive updates it in place, the line is not rebuilt every second (S5-B3)
-    const dep = left != null && left > 0 ? ` · departs in <span class="cd">${left >= 3600 ? `${Math.floor(left / 3600)} h ${Math.floor(left % 3600 / 60)} min` : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}`}</span>` : "";
+    // the stage and its countdown in a "cd" span: setLive updates it in place, the line is not rebuilt every second (S5-B3)
+    const sb = carrierStageBit(carrierStage(c), c.aboard), dep = sb.text;
     // decommissioned: said so, as the tile does, never as a place to fly to (complete review 2026-10-30)
     if (!sq && c.decommission && c.decommission.done) out.push(bit(`${mk("fleet-carrier")}carrier decommissioned`, "bad", c.name || "your fleet carrier"));
     // the last five minutes in red for either carrier (review round 9: the squadron carrier's never was)
-    else out.push(sq ? bit(`${mk("squadron-carrier")}carrier ${where}${dep}`, dep && left < 300 && !c.aboard ? "urgent" : "", c.name || c.callsign || "your squadron's carrier") + sysAimBtn(c.system, c.id64)
-      : bit(`${mk("fleet-carrier")}carrier ${where}${dep}`, dep && left < 300 && !c.aboard ? "urgent" : "", c.name || "your fleet carrier") + carrierAim(c));
+    else out.push(sq ? bit(`${mk("squadron-carrier")}carrier ${where}${dep}`, sb.urgent ? "urgent" : "", c.name || c.callsign || "your squadron's carrier") + sysAimBtn(c.system, c.id64)
+      : bit(`${mk("fleet-carrier")}carrier ${where}${dep}`, sb.urgent ? "urgent" : "", c.name || "your fleet carrier") + carrierAim(c));
   }
   const dl = tileLevel("tData");
   if (on("data") && dl) out.push(bit(dataBit, dl, "the Data tile: unfold the tiles for the detail"));
@@ -3217,6 +3304,7 @@ const ALERTS = [["discovery", "a fanfare when you target a system nobody has rep
   ["loss", "what was lost with your ship, and the nearest system to rescan", "danger"],
   ["wanted", "a bounty on you in this system, and the nearest Interstellar Factors to pay it off", "danger"],
   ["carrier", "your carrier departing and arriving", "chime"],
+  ["carrierjump", "your carrier's jump locked in (too late to cancel), its lockdown while you are aboard, and its cooldown over", null],
   ["upkeep", "your carrier's upkeep, counted down from its last stats, drops under 4 weeks", "alert"],
   ["game", "loading into the game and quitting it", null],
   ["chat", "other players' messages read aloud (channels in Settings → Voice → Chat), never an NPC's", null],
@@ -3245,7 +3333,7 @@ const ALERT_NAMES = {discovery: "Targeting a system", jump: "FSD charging", arri
   riches: "Road to Riches, worlds, sweeps", trade: "Trade route", carriertrip: "Carrier trip", autotarget: "Auto-target",
   wrongtarget: "Not the next stop targeted", docking: "Docking pad and refusals", sell: "Selling", saleleft: "Data left after a sale",
   unsold: "Unsold data", firstsseen: "Firsts scanned by others", hull: "Hull, heat, interdiction", modules: "Module left off", suit: "Suit oxygen or health low", approach: "High gravity",
-  loss: "Ship lost", wanted: "Wanted", carrier: "Carrier", upkeep: "Carrier upkeep low", game: "Game start and quit", chat: "Players' chat", uploads: "Uploads failing", uploadheld: "Upload on hold",
+  loss: "Ship lost", wanted: "Wanted", carrier: "Carrier", carrierjump: "Carrier jump stages", upkeep: "Carrier upkeep low", game: "Game start and quit", chat: "Players' chat", uploads: "Uploads failing", uploadheld: "Upload on hold",
   ring: "Rings to mine", limpets: "Limpets and the hold", prospect: "Prospector call-out",
   prospectbest: "Best rock this stint", rigs: "Mining rigs", rigleash: "Rig too far", rigsout: "Rigs still out"};
 // a row's fine print, in the hover of its line (and found by Find a setting): what the line leaves out
@@ -3268,6 +3356,7 @@ const ALERT_DETAILS = {discovery: "Upbeat if it is known but not fully scanned, 
   riches: "Road to Riches and the Earth-like, ammonia and terraformable world routes (Plot Route), and sweeps (plotted from ticks in Left behind, My firsts or Bookmarks: a sweep names no bodies); and route complete.",
   trade: "A trade route plotted in Plot Route; and route complete.",
   carriertrip: "Plot Route → Carrier: said once its cooldown should be over. The leg itself is said with its arrival.",
+  carrierjump: "Your fleet carrier's and, from an officer's journal, your squadron's. Counted from the booked departure (the game writes nothing in between): locked in 10 minutes before it, lockdown 3 minutes 20 before it, the cooldown over 5 minutes after it. On a carrier trip its own line says the cooldown is over. Spoken only: no notification until you tick it.",
   autotarget: "After a supercharge when auto-target is on, ▶ test now, Target next, a 🎯, the co-pilot button's tap.",
   wrongtarget: "The Highway, a survey or trade route: once per target, after the galaxy map closes. Never off the route, nor for a later stop of the route (the line shows it as stops ahead).",
   docking: "The pad is said every time and shown big on Now and in the overlay. A refusal is explained: no pad free, ship too big, access restricted, hostile, your offences (with the nearest Interstellar Factors), a fighter out.",
@@ -3297,7 +3386,7 @@ const ALERT_GROUPS = {discovery: "Jumps and arrivals", fss: "Exploring a system"
 const alertCfgBase = () => Object.assign({enabled: false}, Object.fromEntries(ALERTS.map(([k]) => [k, true])),
   // a notification on every jump (or scoop, or FSS) would be noise: these are spoken by default, not notified
   {jump: false, honk: false, brief: false, fss: false, mapped: false, scoop: false, scoopstop: false, supercharge: false, highway: false, autotarget: false, wrongtarget: false,
-   docking: false, sampling: false, approach: false, bodybrief: false, jumponium: false, rigs: false, rigsout: false, chat: false, pins: false, ring: false, limpets: false, prospect: false, prospectbest: false, uploadheld: false, upkeep: false});
+   docking: false, sampling: false, approach: false, bodybrief: false, jumponium: false, rigs: false, rigsout: false, chat: false, pins: false, ring: false, limpets: false, prospect: false, prospectbest: false, uploadheld: false, upkeep: false, carrierjump: false});
 const alertCfg = Object.assign(alertCfgBase(), store.get("alerts", {}));
 // off until you tick them (the whole row): the jumponium call-out, an upload on hold (its card is there anyway)
 const OFF_KINDS = {jumponium: false, uploadheld: false, upkeep: false};
@@ -13979,7 +14068,7 @@ const ROW_WORDS = {pins: "surface pins", carriertrip: "carrier trips", chat: "ot
   trade: "trade routes", highway: "the Highway", refuelshort: "fuel short of a refuel", lastscoop: "last scoop", autotarget: "auto-target",
   wrongtarget: "wrong target", find: "valuable bodies", jumponium: "jumponium", sampling: "sampling", approach: "high-g approaches",
   bodybrief: "bio bodies ahead", docking: "docking pads", sell: "sales", saleleft: "data left after a sale", unsold: "unsold data", firstsseen: "someone scanning your firsts",
-  hull: "hull, heat, interdiction", modules: "modules left off", suit: "the suit running low", carrier: "your carrier", upkeep: "carrier upkeep", wanted: "a bounty on you", codex: "codex", phenomena: "phenomena", ggg: "green gas giants",
+  hull: "hull, heat, interdiction", modules: "modules left off", suit: "the suit running low", carrier: "your carrier", carrierjump: "carrier jump stages", upkeep: "carrier upkeep", wanted: "a bounty on you", codex: "codex", phenomena: "phenomena", ggg: "green gas giants",
   rare_star: "rare stars", surface_site: "surface sites", signal_poi: "signals", curious: "curiosities", loss: "losses",
   rigs: "rigs", rigleash: "the rig leash", rigsout: "rigs out", ring: "rings to mine", limpets: "limpets and the hold", prospect: "the prospector", prospectbest: "the stint's best rock", uploads: "uploads", uploadheld: "uploads on hold",
   biopic: "plant codex pictures", geopic: "geology codex pictures"};
@@ -13991,7 +14080,7 @@ const ROW_KEYS = {arrival: ["arrival_undiscovered", "arrival_discovered", "regio
   autotarget: ["autotarget_nothing"], wrongtarget: ["wrong_target"], find: ["find_body", "find_bio", "mapped_before", "sample_clear"],
   jumponium: ["jumponium"], sampling: ["bio_done_last", "bio_done_enough", "bio_done_more", "bio_tag_near", "left_body"], approach: ["high_g"],
   bodybrief: ["body_brief"], docking: ["docking_granted", "docking_denied"], sell: ["docked_sell", "sold", "undocked_unsold", "unsold_urgent"], saleleft: ["sale_left"], unsold: ["unsold_warn", "unsold_urgent"],
-  firstsseen: ["firsts_seen"], hull: ["hull", "heat", "interdicted"], modules: ["life_support_off", "modules_off"], suit: ["suit_low"], carrier: ["carrier_arrived", "carrier_departs"], upkeep: ["upkeep_low"], codex: ["codex"],
+  firstsseen: ["firsts_seen"], hull: ["hull", "heat", "interdicted"], modules: ["life_support_off", "modules_off"], suit: ["suit_low"], carrier: ["carrier_arrived", "carrier_departs"], carrierjump: ["carrier_locked", "carrier_lockdown", "carrier_ready"], upkeep: ["upkeep_low"], codex: ["codex"],
   phenomena: ["phenomena", "phenomena_reported"], ggg: ["ggg"], rare_star: ["rare_star"], surface_site: ["surface_site"], signal_poi: ["signal_poi"],
   curious: ["curious"], loss: ["ship_lost"], rigleash: ["rig_leash"], ring: ["ring_found", "ring_found_many"], limpets: ["limpets_none", "limpets_low", "hold_nearly_full", "hold_full"], prospect: ["prospect_hit", "motherlode"],
   prospectbest: ["prospect_best"], uploadheld: ["upload_held"], wanted: ["wanted"],

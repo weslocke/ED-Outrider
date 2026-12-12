@@ -1842,6 +1842,18 @@ upstream project's choices, not rules of the game.
   **Re-plot from here** sends `replot` alone: the trip's request with the depot, hold and cargo as they are now and
   without a via already passed (S4-B1). A depot never read is refused in words, never taken as full (S4-B3). An
   assumed last jump that the next CarrierLocation contradicts puts the trip back on that leg (S4-B5).
+- **A carrier jump's stages are clocked, not read** (the author, 2026-12-12): the journal has the booking
+  (`CarrierJumpRequest`'s `DepartureTime`), a cancel, and the departure (a `CarrierLocation`, only while the game runs;
+  aboard a `CarrierJump` 60-63 s later), nothing between. So page.js `carrierStage` works every stage out from the
+  departure: locked in at T−10:00, lockdown at T−3:20 (both the wiki's; the author's 4 cancels came 13-16 minutes out,
+  so the journals cannot confirm the cut-off), jumping for a minute, cooldown to T+5:00 (the author's 245 bookings
+  after a jump: none sooner than 296 s after the departure). The cooldown outside a trip needs the departure of the
+  jump made: `carrier_seen` / `settle_carrier` keep it as the carrier's `jumped` {departure, system} (a booking that
+  did not go, or a login somewhere it was not booked to, records none). The voice (row "carrierjump", the
+  Quartermaster): lockdown only aboard (away, `carrier_departs` at five minutes has said it), the cooldown over not on
+  a trip (the trip's own "ready" line) nor for an assumed jump (the game was not running). Each line only within a
+  minute or two of its moment, so a page opened later stays quiet. Spoken, not notified, by default: three lines per
+  jump would crowd the notifications.
 - **Surface pins live in the places that exist** (#16, the author: UI space matters): no tab or panel of their own.
   A body panel's folded 📍 Pins section, the map's legend (its title holds Pin here and copy), one line in the strip /
   Now only while a pin is active, a one-character 📍 in the body lists, Bookmarks' list only when there are pins. Keyed

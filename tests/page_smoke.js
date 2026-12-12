@@ -2367,7 +2367,7 @@ const releasePayloads = async () => {
                          "[fleet-carrier]Out Of The Blue G0X-85ZFleet carrier · yours · Hajangai"],
                   sell: "THE WINCHESTER (your squadron's carrier) · Hajangai · 100 ly",
                   departs: ["Out Of The Blue departs in 4 minutes · THE WINCHESTER departs in 4 minutes | for Elsewhere; you are not aboard · for Sol; you are not aboard",
-                            "[squadron-carrier]THE WINCHESTERHajangai · 100 ly [destination]departs for Sol in M:SS (74 ly jump, then 12.3 ly from you)UC ✓ · Vista ✓", true],
+                            "[squadron-carrier]THE WINCHESTERHajangai · 100 ly [destination]locked in for Sol · departs in M:SS (74 ly jump, then 12.3 ly from you)UC ✓ · Vista ✓", true],
                   folded: 1, paused: true, once: 1, aboard: 0};
     const o = JSON.parse(got);
     const goodSq = JSON.stringify(o) === JSON.stringify(want) && errors.length === before;
@@ -8061,7 +8061,7 @@ const releasePayloads = async () => {
       mapWork(); mapWork(); mapWork();
       o.calls = calls;
       [leftData, firstsData, leftKey, firstsKey, loadLeft, loadFirsts] = was.slice(0, 6);
-      data.carrier = {name: "C", system: "Far", distance: 40, planned: {departure: new Date(Date.now() + 600000).toISOString()}};
+      data.carrier = {name: "C", system: "Far", distance: 40, planned: {departure: new Date(Date.now() + 900000).toISOString()}};
       o.cd = /departs in <span class="cd">/.test(tilesLineHtml());
       data.carrier = was[6];
       o.buy = tritiumToBuy({short: 240, ship: 0, hold: 100});
@@ -11337,7 +11337,7 @@ const releasePayloads = async () => {
       got.arrival = w.eval("carrierTripArrivalWords()");
       // a booked jump: its countdown on the same line
       w.eval(`data.carrier.planned = {system: "Far End", departure: new Date(Date.now() + 600e3).toISOString()}; renderCarrier()`);
-      got.departs = /Leg 3\/3 → Far End 📋 · departs (9:5\d|10:00)/.test(tile());
+      got.departs = /Leg 3\/3 → Far End 📋 · (locked in · )?departs (9:5\d|10:00)/.test(tile());   // the last 10 minutes: locked in
       // off the trip: said so, with re-plot from here; ✕ ends it
       w.eval(`data.carrier.planned = null; data.carrier_trip.trip = Object.assign({}, data.carrier_trip.trip, {off: {system: "Elsewhere"}}); renderCarrier()`);
       got.off = [/off the trip at Elsewhere/.test(tile()), w.eval("carrierTripArrivalWords()")];

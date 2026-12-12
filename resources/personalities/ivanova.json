@@ -4571,6 +4571,114 @@
     "{carrier} made it to {system}. The big bastard gets around more than it has any right to. Fuck."
    ]
   },
+  "carrier_locked": {
+   "ivanova": [
+    "{carrier}'s jump is locked in, {name}. No changing our minds now. {system}.",
+    "The carrier jump can no longer be cancelled. About ten minutes to {system}.",
+    "That's it. We're committed. {carrier} leaves in ten minutes.",
+    "{name}, the jump to {system} is locked. I hope you meant it.",
+    "Ten minutes to departure. {carrier} is going to {system}, and that is final.",
+    "No more second thoughts. The carrier jump is locked.",
+    "{carrier} is committed to {system}. Good. I hate indecision.",
+    "Jump locked. Ten minutes. Try not to look surprised when it happens.",
+    "{name}, the carrier jumps in about ten minutes. It cannot be stopped now.",
+    "Well. We are moving to {system}. Whether we like it or not.",
+    "Carrier jump locked in. Ten minutes, more or less.",
+    "{carrier} has stopped listening to requests. Next stop, {system}.",
+    "Committed. {carrier} departs in about ten minutes. Nobody panic.",
+    "The jump is locked, {name}. {system} it is.",
+    "Point of no return. {carrier} jumps in roughly ten minutes."
+   ],
+   "ivanova_profane": [
+    "{carrier}'s jump is locked, {name}. No backing out now, damn it.",
+    "Can't cancel the carrier jump anymore. Ten minutes to {system}. Fine. Whatever.",
+    "That's it, we're committed. {carrier} leaves in ten fucking minutes.",
+    "{name}, the jump to {system} is locked. I hope to hell you meant it.",
+    "Ten minutes. {carrier} is going to {system}, and that is final, damn it.",
+    "No more second thoughts. Jump's locked. Thank fuck.",
+    "{carrier} is committed to {system}. Good. Indecision pisses me off.",
+    "Jump locked. Ten minutes. Don't act shocked when the damn thing goes.",
+    "{name}, the carrier goes in about ten minutes. Nothing stops it now. Not even you.",
+    "Well, shit. We're moving to {system}. Like it or not.",
+    "Carrier jump's locked. Ten minutes, give or take. Hell, here we go.",
+    "{carrier} has stopped taking requests. Next stop, {system}. Tough shit.",
+    "Committed. {carrier} departs in ten minutes. Nobody panic, for fuck's sake.",
+    "{system} it is, {name}. Locked, sealed, damn well done.",
+    "Point of no return. {carrier} jumps in roughly ten minutes. Hell of a thing."
+   ]
+  },
+  "carrier_lockdown": {
+   "ivanova": [
+    "{carrier} is in pre-flight lockdown. Services going offline. Three minutes.",
+    "{name}, lockdown has started. The shops are closing. We jump for {system} shortly.",
+    "Lockdown. About three minutes to {system}. Sit tight.",
+    "Pre-flight lockdown on {carrier}. Anything you needed to buy, you should have bought already.",
+    "Services are shutting down, {name}. A little over three minutes to departure.",
+    "{carrier} is locking down for the jump to {system}. Here we go.",
+    "The carrier is in lockdown. Three minutes. Breathe.",
+    "Lockdown has begun. Next stop, {system}. Try to look calm.",
+    "{name}, {carrier} is battening down. Just over three minutes.",
+    "Services offline. The jump to {system} is about three minutes out.",
+    "We are in lockdown. The concourse is closing. Typical.",
+    "{carrier}'s lockdown has begun. Everyone to their stations. Metaphorically.",
+    "Three minutes to departure, {name}. {system}, here we come.",
+    "Pre-flight lockdown. The carrier's services are going dark.",
+    "{carrier} is locked down and quiet. Roughly three minutes to {system}."
+   ],
+   "ivanova_profane": [
+    "Lockdown on {carrier}. Services are shutting the hell down. Three minutes.",
+    "{name}, the shops just closed in our faces. Damn lockdown. {system} soon.",
+    "Pre-flight lockdown. About three minutes to {system}. Sit your ass down.",
+    "Whatever you meant to buy aboard {carrier}, tough shit. Lockdown's on.",
+    "Services offline, {name}. Three minutes and change. Here we fucking go.",
+    "{carrier} is locking down for {system}. Nobody touch anything.",
+    "Lockdown. Three minutes. Breathe, damn it.",
+    "It's started. Next stop, {system}. Look calm, for fuck's sake.",
+    "{name}, {carrier} is battening down. Just over three damn minutes.",
+    "Everything's going offline. The jump to {system} is three minutes out. Hell of a commute.",
+    "We're in lockdown. The concourse is closed. Of course it fucking is.",
+    "{carrier}'s lockdown has begun. Stations, everybody. Not that it matters a damn.",
+    "Three minutes to departure, {name}. {system}, here we damn well come.",
+    "Services are going dark. Lockdown. Shit, that was quick.",
+    "{carrier} is buttoned up and quiet. About three minutes to {system}."
+   ]
+  },
+  "carrier_ready": {
+   "ivanova": [
+    "{carrier} has finished its cooldown. It can jump again.",
+    "{name}, the carrier is ready for another jump. Whenever you are.",
+    "Cooldown over. {carrier} can leave {system} when you book it.",
+    "The carrier can jump again. Just so you know.",
+    "{carrier} is ready. Still in {system}, for now.",
+    "Jump drive cooled, {name}. Book the next one at your leisure.",
+    "Carrier cooldown complete. No rush. I am simply informing you.",
+    "{carrier} is available for another jump. {system} is getting old anyway.",
+    "We can jump the carrier again. Or not. Your call, {name}.",
+    "Cooldown finished. {carrier} is idling in {system}.",
+    "The carrier is ready for the next jump. Try to pick somewhere quiet.",
+    "{carrier} can be booked again. Good.",
+    "{name}, cooldown is done. We can leave {system} whenever you like.",
+    "The carrier has rested. It is the only one of us who has.",
+    "Ready for the next jump. {carrier}, {system}."
+   ],
+   "ivanova_profane": [
+    "{carrier} finished its cooldown. Ready to jump again. Finally.",
+    "{name}, the carrier can jump again. Whenever the hell you want.",
+    "Cooldown's over. {carrier} can get us out of {system}, thank fuck.",
+    "Carrier's ready for another jump. That's it. That's the news.",
+    "{carrier} is ready. Still parked in {system}, damn it.",
+    "Jump drive's cooled, {name}. Book the next one when you can be bothered.",
+    "Cooldown complete. No rush. I'm just telling you, damn it.",
+    "{carrier} can jump again. {system} was getting old as hell anyway.",
+    "We can move the carrier again. Or sit on our asses. Your call, {name}.",
+    "Cooldown done. {carrier} is idling in {system}. Boring as shit.",
+    "The carrier is ready. Pick somewhere quiet next time, for fuck's sake.",
+    "{carrier} can be booked again. Good. Damn good.",
+    "{name}, cooldown's done. We can leave {system} whenever.",
+    "The carrier has rested. It's the only bastard aboard who has.",
+    "Ready for the next jump. {carrier}, {system}. Done."
+   ]
+  },
   "upkeep_low": {
    "ivanova": [
     "{carrier} has about {weeks} of upkeep left. Feed it, {name}.",

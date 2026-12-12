@@ -171,6 +171,11 @@ Walking about a station counts as docked.
 
 - **Your carrier** arriving somewhere new or leaving without you. A carrier jump booked just before you quit shows as
   "not yet confirmed" until your next login.
+- **Carrier jump stages:** a booked jump locked in (10 minutes before its departure, too late to cancel), its
+  lockdown (3 minutes 20 before, said only while you are docked aboard: away, the departure warning says it) and its
+  cooldown over (5 minutes after the departure, when it can jump again). Each is said once, by the Quartermaster, for
+  your carrier and, from an officer's journal, your squadron's. On a carrier trip the trip's own line says the
+  cooldown is over. Spoken only; tick its notification column for a notification too.
 - **Carrier upkeep low:** your carrier's upkeep under 4 weeks. Its balance is counted down a week at a time from its
   last stats; nothing while it is being decommissioned. The card at the top of the page comes always; the notification
   and a spoken line (the Quartermaster) only once you tick its row, **Carrier upkeep low**.

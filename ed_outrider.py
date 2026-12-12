@@ -3361,6 +3361,10 @@ def carrier_seen(c, system, id64, ts, jumped=False):
         gone = bool(pl and pl.get("departure")) and ts_seconds(ts) > ts_seconds(pl["departure"]) + CARRIER_SETTLE
     except (TypeError, ValueError):
         gone = False
+    if pl and pl.get("departure") and (id64 != c.get("id64") and id64 == pl.get("id64") or jumped and not gone):
+        # the booked jump made: its departure starts the cooldown the Carrier tile counts down (the game writes nothing
+        # at its end; the author's 245 bookings after a jump came 296 s or more after the departure before)
+        c["jumped"] = {"departure": pl["departure"], "system": pl.get("system") or system}
     if id64 != c.get("id64"):
         note_carrier_move(c, id64)
         c.update(system=system, id64=id64, x=None, y=None, z=None, moved_ts=ts, planned=None)
@@ -4189,7 +4193,8 @@ class Journals:
             return False
         note_carrier_move(c, pl["id64"])
         c.update(system=pl.get("system"), id64=pl["id64"], x=None, y=None, z=None,
-                 moved_ts=pl["departure"], planned=None, assumed=True)
+                 moved_ts=pl["departure"], planned=None, assumed=True,
+                 jumped={"departure": pl["departure"], "system": pl.get("system")})
         meta_set(self.db, "carrier", c)
         return True
 
@@ -12877,6 +12882,8 @@ class State:
                 # when it last arrived somewhere new (the page's arrival alert), and whether that is only
                 # the booked jump's destination, not yet confirmed by the journal
                 "moved_ts": c.get("moved_ts"), "assumed": bool(c.get("assumed")),
+                # the last booked jump made {departure, system}: the tile's cooldown and the voice's "ready" count from it
+                "jumped": c.get("jumped"),
                 # decommissioning: {ts, refund, scrap_ts, done (scrap time passed)}, shown in red
                 "decommission": self.carrier_decommission(),
                 # only while tritium is on a sell order at your carrier (confirmed): else the tile is as before
@@ -12939,7 +12946,8 @@ class State:
                 "ls": row.get("ls") if row.get("id64") == id64 else None,
                 "services": sorted(services, key=outrider.dock.SERVICES.index),
                 "has_uc": "UC" in services, "has_vista": "Vista" in services, "suspended": paused, "planned": planned,
-                "fuel": sc.get("fuel"), "fuel_ts": sc.get("stats_ts"), "ts": sc.get("ts"), "moved_ts": sc.get("moved_ts")}
+                "fuel": sc.get("fuel"), "fuel_ts": sc.get("stats_ts"), "ts": sc.get("ts"), "moved_ts": sc.get("moved_ts"),
+                "jumped": sc.get("jumped")}
 
     def carrier_dock_rows(self):
         """(your carrier's, your squadron's) rows for the dock finder (outrider.dock.carrier_row through own_row and

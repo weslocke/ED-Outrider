@@ -595,7 +595,9 @@ class CrewLines(unittest.TestCase):
                  "upload_held": 12, "suit_low": 12, "upkeep_low": 12, "bookmarked": 12, "life_support_off": 12, "modules_off": 12,
                  "codex_picture": 15,   # a shot filed in your codex folders (2026-11-08): only with that setting on
                  "phenomena_reported": 12,   # Canonn's reports on arrival (2026-11-10): 16 a list
-                 "bio_done_enough": 15}   # issue #31 (2026-12-11): only small species left, nothing worth staying for
+                 "bio_done_enough": 15,   # issue #31 (2026-12-11): only small species left, nothing worth staying for
+                 # a carrier jump's stages (2026-12-12): once per booking
+                 "carrier_locked": 15, "carrier_lockdown": 15, "carrier_ready": 15}
         crew_keys, said = {}, []
         for key, entry in doc["lines"].items():
             for lst, vs in entry.items():

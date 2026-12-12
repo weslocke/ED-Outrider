@@ -4581,6 +4581,114 @@
     "{carrier} jumped to {system}. Easy money, easy living."
    ]
   },
+  "carrier_locked": {
+   "scoundrel": [
+    "{carrier}'s jump is locked in, {name}. {system} in ten minutes, no refunds.",
+    "Too late to back out now. We're going to {system}.",
+    "Jump's booked and bolted down. Ten minutes and {carrier} is off.",
+    "No cancelling now, {name}. Like a deal with the wrong sort of people.",
+    "{carrier} is committed to {system}. I hope nobody's waiting for us there.",
+    "Ten minutes to departure. The jump's set in stone.",
+    "Heads up. {carrier}'s heading for {system}, and that's final.",
+    "That's it, the jump's locked. Hope you packed everything worth stealing.",
+    "{system}, here we come. No take-backs on this one.",
+    "{name}, the carrier's past the point of no return. About ten minutes.",
+    "{carrier} is locked in. I've signed contracts I could wriggle out of easier.",
+    "Jump's locked for {system}. Ten minutes to stash anything you don't want found.",
+    "The carrier's made up its mind. {system} it is.",
+    "{carrier} jumps in about ten minutes, and nobody can stop it now. Not even me.",
+    "Locked in. Next stop, {system}."
+   ],
+   "scoundrel_profane": [
+    "Jump's locked, {name}. {system} in ten minutes, and no damn refunds.",
+    "{carrier} is committed to {system}. Hell, no backing out now.",
+    "Ten minutes and we're gone. The bloody jump can't be cancelled.",
+    "No cancelling now. Feels like signing for a cargo I didn't check. Shit.",
+    "{carrier}'s heading for {system}, and that's final. Damn.",
+    "Locked in. Hope you didn't leave the hot goods anywhere stupid as hell.",
+    "{carrier} jumps in about ten minutes. No stopping the bastard now.",
+    "{system}, here we come, ready or bloody not.",
+    "The carrier's past the point of no return. Crap, I hate commitment.",
+    "Jump's bolted down, {name}. Ten minutes to hide the good shit.",
+    "{carrier} is locked for {system}. I hope to hell nobody's waiting.",
+    "That's it, no take-backs. The damn carrier's got a mind of its own.",
+    "Ten minutes to departure, and the jump's set in stone. Fuck it, let's go.",
+    "{carrier} made up its damn mind. {system} it is.",
+    "Heads up, {name}. The jump to {system} is locked, like a bloody cell door. I'd know."
+   ]
+  },
+  "carrier_lockdown": {
+   "scoundrel": [
+    "{carrier}'s locking down for the jump. Three minutes, {name}.",
+    "Lockdown's started. The bar's closing, and so's everything else.",
+    "Services are going dark. {system} in three minutes or so.",
+    "{carrier} is battening the hatches. Next stop, {system}.",
+    "Three minutes to the jump. The market's shut, so no last-minute deals.",
+    "Heads up, {name}. Pre-flight lockdown. Everybody's packing up their stalls.",
+    "{carrier}'s gone into lockdown. Lucky I already did my shopping.",
+    "Lockdown on. In about three minutes we're off to {system}.",
+    "They're shutting down the services. Nothing to buy, nothing to sell, nothing to lift.",
+    "{carrier} is buttoned up for {system}. Settle in.",
+    "Three minutes, {name}. The carrier's going quiet. I like quiet.",
+    "Lockdown time. {carrier} jumps for {system} shortly.",
+    "Everything's closing up. Feels like a station after curfew.",
+    "{carrier} is in lockdown, three minutes out. Hold onto your drink.",
+    "Shops are shut, {system} is next. A bit over three minutes."
+   ],
+   "scoundrel_profane": [
+    "Lockdown, {name}. The damn bar's closed already.",
+    "{carrier}'s locking down. Three minutes to {system}, hell yes.",
+    "Services are going dark. Bloody typical, I was about to buy something.",
+    "Shit, the market's shut. {carrier} jumps in three minutes.",
+    "Pre-flight lockdown. Everybody's packing up like the fuzz just walked in. Damn.",
+    "{carrier} is buttoned up tight for {system}. About damn time.",
+    "Three minutes, {name}. Everything's shutting down. Crap.",
+    "Lockdown's on. {system} in about three minutes. Hell of a ride coming.",
+    "They've closed every damn counter on {carrier}.",
+    "{carrier}'s going quiet. Three minutes. I fucking love quiet.",
+    "Services offline. Nothing to buy, nothing to sell, nothing to nick. Shit.",
+    "Hell, {name}, lockdown already. Next stop, {system}.",
+    "{carrier} is in lockdown. Hold onto your drink, damn it.",
+    "Everything's closing up like a bastard customs office at lunch.",
+    "Three minutes and we're off to {system}. Bugger the shopping."
+   ]
+  },
+  "carrier_ready": {
+   "scoundrel": [
+    "{carrier}'s cooled off. Ready when you are, {name}.",
+    "Cooldown's done. We can jump again whenever you like.",
+    "{carrier} is good to go again. Still in {system}, for now.",
+    "The carrier's ready for another hop. Anywhere with lax customs would be nice.",
+    "{name}, {carrier} can be booked again. {system} getting boring yet?",
+    "Jump drive's cooled down. Say the word.",
+    "{carrier} is ready to move. Sitting pretty in {system}.",
+    "Cooldown's over. Fancy leaving {system} before somebody recognises us?",
+    "Our floating hideout can jump again.",
+    "{carrier}'s rested. More than I can say for me.",
+    "Ready for the next jump, {name}. {system} has nothing I want.",
+    "The carrier's cooled down in {system}. Where to next?",
+    "{carrier} can jump again. Pick somewhere fun.",
+    "Cooldown's finished. We could book our way out of {system}.",
+    "All cooled off. {carrier}'s waiting for orders."
+   ],
+   "scoundrel_profane": [
+    "{carrier}'s cooled off. Let's get the hell out of here, {name}.",
+    "Cooldown's done, damn it. We can jump again.",
+    "{carrier} is good to go. {system}'s getting old as shit.",
+    "The carrier's ready for another hop. Somewhere with crap customs, ideally.",
+    "Jump drive's cooled down. Say the bloody word.",
+    "{name}, {carrier} can be booked again. Hell yes.",
+    "Cooldown's over. Let's leave {system} before somebody recognises my damn face.",
+    "Our floating hideout can jump again. Sweet as hell.",
+    "{carrier}'s rested. More than I can say for my fucking liver.",
+    "Ready for the next jump. {system} has nothing worth nicking. Shit.",
+    "The carrier's cooled down in {system}. Where to next, damn it?",
+    "{carrier} can jump again. Pick somewhere fun, for fuck's sake.",
+    "All cooled off, {name}. The bastard's waiting for orders.",
+    "Cooldown's finished. Let's book our way out of {system} before the damn fuzz books us.",
+    "{carrier} is ready again. Bloody marvellous."
+   ]
+  },
   "upkeep_low": {
    "scoundrel": [
     "{carrier}'s bank is getting thin, {name}. About {weeks} of upkeep left.",

@@ -4616,6 +4616,114 @@
     "{carrier} has made the jump! Our banner flies!"
    ]
   },
+  "carrier_locked": {
+   "klingon": [
+    "{carrier} is committed! The jump to {system} cannot be undone!",
+    "Ten minutes, {name}! Our fortress will not turn back now!",
+    "The jump is sealed! {carrier} sails for {system}!",
+    "There is no retreat! The carrier leaves in ten minutes!",
+    "{name}! {carrier} has chosen its course! {system} awaits!",
+    "The die is cast! Ten minutes until our great ship departs!",
+    "A warrior does not cancel a charge! {carrier} is locked for {system}!",
+    "Our carrier's jump is sworn! No turning back now!",
+    "{system} in ten minutes! Let it prepare for our arrival!",
+    "{carrier} will not be called back! Ten minutes, {name}!",
+    "The course is set and the oath is made! We go to {system}!",
+    "No hesitation! The carrier jump is locked!",
+    "Hear me! {carrier} departs in ten minutes, and nothing can stop it!",
+    "Our house moves to {system}! The jump is beyond recall!",
+    "Ten minutes until {carrier} leaps across the stars!"
+   ],
+   "klingon_profane": [
+    "{carrier} is committed! Hell, there is no going back now!",
+    "Ten minutes, {name}! The damn jump is sealed!",
+    "The jump to {system} is locked! Bloody glorious!",
+    "No retreat! Our carrier leaves in ten minutes, damn it!",
+    "{name}! {carrier} has sworn its course! {system} had best be worthy of us!",
+    "Ten minutes! A Ferengi would haggle over the jump! We do not! Hell no!",
+    "Only cowards cancel a charge! {carrier} goes to {system}!",
+    "Our carrier's jump is sworn in blood! No turning back, damn you!",
+    "{system} in ten minutes! Let the petty traders there tremble!",
+    "{carrier} will not be called back! Ten bloody minutes, {name}!",
+    "The oath is made! We go to {system}, and hell take whoever stands in the way!",
+    "No hesitation! The jump is locked! Damn fine!",
+    "Hear me! {carrier} departs in ten minutes! Not even a Romulan snake could stop it now!",
+    "Our house moves to {system}! Bloody right!",
+    "Shit, it is done! {carrier} leaps in ten minutes!"
+   ]
+  },
+  "carrier_lockdown": {
+   "klingon": [
+    "{carrier} seals its gates! Three minutes to the jump!",
+    "Lockdown has begun, {name}! The merchants close their stalls!",
+    "Our fortress gathers itself! {system} in three minutes!",
+    "The services fall silent! {carrier} readies for the jump!",
+    "Hear me! Pre-flight lockdown! We leap for {system}!",
+    "{name}! The carrier locks down! Three minutes, and we fly!",
+    "The halls go quiet! {carrier} gathers its strength for {system}!",
+    "Lockdown! The traders leave their posts! Three minutes!",
+    "A warrior is ready before the charge! {carrier} is in lockdown!",
+    "Three minutes to {system}, {name}! Our great ship stirs!",
+    "The carrier bars its doors! The jump approaches!",
+    "{carrier} is in lockdown! Let {system} prepare for us!",
+    "Services offline! The fortress readies itself for the leap!",
+    "Lockdown has begun! In three minutes we cross the void!",
+    "{name}, {carrier} prepares to leap! {system} awaits!"
+   ],
+   "klingon_profane": [
+    "{carrier} seals its damn gates! Three minutes!",
+    "Lockdown, {name}! The petty merchants scurry off like Ferengi!",
+    "Our fortress gathers itself! {system} in three bloody minutes!",
+    "The services go dark! Hell, here we go!",
+    "Hear me! Lockdown! We leap for {system}, damn it!",
+    "{name}! The carrier locks down! Three minutes, and we fly like hell!",
+    "The halls go quiet! Good! The chatter of traders was getting on my damn nerves!",
+    "Lockdown! The shopkeepers run like cowards! Three minutes!",
+    "A warrior is ready before the charge! {carrier} is in lockdown! Bloody right!",
+    "Three minutes to {system}, {name}! Shit, I love this part!",
+    "The carrier bars its doors! Let no son of a targ slow us!",
+    "{carrier} is in lockdown! {system} had better be ready, damn it!",
+    "Services offline! Damn the shops! The leap is what matters!",
+    "Lockdown has begun! In three minutes we cross the void! Hell yes!",
+    "{name}, {carrier} prepares to leap! Not even a Romulan snake could stop it!"
+   ]
+  },
+  "carrier_ready": {
+   "klingon": [
+    "{carrier} is rested and ready for another leap!",
+    "The cooldown is over, {name}! Our carrier may jump again!",
+    "Our fortress in {system} stands ready for the next jump!",
+    "{carrier} has regained its strength! Choose our next destination!",
+    "The carrier is ready, {name}! Where do we take our banner next?",
+    "Cooldown complete! {carrier} may leave {system} when you command it!",
+    "A warrior rests only to fight again! The carrier can jump!",
+    "{carrier} is ready for the next jump! Name the place, {name}!",
+    "Our great ship waits in {system}! It can jump once more!",
+    "The carrier's drive is cool! The next leap is yours to order!",
+    "{carrier} stands ready! {system} has seen enough of us!",
+    "The cooldown has passed! Our house may move on from {system}!",
+    "Ready! {carrier} can jump again!",
+    "{name}, our carrier can leap from {system} once more!",
+    "Rested and ready! The carrier awaits your command!"
+   ],
+   "klingon_profane": [
+    "{carrier} is rested! Damn fine ship, ready for another leap!",
+    "The cooldown is over, {name}! Our carrier can jump again! About bloody time!",
+    "Our fortress in {system} is ready! Hell, where next?",
+    "{carrier} has its strength back! Choose where we go next, warrior!",
+    "The carrier is ready, {name}! Where do we plant the damn banner next?",
+    "Cooldown done! {carrier} may leave {system} on your word!",
+    "Only a Ferengi rests for profit! We rest to leap again! The carrier is ready!",
+    "{carrier} is ready for the next jump! Name the place, {name}, damn it!",
+    "Our great ship idles in {system}! It can jump again! Bloody good!",
+    "The drive has cooled! The next leap is yours to order! Hell yes!",
+    "{carrier} stands ready! {system} has seen enough of our damn faces!",
+    "The cooldown has passed! No more sitting about like a son of a targ!",
+    "Ready! {carrier} can jump again! Shit, finally!",
+    "{name}, our carrier can leap from {system} once more! Damn good!",
+    "Rested and ready! The carrier awaits your command, warrior!"
+   ]
+  },
   "upkeep_low": {
    "klingon": [
     "{name}! {carrier} has only about {weeks} of upkeep left! Feed our fortress!",

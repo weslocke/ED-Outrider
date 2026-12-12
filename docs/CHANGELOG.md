@@ -2,6 +2,23 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · A carrier jump's stages on the tile and in the voice
+The author asked whether a carrier jump's stages could be followed: preparing, locked in, jumping, cooldown.
+- **The stages** (page `carrierStage`, pure), by the clock from the booking's departure, since the journal writes
+  nothing in between: booked (it can still be cancelled), locked in (the last 10 minutes), lockdown (the last 3:20),
+  jumping (a minute), cooldown (to 5 minutes after the departure), and "jumped to X?" for a booking the journal has
+  not confirmed. On the Carrier tile, the squadron carrier's, the folded tiles line and a carrier trip's line; the
+  cooldown now shows outside a trip too.
+- **The jump made:** `carrier_seen` and `settle_carrier` keep the carrier's `jumped` {departure, system} (both
+  carriers' summaries carry it): the cooldown outside a trip counts from it.
+- **The voice:** a new alert row, **Carrier jump stages** ("carrierjump", the Quartermaster; spoken, not notified,
+  by default): `carrier_locked`, `carrier_lockdown` (only aboard) and `carrier_ready` (not on a trip, not for an
+  assumed jump), once each near their moment. 15 lines a list in all five base styles and the eight personalities.
+- **Measured** in the author's journals (248 bookings): the CarrierJump 60-63 s after the departure, the next booking
+  never sooner than 296 s after it. The 10-minute cancel cut-off and the 3:20 lockdown are the wiki's.
+- Tests: test_state `test_carrier_jump_made_keeps_its_departure`; page unit "carrierStage…" and "carrierStageDue…".
+  Docs: views.md, voice-and-alerts.md, whats-new.md, DESIGN_NOTES, JOURNAL_REFERENCE, AGENT_GUIDE.
+
 ## 2026-12-11 · Galaxy mode: a marker on where you are
 The author asked for a marker on your current location: the small "you" ring was lost in the path at galaxy zoom.
 - A halo, ring and dot in the accent over everything, a dashed line to the plane with a tick where it meets it, and

@@ -954,6 +954,57 @@ t("galaxy: the rows, the Path setting and the card", () => {
             out.deep.includes("37,088 ly from Sol") && out.deep.includes("you discovered it"), out.deep);
   assert.ok(out.carrier.includes("50 ly above the plane") && out.carrier.includes("you had been here before · a carrier jump · a ride"), out.carrier);
 });
+t("carrierStage: a booking's stages by the clock from its departure, then the jump made's cooldown, then none", () => {
+  const dep = Date.parse("2026-12-12T12:15:00Z"), at = s => dep + s * 1000;
+  const booked = {carrier_id: "9", planned: {system: "B", departure: "2026-12-12T12:15:00Z"}};
+  const went = {carrier_id: "9", planned: null, jumped: {system: "B", departure: "2026-12-12T12:15:00Z"}};
+  const stage = (c, s) => { const r = ev(`carrierStage(${JSON.stringify(c)}, ${at(s)})`); return r && [r.stage, Math.round(r.left)]; };
+  assert.deepStrictEqual([-900, -601, -600, -201, -200, -1, 0, 30, 59, 60, 61, 299, 300, 3000].map(s => stage(booked, s)),
+    [["booked", 900], ["booked", 601], ["locked", 600], ["locked", 201], ["lockdown", 200], ["lockdown", 1], ["jumping", 0],
+     ["jumping", -30], ["jumping", -59], ["cooldown", 240], ["cooldown", 239], ["cooldown", 1], ["unconfirmed", -300], ["unconfirmed", -3000]]);
+  // the journal said it went (planned cleared at the departure): the minute's jump and the cooldown, then nothing
+  assert.deepStrictEqual([1, 59, 60, 299, 300].map(s => stage(went, s)), [["jumping", -1], ["jumping", -59], ["cooldown", 240], ["cooldown", 1], null]);
+  eq(`carrierStage(${JSON.stringify(booked)}, ${at(-700)}).key`, "9|2026-12-12T12:15:00Z");
+  eq(`[carrierStage(null), carrierStage({planned: null}), carrierStage({planned: {departure: "junk"}}),
+       carrierStage(Object.assign(${JSON.stringify(booked)}, {decommission: {done: true}}), ${at(-700)})]`, [null, null, null, null]);
+  // the tile's words and the folded line's bit; red only locked or in lockdown under five minutes, and only away
+  const html = (c, s, aboard) => { const d = w.document.createElement("div"); d.innerHTML = ev(`carrierStageHtml(carrierStage(${JSON.stringify(c)}, ${at(s)}), ${aboard})`);
+    return [d.textContent, d.firstElementChild.className]; };
+  assert.deepStrictEqual([html(booked, -700, false), html(booked, -400, false), html(booked, -250, false), html(booked, -100, true), html(booked, 10, false), html(went, 100, false)],
+    [["departs for B in 11:40", ""], ["locked in for B · departs in 6:40", ""], ["locked in for B · departs in 4:10", "noscoop"],
+     ["lockdown · departs for B in 1:40", ""], ["jumping to B", ""], ["cooldown 3:20", ""]]);
+  const bit = (c, s, aboard) => { const b = ev(`carrierStageBit(carrierStage(${JSON.stringify(c)}, ${at(s)}), ${aboard})`);
+    return [b.text.replace(/<[^>]+>/g, ""), b.urgent]; };
+  assert.deepStrictEqual([bit(booked, -700, false), bit(booked, -100, false), bit(went, 30, false), bit(went, 100, false), bit(booked, 400, false)],
+    [[" · departs in 11:40", false], [" · lockdown, departs 1:40", true], [" · jumping", false], [" · cooldown 3:20", false], ["", false]]);
+});
+t("carrierStageDue: locked in and the cooldown over once each near their moment, lockdown only aboard, none on a trip", () => {
+  const dep = Date.parse("2026-12-12T12:15:00Z"), at = s => dep + s * 1000;
+  const out = JSON.parse(ev(`(() => { const keep = data; carrierStageSaid.clear();
+    const due = s => Object.fromEntries(Object.entries(carrierStageDue(${dep} + s * 1000)).map(([k, ds]) => [k, ds.map(d => [d.title, d.body, d.say()])]));
+    try {
+      const fc = {carrier_id: "9", name: "Blue", system: "A", aboard: false, planned: {system: "B", departure: "2026-12-12T12:15:00Z"}};
+      const sc = {carrier_id: "7", callsign: "AB1C", system: "Q", aboard: true, planned: {system: "R", departure: "2026-12-12T12:15:00Z"}};
+      data = {carrier: fc, squadron_carrier: sc, carrier_trip: null};
+      const r = {early: due(-700), locked: due(-590), again: due(-580), late: due(-500), lockdown: due(-190), lockLate: due(-120)};
+      fc.planned = null; fc.jumped = {system: "B", departure: "2026-12-12T12:15:00Z"}; fc.system = "B";
+      sc.planned = null; sc.jumped = {system: "R", departure: "2026-12-12T12:15:00Z"}; sc.system = "R"; sc.assumed = true;
+      r.cooling = due(200); r.ready = due(310); r.readyAgain = due(320);
+      carrierStageSaid.clear(); r.readyLate = due(500);
+      carrierStageSaid.clear(); data.carrier_trip = {trip: {next: {system: "C"}, off: null, done: false}}; r.onTrip = due(310);
+      return JSON.stringify(r);
+    } finally { data = keep; carrierStageSaid.clear(); } })()`));
+  assert.deepStrictEqual(out.early, {});
+  assert.deepStrictEqual(out.locked, {carrier_locked: [
+    ["Blue is locked in", "departs for B in under 10 minutes: too late to cancel", "Blue is locked in for B. The jump can no longer be cancelled."],
+    ["AB1C is locked in", "departs for R in under 10 minutes: too late to cancel", "AB1C is locked in for R. The jump can no longer be cancelled."]]});
+  assert.deepStrictEqual([out.again, out.late, out.lockLate, out.cooling, out.readyAgain, out.readyLate, out.onTrip], [{}, {}, {}, {}, {}, {}, {}]);
+  // lockdown: only the carrier you are aboard (the squadron's here); away, the departure warning says it
+  assert.deepStrictEqual(out.lockdown, {carrier_lockdown: [["AB1C: lockdown", "departs for R in about 3 minutes; its services are offline",
+    "AB1C is in lockdown. Departure for R in about three minutes."]]});
+  // the cooldown over: not for a jump only assumed (the squadron's here)
+  assert.deepStrictEqual(out.ready, {carrier_ready: [["Blue is ready to jump", "its cooldown is over, at B", "Blue has finished its cooldown and can jump again."]]});
+});
 later.push(["the strip's reference system: found first, the game's spelling saved; blank is Sol; a miss says why", async () => {
   const out = JSON.parse(await ev(`(async () => { const api = apiJson, rend = renderOverlay, posts = []; renderOverlay = () => {};
     apiJson = async (u, o) => { if (String(u).startsWith("api/find")) return /nowhere/.test(u) ? {error: "No system called nowhere"} : {name: "Beagle Point"};

@@ -143,6 +143,12 @@ KEYS = {
                    "Settings -> Uploads has Try again): {service} (EDDN, EDSM or Inara)",
     "carrier_departs": "your carrier leaves in under five minutes without you: {minutes}, {carrier}",
     "carrier_arrived": "your carrier arrived: {carrier}, {system}",
+    "carrier_locked": "your carrier's booked jump can no longer be cancelled: ten minutes to departure (the game writes "
+                      "nothing then: counted from the booking's departure time): {carrier}, {system} (where it goes)",
+    "carrier_lockdown": "aboard your carrier, its pre-flight lockdown begins: 3 minutes 20 seconds to departure, its "
+                        "services going offline: {carrier}, {system} (where it goes)",
+    "carrier_ready": "your carrier's cooldown after a jump is over (5 minutes after its departure): it can jump again: "
+                     "{carrier}, {system} (where it is now)",
     "autotarget_nothing": "the co-pilot button asked to target the next route system with none to target: {why} (e.g. "
                           "'no route is plotted', 'the route is complete')",
     "wrong_target": "on a route you follow (the Highway, a survey or trade route), the system targeted in game is not its "
@@ -700,6 +706,9 @@ SAMPLES = {
     "autotarget_nothing": {"why": "no route is plotted"},
     "wrong_target": {"system": "Smojooe AR-E b25-8", "next": "Pru Aim XY-Z d1"},
     "carrier_arrived": {"carrier": "Out Of The Blue", "system": "Smojooe AR-E b25-8"},
+    "carrier_locked": {"carrier": "Out Of The Blue", "system": "Smojooe AR-E b25-8"},
+    "carrier_lockdown": {"carrier": "Out Of The Blue", "system": "Smojooe AR-E b25-8"},
+    "carrier_ready": {"carrier": "Out Of The Blue", "system": "Smojooe AR-E b25-8"},
     "fss_done": {"count": 14, "text": "B 1, Earth-like world, 3.1M to map, and biology on C 2, up to 19.0M"},
     "fss_nothing": {"count": 14}, "fss_unfinished": {"left": "3 bodies"},
     "jumponium": {"body": "B 4", "material": "polonium", "pct": "1.3 percent"},
@@ -745,7 +754,7 @@ CREW_ROLES = (
       "ggg", "rare_star", "surface_site", "signal_poi", "curious", "geopic")),
     ("exobiologist", "Exobiologist", "Exobiologist", ("exo", "find", "sampling", "biopic")),
     ("engineer", "Chief Engineer", "Engineer", ("fuel", "scoop", "scoopstop", "jumponium", "hull", "modules", "suit")),
-    ("quartermaster", "Quartermaster", "Quartermaster", ("sell", "saleleft", "unsold", "carrier", "upkeep", "carriertrip", "loss")),
+    ("quartermaster", "Quartermaster", "Quartermaster", ("sell", "saleleft", "unsold", "carrier", "carrierjump", "upkeep", "carriertrip", "loss")),
     ("comms", "Comms Officer", "Comms", ("uploads", "uploadheld", "firstsseen", "game", "docking", "chat", "wanted")),
     ("tactical", "Tactical", "Tactical", ()),
     ("mining", "Mining Officer", "Mining Officer", ("rigs", "rigleash", "rigsout", "ring", "limpets", "prospect", "prospectbest")),
@@ -768,7 +777,8 @@ ROW_KEYS = {
     "sampling": ("bio_done_last", "bio_done_enough", "bio_done_more", "bio_tag_near", "left_body"), "approach": ("high_g",),
     "bodybrief": ("body_brief",), "docking": ("docking_granted", "docking_denied"), "sell": ("docked_sell", "sold", "undocked_unsold", "unsold_urgent"), "saleleft": ("sale_left",),
     "unsold": ("unsold_warn", "unsold_urgent"), "firstsseen": ("firsts_seen",), "hull": ("hull", "heat", "interdicted"), "modules": ("life_support_off", "modules_off"),
-    "carrier": ("carrier_arrived", "carrier_departs"), "codex": ("codex",), "phenomena": ("phenomena", "phenomena_reported"), "ggg": ("ggg",),
+    "carrier": ("carrier_arrived", "carrier_departs"), "carrierjump": ("carrier_locked", "carrier_lockdown", "carrier_ready"),
+    "codex": ("codex",), "phenomena": ("phenomena", "phenomena_reported"), "ggg": ("ggg",),
     "rare_star": ("rare_star",), "surface_site": ("surface_site",), "signal_poi": ("signal_poi",), "curious": ("curious",),
     "biopic": ("codex_picture",), "geopic": ("codex_picture",),
     "loss": ("ship_lost",), "rigleash": ("rig_leash",), "ring": ("ring_found", "ring_found_many"), "limpets": ("limpets_none", "limpets_low", "hold_nearly_full", "hold_full"), "prospect": ("prospect_hit", "motherlode"),

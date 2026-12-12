@@ -4615,6 +4615,114 @@
     "Carrier jump done, honey. {carrier} is at {system}."
    ]
   },
+  "carrier_locked": {
+   "southern_belle": [
+    "{carrier}'s jump is locked in now, sugar. She's bound for {system}.",
+    "Well, that's settled. No changing our minds now. Ten minutes to departure.",
+    "{name}, the carrier's committed to {system}. Like saying I do at the altar.",
+    "Lord have mercy, there's no cancelling now. {carrier} leaves in about ten minutes.",
+    "Grandmama always said once the pie's in the oven, you let it bake. The carrier's going to {system}.",
+    "Darlin', {carrier} is locked in. Ten minutes, give or take.",
+    "{system} it is, honey. The jump can't be called off now.",
+    "Our carrier's made up her mind. About ten minutes till she goes.",
+    "Well, I declare. {carrier} is set on {system}, and that's that.",
+    "No turning back now, sugar. Ten minutes to {system}.",
+    "{carrier} is locked in, {name}. Steadier than a train schedule.",
+    "Bless her heart, the carrier's committed. {system} awaits.",
+    "The jump's set, {name}. About ten minutes to departure.",
+    "{carrier} won't be talked out of it now. {system}, here we come.",
+    "Dang, that's final. Ten minutes and the carrier's off to {system}."
+   ],
+   "southern_belle_profane": [
+    "Well, damn, sugar. {carrier} is locked in for {system}.",
+    "No changing our minds now. Ten minutes, and the carrier's gone.",
+    "{name}, the carrier's committed to {system}, and hell, so am I.",
+    "Lord have mercy, it's final. {carrier} leaves in about ten minutes.",
+    "Grandmama would say you can't unring a bell. Damn right. {system} it is.",
+    "Darlin', {carrier} is set on {system}. Ten minutes, give or take.",
+    "Shit, honey, that jump can't be cancelled now.",
+    "Our carrier's made up her mind, stubborn as hell. About ten minutes.",
+    "{system}, here we come, and the devil take the hindmost.",
+    "{carrier} is locked in, {name}. Damn, I do love a plan.",
+    "No turning back, sugar. Ten minutes to departure.",
+    "The jump's set, darlin'. Hell of a thing, watching her commit.",
+    "{carrier} won't be sweet-talked out of {system} now. Lord knows I'd try.",
+    "Hot damn, ten minutes and {carrier} jumps.",
+    "Well, hell, that's final. {system} in about ten minutes."
+   ]
+  },
+  "carrier_lockdown": {
+   "southern_belle": [
+    "{carrier}'s closing up for the jump, sugar. Three minutes.",
+    "Lockdown's begun, honey. Everybody's putting their shutters up.",
+    "Well, the shops are closing. We're off to {system} in about three minutes.",
+    "{name}, our carrier's in her pre-flight lockdown. Services going quiet.",
+    "Lord have mercy, they've closed the commissary. Three minutes to {system}.",
+    "Like Grandmama shooing everybody out of the kitchen before supper. {carrier} is locking down.",
+    "Darlin', the services are going offline. {system} is next.",
+    "Three minutes, sugar. {carrier} is tucking everything in.",
+    "Lockdown, honey. Hold onto your sweet tea.",
+    "{carrier} is battening down for {system}. Little over three minutes.",
+    "The carrier's settling in for the jump, {name}. Services going offline.",
+    "Dang, they've closed up shop. {carrier} jumps in about three minutes.",
+    "Mercy, it's lockdown already. Next stop {system}.",
+    "{carrier} is getting ready to leave, darlin'. Everything's closing up for the trip.",
+    "Three minutes to {system}, honey. Make yourself comfortable."
+   ],
+   "southern_belle_profane": [
+    "Lockdown, sugar. Damn, I was about to go shopping.",
+    "{carrier}'s shutting up shop for {system}. Three minutes, honey.",
+    "Well, hell, the services are going offline.",
+    "{name}, our carrier's in lockdown, and I'm excited as hell. {system} next.",
+    "Lord have mercy, they closed the commissary on me. Damn it.",
+    "Grandmama never shooed folks out of her kitchen this fast. {carrier} is locking down.",
+    "Darlin', three minutes to {system}. Hot damn.",
+    "Shit, the shops are closed. {carrier} jumps in about three minutes.",
+    "Hold onto your sweet tea, honey. Lockdown's on.",
+    "{carrier} is battening down. Hell of a sight.",
+    "Services offline, {name}. Little over three minutes to {system}.",
+    "Mercy, {carrier} is in lockdown already. Damn, that was quick.",
+    "{carrier} is tucking everything in for the jump, darlin'.",
+    "They've pulled every damn shutter on the carrier. {system} soon.",
+    "Three minutes, sugar. Make yourself comfortable, the ride's a hell of a thing."
+   ]
+  },
+  "carrier_ready": {
+   "southern_belle": [
+    "{carrier} has had her rest, sugar. Ready for the next jump.",
+    "Cooldown's over, honey. We can book another jump whenever you please.",
+    "{name}, the carrier's ready to go again. Still sitting pretty in {system}.",
+    "Well, {carrier} has caught her breath. Where to next, darlin'?",
+    "Our carrier can jump again. Like a mule after a good drink of water.",
+    "{carrier} is ready when you are, honey. No rush.",
+    "All rested up in {system}, sugar. Say the word and we'll book a jump.",
+    "Lord have mercy, she's ready again already. {carrier} is good to go.",
+    "The carrier's cooled down, darlin'. {system} has been lovely, but there's more to see.",
+    "{carrier} is set for another trip, {name}.",
+    "Grandmama said a body needs a rest between chores. {carrier} has had hers.",
+    "Ready for the next jump, sweetie. We're in {system}.",
+    "Cooldown's done. {carrier} is waiting on you in {system}.",
+    "Dang, that was a quick nap. The carrier can jump again.",
+    "Whenever you're ready, honey, the carrier can leave {system}."
+   ],
+   "southern_belle_profane": [
+    "{carrier} is rested and ready, sugar. Hot damn.",
+    "Cooldown's over, honey. Book us a jump, I'm itching as hell to go.",
+    "{name}, the carrier can jump again. {system}'s been nice, but damn, let's see more.",
+    "Well, hell, {carrier} has caught her breath already.",
+    "Our carrier's ready. Frisky as a colt in springtime.",
+    "{carrier} can jump again, darlin'. No damn rush.",
+    "All rested up in {system}. Where to next, sweetie?",
+    "Lord have mercy, she's ready. {carrier} is good to go, damn it.",
+    "Shit, that was a quick nap. The carrier can jump again.",
+    "{carrier} is set for another trip, {name}. Hell yes.",
+    "Cooldown's done in {system}, honey. Let's go raise some hell.",
+    "Grandmama would say quit dawdling. {carrier} is ready.",
+    "Ready for the next jump, sugar. {system} won't miss us one damn bit.",
+    "The carrier's cooled down, darlin'. Book it whenever you please.",
+    "{carrier} is waiting on you in {system}. Well, I'll be damned, that was fast."
+   ]
+  },
   "upkeep_low": {
    "southern_belle": [
     "{name}, {carrier}'s bank is running low, sugar. About {weeks} of upkeep left.",

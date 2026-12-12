@@ -4633,6 +4633,114 @@
     "Shit, there she is. {carrier}, {system}."
    ]
   },
+  "carrier_locked": {
+   "good_ol_boy": [
+    "{name}, {carrier}'s jump is locked in. No takin' it back now. She's bound for {system}.",
+    "Well, that's that, partner. The carrier jump can't be called off. About ten minutes to {system}.",
+    "{carrier} is committed, buddy. Ten minutes or so and she's headed for {system}.",
+    "Shoot, no backin' out now. The carrier's set on {system}.",
+    "Hey pal, {carrier}'s jump is locked. Ten minutes, give or take.",
+    "Like Grandpa said, once the truck's rollin' you don't hop off. We're goin' to {system}.",
+    "{name}, the carrier jump is past cancellin'. About ten minutes out.",
+    "Jump's locked in, friend. Next stop, {system}.",
+    "Dadgum, she's committed. {carrier} leaves in about ten minutes.",
+    "{carrier} won't be talked out of it now, chief. {system}, here we come.",
+    "Heads up, partner. The carrier jump's set in stone. Roughly ten minutes.",
+    "Well, I'll be. No cancellin' now. We're movin' house to {system}.",
+    "{name}, {carrier} has her mind made up. Ten minutes to departure.",
+    "Too late to change our minds, buddy. The old girl's goin' to {system}.",
+    "The die is cast, pal. Ten minutes and {carrier} is off."
+   ],
+   "good_ol_boy_profane": [
+    "Damn, {name}, {carrier}'s jump is set. No callin' it off now.",
+    "Well, hell. The carrier's headed for {system}, and there ain't no stoppin' her.",
+    "Ten minutes, partner. {carrier} is locked on {system}, like it or not.",
+    "Shit, that's it. Jump's past cancellin'. We're off to {system}.",
+    "Hell yeah, buddy. {carrier} is committed. About ten minutes.",
+    "No take-backs now, pal. Grandma'd say the damn biscuits are in the oven. {system} it is.",
+    "{name}, the jump is locked. {carrier} leaves in about ten damn minutes.",
+    "Hot damn. Our house is movin' to {system}, and that's final.",
+    "Can't back out now, chief. The old girl's made up her mind, hell or high water.",
+    "Dadgum, the carrier's locked in. Ten minutes, give or take.",
+    "Well, damn. Fold up the porch chairs, friend. {carrier} is bound for {system}.",
+    "That jump's set in stone now, partner. Hell of a ride comin'.",
+    "{carrier}'s locked in for {system}, buddy. Ain't a damn thing gonna change it.",
+    "Shoot, no cancellin' now. Ten minutes, and off she goes.",
+    "{name}, too late for second thoughts. We're goin' to {system}, damn it."
+   ]
+  },
+  "carrier_lockdown": {
+   "good_ol_boy": [
+    "{name}, {carrier}'s lockin' down. Three minutes or so till she jumps.",
+    "Lockdown's started, partner. Services are goin' dark. Next stop, {system}.",
+    "Here we go, buddy. The carrier's battenin' down the hatches for {system}.",
+    "Shops are closin' up, pal. {carrier} jumps in about three minutes.",
+    "Hey you, pre-flight lockdown's on. Hold on to your hat, we're bound for {system}.",
+    "{carrier} is shuttin' the services down for the jump, friend. Three minutes.",
+    "Like Mama turnin' off the stove before a road trip. Lockdown's on, {system} ahead.",
+    "{name}, the carrier's in lockdown. A little over three minutes to go.",
+    "Well, here she goes. {carrier} is lockin' up tight for {system}.",
+    "Services are offline, chief. Jump in about three minutes.",
+    "Lockdown, partner. Get comfy, we're headed for {system}.",
+    "Dadgum, the vendors done packed up. {carrier} is fixin' to jump.",
+    "{name}, lockdown's begun. Three minutes and we're off to {system}.",
+    "Carrier's lockin' down, buddy. Everybody's closin' shop for the ride.",
+    "{carrier} is in lockdown, pal. Just over three minutes till the big jump."
+   ],
+   "good_ol_boy_profane": [
+    "Damn, {name}, {carrier}'s lockin' down. Three minutes till she jumps.",
+    "Well, hell. Services are goin' dark, partner. We're bound for {system}.",
+    "Lockdown, buddy. Shops are shut tighter than a damn drum. Three minutes.",
+    "Hot damn, here we go. {carrier} is battenin' down for {system}.",
+    "Shit, pal, the vendors all packed up. Jump in about three minutes.",
+    "{carrier} is in lockdown, friend. Hell of a ride to {system} comin'.",
+    "Daddy always killed the damn porch light before a road trip. Lockdown's on, {system} ahead.",
+    "{name}, pre-flight lockdown's on. Three minutes and change, hell yeah.",
+    "The carrier's shuttin' up shop, chief. Next damn stop, {system}.",
+    "Well, damn. Services offline. {carrier} jumps in three minutes or so.",
+    "Get comfy, partner. Lockdown's on, and hell, we're headed for {system}.",
+    "Dadgum, everybody closed shop. {carrier} is fixin' to jump.",
+    "{name}, lockdown's begun. Three minutes, and {system}, here we damn well come.",
+    "Hell yeah, buddy. The carrier's lockin' down. Hold on to your butt.",
+    "{carrier}'s goin' quiet, pal. Shops closed, three damn minutes to go."
+   ]
+  },
+  "carrier_ready": {
+   "good_ol_boy": [
+    "{name}, {carrier} is rested up and ready for another jump.",
+    "The carrier's cooled off, partner. She can jump again whenever you like.",
+    "Hey buddy, {carrier} is good to go again. Still sittin' in {system}.",
+    "Cooldown's done, pal. The old girl's ready for the next hop.",
+    "{carrier} caught her breath in {system}, friend. Book the next one when you're ready.",
+    "{name}, the carrier can jump again. No rush.",
+    "Like a hound after a nap. {carrier} is ready to run again.",
+    "Well, she's ready. {carrier} can leave {system} whenever you say.",
+    "Carrier jumps are open again, chief. We're in {system} for now.",
+    "Shoot, that cooled down quick. {carrier} is ready for the next jump.",
+    "{name}, we can book another jump out of {system} now.",
+    "The old girl's ready to roll again, partner.",
+    "{carrier} is all cooled down in {system}, buddy. Next jump's yours to book.",
+    "Hey you, the carrier's ready when you are. Take your time.",
+    "Grandpa'd say the engine's cooled, time to load up. {carrier} can jump again."
+   ],
+   "good_ol_boy_profane": [
+    "{name}, {carrier} is cooled off and ready. Damn fine.",
+    "Well, hell, partner. The carrier's good for another jump whenever you are.",
+    "Cooldown's done, buddy. She's sittin' in {system} itchin' to go.",
+    "{carrier} is ready to jump again, pal. No damn hurry.",
+    "Hot damn, the old girl's rested. {system} for now, wherever next.",
+    "Like a hound dog after a nap, ready to run like hell. {carrier} can jump.",
+    "{name}, the carrier can leave {system} anytime. Your damn call.",
+    "The carrier's ready, chief. Book the next one when you damn well please.",
+    "Shoot, that cooled quick. {carrier} is good to go.",
+    "{carrier} caught her breath in {system}, friend. Ready as hell.",
+    "Damn, buddy, we can book another jump now.",
+    "Hell yeah. {carrier} is ready for the next hop out of {system}.",
+    "Grandpa'd say the damn engine's cooled, so load up. The carrier can jump.",
+    "{name}, she's ready again. Sittin' pretty in {system}.",
+    "Cooldown's over, partner. Next jump's yours, whenever the hell you want."
+   ]
+  },
   "upkeep_low": {
    "good_ol_boy": [
     "{name}, {carrier}'s bank is lookin' thin. About {weeks} of upkeep left.",

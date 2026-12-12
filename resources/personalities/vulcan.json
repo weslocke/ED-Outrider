@@ -2383,6 +2383,63 @@
     "{name}. Carrier jump complete. {system}."
    ]
   },
+  "carrier_locked": {
+   "vulcan": [
+    "{carrier} has passed the point at which its jump may be cancelled. Destination {system}.",
+    "The jump is now irrevocable. Departure in approximately ten minutes.",
+    "{name}, the carrier is committed to {system}. Reconsideration is no longer an option.",
+    "Carrier jump locked. {carrier} departs in ten minutes.",
+    "Humans would say the die is cast. I have seen no die. The jump to {system} is locked.",
+    "{carrier} will jump to {system}. This is no longer subject to change.",
+    "Ten minutes to departure for {carrier}. The jump cannot be cancelled.",
+    "{name}. The carrier jump is now final. I trust the destination was chosen deliberately.",
+    "Jump confirmed and locked. {system}.",
+    "{carrier} is now bound for {system}. The decision stands.",
+    "Cancellation is no longer possible, {name}. Ten minutes remain.",
+    "The carrier is committed. Humans call this no turning back. The carrier does not turn in any case.",
+    "{carrier} departs in approximately ten minutes. The course is fixed.",
+    "Destination {system} is now fixed. Ten minutes to departure.",
+    "The jump to {system} can no longer be cancelled. Noted."
+   ]
+  },
+  "carrier_lockdown": {
+   "vulcan": [
+    "{carrier} has entered pre-flight lockdown. Departure in approximately three minutes.",
+    "Carrier services are going offline, {name}. The jump to {system} approaches.",
+    "Lockdown has begun. Three minutes to departure.",
+    "{name}. The carrier is in lockdown. Its services are going offline.",
+    "Pre-flight lockdown. Destination {system}.",
+    "{carrier} is securing itself for the jump. Three minutes.",
+    "The carrier services are closing. Any purchases you intended are now theoretical.",
+    "Lockdown confirmed aboard {carrier}. {system} in a little over three minutes.",
+    "The carrier is preparing to jump to {system}. Services offline.",
+    "Humans speak of battening down the hatches. {carrier} has begun its lockdown. I have located no battens.",
+    "Three minutes to departure, {name}. The lockdown is under way.",
+    "{carrier} is in lockdown. The jump to {system} will follow shortly.",
+    "Services offline. The carrier departs in approximately three minutes.",
+    "Pre-flight lockdown has commenced. I find the quiet agreeable.",
+    "{carrier} has suspended its services. Next destination, {system}."
+   ]
+  },
+  "carrier_ready": {
+   "vulcan": [
+    "{carrier} has completed its cooldown. It may jump again.",
+    "The carrier is available for a new jump, {name}. Current position, {system}.",
+    "Cooldown complete. A jump may now be scheduled.",
+    "{carrier} is ready. It remains in {system} pending your instructions.",
+    "The carrier has rested, as humans would put it. Machines do not rest. It is ready.",
+    "{name}. {carrier} may be booked for its next jump.",
+    "Carrier cooldown concluded. {system}.",
+    "{carrier} awaits a destination.",
+    "The jump drive has cooled. The carrier may depart {system} when you choose.",
+    "{carrier} is available for its next jump. Noted.",
+    "Cooldown complete in {system}. The carrier awaits orders.",
+    "The carrier may jump again, {name}. I assume you have a destination in mind.",
+    "{carrier} is prepared for another jump. At your convenience.",
+    "Cooldown over. {system} need not be permanent.",
+    "The carrier is ready to jump again. It has been patient. I have also been patient."
+   ]
+  },
   "upkeep_low": {
    "vulcan": [
     "{carrier}'s balance covers approximately {weeks} of upkeep.",

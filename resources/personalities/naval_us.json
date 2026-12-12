@@ -4577,6 +4577,114 @@
     "Carrier in {system}, damn it. {carrier} holding."
    ]
   },
+  "carrier_locked": {
+   "naval_us": [
+    "Be advised: carrier jump is locked in. Destination {system}.",
+    "{carrier} jump confirmed and locked. Departure in about ten minutes.",
+    "{name}, the jump can no longer be cancelled. {carrier} is bound for {system}.",
+    "Report: {carrier} committed to the jump. Ten minutes to departure.",
+    "Carrier jump locked. Next stop, {system}.",
+    "Jump is final, {name}. Departure in roughly ten minutes.",
+    "Now hear this: {carrier} is committed. Destination {system}.",
+    "Departure locked in for {carrier}. Approximately ten minutes.",
+    "Entered in the log: jump to {system} is locked.",
+    "{carrier} will jump to {system}. No cancellation possible.",
+    "Very well. The jump stands. Ten minutes to departure.",
+    "Be advised, {name}: carrier jump is past the point of cancellation.",
+    "{carrier} is locked in for {system}.",
+    "Course set and locked. {system} in about ten minutes.",
+    "{carrier} jump sequence committed. Departure in ten minutes."
+   ],
+   "naval_us_profane": [
+    "{carrier} is locked in for {system}. Damn, here we go.",
+    "Hell, {name}, that jump is final now. Ten minutes.",
+    "Jump locked. {carrier} goes to {system}, like it or not. Damn right.",
+    "Damn, no cancelling now. {carrier} departs in about ten minutes.",
+    "Be advised: the jump to {system} is locked. Hell, it's set in stone.",
+    "{name}, {carrier} is committed. Ten minutes, damn it.",
+    "Ten minutes to departure and no take-backs. Hell of a commitment.",
+    "Report: carrier jump locked. {system}, damn it.",
+    "{carrier} can't back out now. Hell, {system} it is.",
+    "Damn, the carrier's committed. Departure in roughly ten minutes.",
+    "Jump stands, {name}. Hell, {system}, here we come.",
+    "{carrier} locked and loaded for {system}. Damn fine.",
+    "Hell, no cancelling now. Carrier jumps in about ten minutes.",
+    "Entered in the log: {carrier} is bound for {system}. Damn right.",
+    "Carrier jump locked, damn it. Ten minutes to departure."
+   ]
+  },
+  "carrier_lockdown": {
+   "naval_us": [
+    "Be advised: {carrier} has begun pre-flight lockdown. Three minutes to departure.",
+    "Lockdown in effect, {name}. Carrier services going offline.",
+    "Now hear this: carrier lockdown. Departure for {system} in three minutes.",
+    "{carrier} is secured for jump. Services offline.",
+    "Report: pre-flight lockdown under way. Destination {system}.",
+    "Carrier services offline for the jump. Approximately three minutes.",
+    "{name}, {carrier} is buttoned up for departure. {system} in three minutes.",
+    "Lockdown has commenced. Carrier departs shortly for {system}.",
+    "All hands: {carrier} is in lockdown. Three minutes.",
+    "Be advised, carrier services are shutting down for the jump.",
+    "Pre-flight lockdown, {name}. Next stop {system}.",
+    "{carrier} secured. Three minutes to the jump to {system}.",
+    "Carrier lockdown confirmed. Services going offline now.",
+    "Entered in the log: {carrier} in pre-flight lockdown.",
+    "Stand by for jump. {system} in a little over three minutes."
+   ],
+   "naval_us_profane": [
+    "{carrier} is in lockdown. Damn, three minutes to go.",
+    "Hell, {name}, the carrier's shutting her services down. Jump is close.",
+    "Lockdown, damn it. {system} in about three minutes.",
+    "Services going offline. Hell of a quiet ship for a while.",
+    "{carrier} is buttoned up tight. Damn near time for {system}.",
+    "Now hear this: pre-flight lockdown. Hell, here we go.",
+    "Damn, {name}. Three minutes and {carrier} jumps.",
+    "Carrier services offline. {system} next, damn it.",
+    "Hell, the lockdown has started. Three minutes.",
+    "{carrier} is secured for the jump to {system}. Damn fine.",
+    "Lockdown under way, {name}. Hell of a thing to watch.",
+    "Damn, the shops are closing. {carrier} jumps in three minutes.",
+    "Pre-flight lockdown on {carrier}. Hell, {system} awaits.",
+    "Three minutes to {system}. Damn good timing.",
+    "Carrier is locked down tight. Hell yes."
+   ]
+  },
+  "carrier_ready": {
+   "naval_us": [
+    "{carrier} cooldown complete. Ready for the next jump.",
+    "Be advised: carrier available for jump orders. Currently in {system}.",
+    "{name}, {carrier} is cleared to jump again.",
+    "Carrier cooldown complete. Holding in {system}.",
+    "Report: {carrier} ready for tasking.",
+    "Jump drive cooled down. The carrier may be booked again.",
+    "{carrier} in {system}, ready to jump.",
+    "Carrier ready for the next jump, {name}.",
+    "Entered in the log: {carrier} cooldown complete.",
+    "Carrier standing by in {system}. Jump available.",
+    "Very well. {carrier} may jump again at your order.",
+    "The carrier is ready, {name}. {system}, awaiting orders.",
+    "Cooldown complete. A new jump may be scheduled.",
+    "{carrier} reports ready for departure from {system}.",
+    "Carrier jump available. Standing by in {system}."
+   ],
+   "naval_us_profane": [
+    "{carrier} is cooled down. Damn, ready already.",
+    "Hell, {name}, the carrier can jump again. {system}.",
+    "Cooldown done. {carrier} is good to go, damn it.",
+    "Carrier ready in {system}. Hell of a quick turnaround.",
+    "Damn, the old girl is ready for another jump.",
+    "{carrier} is cleared to jump again. Hell yes.",
+    "Report: cooldown complete in {system}. Damn fine.",
+    "{name}, {carrier} is ready for orders. Damn good.",
+    "Hell, the carrier's ready. Book the next one when you like.",
+    "{carrier} standing by in {system}. Damn, she's eager.",
+    "Jump drive has cooled off. Hell, let's go somewhere.",
+    "Cooldown over, damn it. {system}, ready to move.",
+    "{carrier} can jump again, {name}. Hell of a machine.",
+    "Carrier ready in {system}. Damn right.",
+    "Hell, cooldown is done. {carrier} awaits your orders."
+   ]
+  },
   "upkeep_low": {
    "naval_us": [
     "Be advised, {carrier} funds low. Approximately {weeks} of upkeep remaining.",

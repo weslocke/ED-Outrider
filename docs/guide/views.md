@@ -84,6 +84,16 @@ its tritium shows too (see [Cargo and trading](cargo-and-trading.md)).
 - **🎯** beside its system, when it is elsewhere, puts it in the galaxy map, where auto-target can work.
 - **One movement line:** a carrier trip's leg (see [Carrier trips](plot-route.md#-carrier-trips)), else a booked jump's
   countdown, else the jumps between you and it with the tritium for its trip to you.
+- **A booked jump's stages,** counted from its departure time, since the game records nothing in between:
+  - "departs for X in 12:30" while it can still be cancelled;
+  - "**locked in** for X · departs in 8:10" in the last 10 minutes, when it is too late to cancel;
+  - "**lockdown** · departs for X in 2:40" in the last 3 minutes 20, with the carrier's services offline;
+  - "jumping to X" for the minute in hyperspace;
+  - "cooldown 3:12" until 5 minutes after the departure, when it can be booked again.
+
+  The last five minutes are red while you are not aboard. Hover a stage for what it means. The folded tiles line has
+  the same stages in a few words. Busy systems can delay a jump past its departure time, and the journal does not say
+  so.
 - **Services and tritium:** "UC ✓ · Vista ✓ · Tritium: 668t/14,199t" gives the depot, then all of it with the hold. A
   suspended UC or Vista shows a red ✗. "Tritium: ≈534t" is the depot between readings, its burn since taken off.
 - **Balance:** its balance and weeks of upkeep, counted down to today: "Balance 1.33B · ~83 wks upkeep now".

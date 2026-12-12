@@ -13,6 +13,11 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 ## Next release · not released yet
 
+- **A carrier jump's stages:** the Carrier tile now shows where a booked jump is: departs in 12:30 (it can still be
+  cancelled), **locked in** (the last 10 minutes), **lockdown** (the last 3:20), jumping, then the 5-minute
+  **cooldown** before it can jump again, a trip or not. The Quartermaster says when it is locked in, when lockdown
+  starts while you are aboard, and when the cooldown is over (the new **Carrier jump stages** row in Settings →
+  Alerts).
 - **The galaxy on the Map** (AivarasAK's idea, #30): Map → **Galaxy** shows your whole path over the galaxy's
   regions, in 3D, at each system's real height. Zoom from the whole galaxy down to single jumps (the wheel zooms
   where the pointer is), colour it by age or by discovery, and hover a jump for when you were there and how far above
