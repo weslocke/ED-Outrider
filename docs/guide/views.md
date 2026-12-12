@@ -529,8 +529,10 @@ which).
   **reset view** shows the whole galaxy again.
 - **Hover a jump** for its card: when (UTC), which jump it was, its height off the plane, its region and how far from
   Sol. A click works as on the nearby map.
-- **Your carrier's own jumps** are a path of their own in purple, every jump it made from your journals, with a
-  diamond where it is now. **Show** in the bar picks **you + carrier**, **your path** or **carrier only** (your path
+- **Your carriers** have markers like yours: your fleet carrier in purple and your squadron's in teal, each a diamond
+  with its name and system on a plate, a dashed line to the plane, and an arrow at the edge when it is off screen.
+  Hover one for its callsign, how far it is from you and a booked jump's stage; a click targets or copies its system.
+- **Your carrier's own jumps** are a path of their own in purple, every jump it made from your journals. **Show** in the bar picks **you + carrier**, **your path** or **carrier only** (your path
   hidden, the "you" marker kept, Colour greyed out as it is your path's); the Path setting applies to them too.
   Hover a stop for when it got there, which of its jumps it was, how long the jump was and the tritium it burned
   (when the depot was read before and after). A dotted leg is a move with no booking in your journals, and a dashed

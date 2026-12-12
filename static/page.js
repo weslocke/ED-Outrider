@@ -8793,7 +8793,7 @@ for (const [id, key, prop] of [["mRadius", "radius", "value"], ["mPath", "path",
 // settings and camera (its code follows the star map's controls below)
 let mapMode = store.get("mapMode", "nearby") === "galaxy" ? "galaxy" : "nearby";
 const gSettings = Object.assign({path: "all", color: "age", regions: true, names: true, stalks: true, show: "both"}, (v => isObj(v) ? v : {})(store.get("mapGalaxy", {})));
-const GX = {rows: null, carrier: null, key: null, loading: false, failedAt: 0, error: null, proj: [], hover: null, legend: null, base: null, K: null,
+const GX = {rows: null, carrier: null, markPts: {}, key: null, loading: false, failedAt: 0, error: null, proj: [], hover: null, legend: null, base: null, K: null,
             t: [0, 0, 25000], yaw: -0.35, pitch: 0.62, zoom: 1, panX: 0, panY: 0, drag: null, minZoom: 0.4, maxZoom: 3000};
 mEl("gPath").value = gSettings.path; mEl("gColor").value = gSettings.color;
 mEl("gRegions").checked = gSettings.regions; mEl("gNames").checked = gSettings.names; mEl("gStalks").checked = gSettings.stalks;
@@ -9325,9 +9325,9 @@ const GX_LANDMARKS = [["Sol", 0, 0, 0], ["Sagittarius A*", 25.21875, -20.90625, 
 // the path's colours [r, g, b]: by age from the oldest to the newest, by discovery per verdict (State.note_verdict:
 // new = you discovered it, known = someone had, visited = you had been there before); dark and light themes
 // carrier: your fleet carrier's own path, a colour neither palette uses
-const GX_COLS = {dark: {old: [120, 160, 220], fresh: [225, 155, 85], line: [150, 160, 175], carrier: [200, 125, 235],
+const GX_COLS = {dark: {old: [120, 160, 220], fresh: [225, 155, 85], line: [150, 160, 175], carrier: [200, 125, 235], squadron: [80, 205, 180],
                         new: [235, 195, 85], known: [120, 160, 220], visited: [160, 165, 175], none: [125, 135, 148]},
-                 light: {old: [80, 110, 170], fresh: [185, 100, 25], line: [110, 118, 130], carrier: [140, 55, 175],
+                 light: {old: [80, 110, 170], fresh: [185, 100, 25], line: [110, 118, 130], carrier: [140, 55, 175], squadron: [15, 130, 110],
                          new: [170, 125, 0], known: [60, 100, 175], visited: [110, 115, 125], none: [140, 146, 156]}};
 const GX_BUCKETS = 16;   // the age colours, in steps: one stroke a step, not one a leg
 function gxSettingsSave() { store.set("mapGalaxy", gSettings); }
@@ -9631,6 +9631,7 @@ function drawGalaxy() {
                   : `<span>your path, <span class="grad" style="background:linear-gradient(90deg, ${gxRgba(P.old, 0.4)}, ${gxRgba(P.fresh, 0.85)})"></span> oldest → newest</span>`) +
     `<span>┄ carrier jumps you rode</span>`) +
     (show !== "you" ? `<span style="color:${gxRgba(P.carrier, 1)}">◆ your carrier's own jumps</span>` + (mine ? "" : `<span>┈ a move with no booking in your journals</span>`) : "") +
+    (gxMarkerCarriers(P).some(m => m.kind === "sc") ? `<span style="color:${gxRgba(P.squadron, 1)}">◆ your squadron's carrier</span>` : "") +
     (mine ? `<span>a gap: a login or respawn elsewhere</span>` : "") + `<span style="color:${C.accent}">◯ you</span><span>+ landmarks</span>` +
     (near0 && gSettings.stalks ? `<span>│ stalks to the plane</span>` : "");
   if (GX.legend !== legend) { GX.legend = legend; mEl("mLegend").innerHTML = legend; }
@@ -9646,13 +9647,17 @@ function drawGalaxy() {
   const youText = here && here.name ? `you · ${here.name}` : "you", youW = g.measureText(youText).width + 10;
   const youLeft = youOn && you.sx + 14 + youW > w;   // the label goes left of the marker near the right edge
   const youBox = youOn ? [youLeft ? you.sx - 14 - youW : you.sx - 14, you.sy - 14, youLeft ? you.sx + 14 : you.sx + 14 + youW, you.sy + 14] : null;
-  // your carrier where it is now (its marker and "carrier" beside it, unless it is right by you): the names keep clear too
-  const car = show !== "you" && data && data.carrier && data.carrier.x != null && !(data.carrier.decommission && data.carrier.decommission.done) ? data.carrier : null;
-  const carQ = car ? gxProj(cam, K, car.x, car.y, car.z) : null, carOn = !!carQ && carQ.ok && carQ.sx >= 0 && carQ.sx <= w && carQ.sy >= 0 && carQ.sy <= h;
-  g.font = `${tpx(11)}px system-ui, sans-serif`;
-  const carLabel = carOn && !(youOn && Math.hypot(carQ.sx - you.sx, carQ.sy - you.sy) < 40), carW = g.measureText("carrier").width;
-  const carBox = carLabel ? [carQ.sx - 8, carQ.sy - 10, carQ.sx + 12 + carW, carQ.sy + 8] : null;
-  gxDrawNames(g, K, C, near, [youBox, carBox].filter(Boolean));
+  // the carriers where they are now (gxMarkerCarriers): each a marker like yours, its name and system on a plate set
+  // clear of yours and of each other (gxPlateAt); the region names keep clear of them all
+  const ph = tpx(12) + 6, taken = youBox ? [youBox] : [];
+  const marks = gxMarkerCarriers(P).map(m => {
+    const q = gxProj(cam, K, m.c.x, m.c.y, m.c.z), on = q.ok && q.sx >= 0 && q.sx <= w && q.sy >= 0 && q.sy <= h;
+    const text = `${m.c.name || m.c.callsign || (m.kind === "sc" ? "squadron carrier" : "carrier")}${m.c.system ? ` · ${m.c.system}` : ""}`;
+    const plate = on ? gxPlateAt(q.sx, q.sy, g.measureText(text).width + 10, ph, w, h, taken) : null;
+    if (plate) taken.push(plate, [q.sx - 11, q.sy - 11, q.sx + 11, q.sy + 11]);
+    return {...m, q, on, text, plate};
+  });
+  gxDrawNames(g, K, C, near, taken);
   const t0 = rows.length ? rows[0].ms : 0, span = rows.length > 1 ? rows[rows.length - 1].ms - t0 || 1 : 1;
   const pts = !mine ? [] : rows.map(r => ({r, q: gxProj(cam, K, r.x, r.y, r.z), c: gxColour(r, rows.length > 1 ? (r.ms - t0) / span : 1, byFound, P)}));
   // stalks, under the path: zoomed in only (out there they make a picket fence), never from straight above
@@ -9727,20 +9732,49 @@ function drawGalaxy() {
       cproj.push({sx: p.q.sx, sy: p.q.sy, pt: p.r});
     }
   }
-  if (car && carQ.ok) {
-    const lastStop = cpts.length ? cpts[cpts.length - 1] : null;
-    if (lastStop && lastStop.q.ok && String(lastStop.r.id) !== String(car.id64)) {
-      g.strokeStyle = gxRgba(cc, 0.45); g.lineWidth = 1; g.setLineDash([4, 4]);
-      g.beginPath(); g.moveTo(lastStop.q.sx, lastStop.q.sy); g.lineTo(carQ.sx, carQ.sy); g.stroke(); g.setLineDash([]);
+  // the carriers' markers, over the paths: a halo, a diamond, a dashed line to the plane, the plate; off screen an arrow
+  // at the edge with its name; your carrier's last stop dashed to it when they differ (a booking not yet confirmed).
+  // A hover on one finds it first (its card: gxMarkerPopHtml)
+  const mproj = [];
+  for (const m of marks) {
+    const {q, rgb} = m;
+    const lastStop = m.kind === "fc" && cpts.length ? cpts[cpts.length - 1] : null;
+    if (lastStop && lastStop.q.ok && q.ok && String(lastStop.r.id) !== String(m.c.id64)) {
+      g.strokeStyle = gxRgba(rgb, 0.45); g.lineWidth = 1; g.setLineDash([4, 4]);
+      g.beginPath(); g.moveTo(lastStop.q.sx, lastStop.q.sy); g.lineTo(q.sx, q.sy); g.stroke(); g.setLineDash([]);
     }
-    if (carOn) {
-      g.fillStyle = gxRgba(cc, 1); g.strokeStyle = C.bg; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(carQ.sx, carQ.sy - 7); g.lineTo(carQ.sx + 6, carQ.sy); g.lineTo(carQ.sx, carQ.sy + 7); g.lineTo(carQ.sx - 6, carQ.sy); g.closePath();
+    if (m.on) {
+      const foot = gxProj(cam, K, m.c.x, 0, m.c.z);
+      if (foot.ok && Math.abs(cam.pitch) < 1.35 && Math.hypot(foot.sx - q.sx, foot.sy - q.sy) > 4) {
+        g.strokeStyle = gxRgba(rgb, 0.6); g.lineWidth = 1.2; g.setLineDash([3, 3]);
+        g.beginPath(); g.moveTo(q.sx, q.sy); g.lineTo(foot.sx, foot.sy); g.stroke(); g.setLineDash([]);
+      }
+      g.fillStyle = gxRgba(rgb, 0.2); g.beginPath(); g.arc(q.sx, q.sy, 11, 0, 2 * Math.PI); g.fill();
+      g.fillStyle = gxRgba(rgb, 1); g.strokeStyle = C.bg; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(q.sx, q.sy - 7); g.lineTo(q.sx + 6, q.sy); g.lineTo(q.sx, q.sy + 7); g.lineTo(q.sx - 6, q.sy); g.closePath();
       g.fill(); g.stroke();
-      if (carLabel) { g.font = `${tpx(11)}px system-ui, sans-serif`; g.fillText("carrier", carQ.sx + 10, carQ.sy + 4); }
+      const [px, py, px1] = m.plate;
+      g.fillStyle = C.bg; g.globalAlpha = 0.8; g.fillRect(px, py, px1 - px, ph); g.globalAlpha = 1;
+      g.fillStyle = gxRgba(rgb, 1); g.font = `bold ${tpx(12)}px system-ui, sans-serif`; g.fillText(m.text, px + 5, py + tpx(12) + 1);
+      // the same point object while the payload's carrier stays (a hover compares them: a new one each draw redrew on
+      // every mouse move); its name and id are the system's, for a click (target or copy)
+      const was = GX.markPts[m.kind];
+      const pt = was && was.c === m.c ? was : (GX.markPts[m.kind] = {marker: m.kind, c: m.c, name: m.c.system, id: m.c.id64 != null ? String(m.c.id64) : null});
+      mproj.push({sx: q.sx, sy: q.sy, pt});
+    } else {
+      const e = gxEdge(q.ok ? q : null, m.c, cam, K, w, h);
+      if (e) {
+        g.save(); g.translate(e.x, e.y); g.rotate(e.angle);
+        g.fillStyle = gxRgba(rgb, 1); g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -7); g.lineTo(-6, 7); g.closePath(); g.fill();
+        g.restore();
+        const short = m.c.name || m.c.callsign || "carrier";
+        g.font = `bold ${tpx(11)}px system-ui, sans-serif`;
+        const tw = g.measureText(short).width, tx = Math.max(4, Math.min(w - tw - 4, e.x - Math.cos(e.angle) * 22 - tw / 2));
+        g.fillStyle = gxRgba(rgb, 1); g.fillText(short, tx, Math.max(tpx(11) + 2, Math.min(h - 4, e.y - Math.sin(e.angle) * 22 + 4)));
+      }
     }
   }
-  GX.proj = cproj.concat(GX.proj);
+  GX.proj = mproj.concat(cproj, GX.proj);
   // you: the live position, in the accent
   // you: the live position, a marker in the accent over everything (the trail is quiet, this is not): a halo, a ring,
   // a dot, a dashed line to the plane (never from straight above), your system's name on a plate; off screen, an arrow
@@ -9790,9 +9824,44 @@ function gxEdge(q, here, cam, K, w, h, m = 18) {
   const f = Math.min((w / 2 - m) / Math.abs(dx || 1e-9), (h / 2 - m) / Math.abs(dy || 1e-9));
   return {x: w / 2 + dx * f, y: h / 2 + dy * f, angle: Math.atan2(dy, dx)};
 }
+// the carriers drawn as markers: [{c, kind ("fc" your fleet carrier, "sc" your squadron's), rgb}] with a position, not
+// decommissioned; none while Show is "your path" (picked: with a carrier path to pick from)
+function gxMarkerCarriers(P) {
+  if (gxHasCarrier() && gSettings.show === "you") return [];
+  const ok = c => c && c.x != null && !(c.decommission && c.decommission.done);
+  return [[data && data.carrier, "fc", P.carrier], [data && data.squadron_carrier, "sc", P.squadron]]
+    .filter(([c]) => ok(c)).map(([c, kind, rgb]) => ({c, kind, rgb}));
+}
+// where a marker's plate goes (pure): right of the marker at (x, y), else left, below, above: the first inside the
+// canvas and clear of the `taken` boxes, else the first inside, else right. [x0, y0, x1, y1]
+function gxPlateAt(x, y, pw, ph, w, h, taken, gap = 14) {
+  const boxes = [[x + gap, y - ph / 2], [x - gap - pw, y - ph / 2], [x - pw / 2, y + gap], [x - pw / 2, y - gap - ph]]
+    .map(([a, b]) => [a, b, a + pw, b + ph]);
+  const hit = (p, q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
+  const inside = p => p[0] >= 0 && p[2] <= w && p[1] >= 0 && p[3] <= h;
+  return boxes.find(b => inside(b) && !taken.some(t => hit(b, t))) || boxes.find(inside) || boxes[0];
+}
+// a carrier marker's card: its name, whose, where it is and how far from you, its booked jump's stage
+function gxMarkerPopHtml(m, touch = false) {
+  const c = m.c, ht = Math.round(Math.abs(c.y)), region = hwyRegionName(c.x, c.z);
+  const whose = m.marker === "sc" ? "your squadron's carrier" : "your fleet carrier";
+  const stage = carrierStageBit(carrierStage(c), c.aboard).text.replace(/<[^>]+>/g, "").replace(/^ · /, "");
+  const where = [c.aboard ? "you are aboard" : c.here ? "in your system" : c.distance != null ? `${c.distance.toLocaleString("en-US", {maximumFractionDigits: 1})} ly from you` : "",
+                 ht < 1 ? "on the plane" : `${ht.toLocaleString("en-US")} ly ${c.y > 0 ? "above" : "below"} the plane`, region].filter(Boolean).join(" · ");
+  return `<h3>${esc(c.name || c.callsign || whose)}</h3><div>${esc([c.callsign, whose].filter(Boolean).join(" · "))}</div>` +
+    `<div>${esc(c.system || "")}</div><div class="unk">${esc(where)}</div>` + (stage ? `<div>${esc(stage)}</div>` : "") +
+    gxActsHtml({name: c.system, id: c.id64}, touch);
+}
+// a card's foot: the click words, or the touch buttons (Target, Copy name, plot)
+function gxActsHtml(pt, touch) {
+  return !touch ? `<div class="sec unk">${mapClickWords(pt)}</div>` : `<div class="sec mapacts">` +
+    (mapAimable(pt) && canAim() ? `<button type="button" class="mini" data-aim="next" data-route="system" data-aimid="${esc(String(pt.id))}">${mk("destination")}Target</button> ` : "") +
+    `<button type="button" class="mini" data-mapcopy="${esc(pt.name)}">Copy name</button>${plotBtn(pt.name)}</div>`;
+}
 // a jump's card: when, which jump, its height off the plane, its region and how far from Sol, what kind of arrival; a
 // carrier stop's: when, which of its jumps, its length and tritium
 function gxPopHtml(r, touch = false) {
+  if (r.marker) return gxMarkerPopHtml(r, touch);
   const all = GX.rows || [], ht = Math.round(Math.abs(r.y));
   const height = ht < 1 ? "on the plane" : `${ht.toLocaleString("en-US")} ly ${r.y > 0 ? "above" : "below"} the plane`;
   const region = hwyRegionName(r.x, r.z);
@@ -9810,9 +9879,7 @@ function gxPopHtml(r, touch = false) {
   return `<h3>${esc(r.name)}</h3><div>${esc(r.ts.slice(0, 10))} ${esc(r.ts.slice(11, 16))} UTC · ${head}</div>` +
     `<div class="unk">${height}${region ? ` · ${esc(region)}` : ""} · ${Math.round(Math.hypot(r.x, r.y, r.z)).toLocaleString("en-US")} ly from Sol</div>` +
     (!r.carrier && what ? `<div class="unk">${what}</div>` : "") + (carWhat ? `<div class="unk">${carWhat}</div>` : "") +
-    (!touch ? `<div class="sec unk">${mapClickWords(pt)}</div>` : `<div class="sec mapacts">` +
-      (mapAimable(pt) && canAim() ? `<button type="button" class="mini" data-aim="next" data-route="system" data-aimid="${esc(String(pt.id))}">${mk("destination")}Target</button> ` : "") +
-      `<button type="button" class="mini" data-mapcopy="${esc(r.name)}">Copy name</button>${plotBtn(r.name)}</div>`);
+    gxActsHtml(pt, touch);
 }
 
 // ---- the system map (2026-11-08, project/PLAN-system-map-2026-11-08.md) ----

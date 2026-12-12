@@ -1042,6 +1042,34 @@ t("galaxy: your carrier's path: its jumps numbered, the Path setting, Show, its 
   assert.ok(out.seen.includes("Blue: found here, with no booking in your journals") && !out.seen.includes("ly jump"), out.seen);
   assert.ok(out.start.includes("Blue: first seen here in your journals"), out.start);
 });
+t("galaxy: the carriers' markers: which show, their plates clear of you and each other, their card", () => {
+  // the plate: right, else left, below, above; inside the canvas and clear of what is taken
+  eq(`gxPlateAt(100, 100, 80, 18, 800, 600, [])`, [114, 91, 194, 109]);
+  eq(`gxPlateAt(100, 100, 80, 18, 800, 600, [[110, 90, 200, 110]])`, [6, 91, 86, 109]);                       // right taken: left
+  eq(`gxPlateAt(100, 100, 80, 18, 800, 600, [[110, 90, 200, 110], [0, 90, 90, 110]])`, [60, 114, 140, 132]);   // both: below
+  eq(`gxPlateAt(780, 100, 80, 18, 800, 600, [])`, [686, 91, 766, 109]);                                         // the right edge: left
+  const out = JSON.parse(ev(`(() => { const keep = [data, GX.carrier, gSettings.show];
+    try {
+      const P = GX_COLS.dark, kinds = () => gxMarkerCarriers(P).map(m => m.kind);
+      data = {carrier: {name: "Blue", callsign: "XYZ-123", system: "Here", id64: 5, x: 1, y: -40, z: 2, distance: 56.8},
+              squadron_carrier: {name: "Wings", system: "There", id64: 6, x: 3, y: 0, z: 4, distance: 120}};
+      GX.carrier = {key: "k", missing: 0, rows: gxCarrierRows([["2026-01-01T00:00:00Z", "5", "Here", 1, -40, 2, "start", null, null]])};
+      const r = {};
+      gSettings.show = "both"; r.both = kinds();
+      gSettings.show = "carrier"; r.only = kinds();
+      gSettings.show = "you"; r.mine = kinds();
+      GX.carrier = null; r.noPath = kinds();   // no carrier path to pick from: the setting is moot
+      data.carrier.decommission = {done: true}; data.squadron_carrier.x = null; r.none = kinds();
+      data.carrier.decommission = null; data.carrier.planned = {system: "Far", departure: new Date(Date.now() + 900000).toISOString()};
+      const box = document.createElement("div");
+      box.innerHTML = gxPopHtml({marker: "fc", c: data.carrier, name: "Here", id: "5"}); r.fc = box.textContent;
+      box.innerHTML = gxPopHtml({marker: "sc", c: data.squadron_carrier, name: "There", id: "6"}); r.sc = box.textContent;
+      return JSON.stringify(r);
+    } finally { [data, GX.carrier, gSettings.show] = keep; } })()`));
+  assert.deepStrictEqual([out.both, out.only, out.mine, out.noPath, out.none], [["fc", "sc"], ["fc", "sc"], [], ["fc", "sc"], []]);
+  assert.ok(out.fc.startsWith("BlueXYZ-123 · your fleet carrierHere56.8 ly from you · 40 ly below the plane") && /departs in 1[45]:\d\d/.test(out.fc), out.fc);
+  assert.ok(out.sc.startsWith("Wingsyour squadron's carrierThere120 ly from you · on the plane"), out.sc);
+});
 later.push(["the strip's reference system: found first, the game's spelling saved; blank is Sol; a miss says why", async () => {
   const out = JSON.parse(await ev(`(async () => { const api = apiJson, rend = renderOverlay, posts = []; renderOverlay = () => {};
     apiJson = async (u, o) => { if (String(u).startsWith("api/find")) return /nowhere/.test(u) ? {error: "No system called nowhere"} : {name: "Beagle Point"};

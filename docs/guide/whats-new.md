@@ -22,7 +22,8 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
   regions, in 3D, at each system's real height. Zoom from the whole galaxy down to single jumps (the wheel zooms
   where the pointer is), colour it by age or by discovery, and hover a jump for when you were there and how far above
   or below the plane. **you** takes you to where you are. Your fleet carrier's own jumps are there too, in purple,
-  with the length and tritium of each; **Show** picks you + carrier, your path, or the carrier only.
+  with the length and tritium of each; **Show** picks you + carrier, your path, or the carrier only. Your carrier
+  and your squadron's are marked where they are now, with their names, as you are.
 - **Skip cheap species** (Zafford's idea, #31): Settings → Worth stopping for → "skip a species worth under" leaves
   species below your level out of what a body is worth, out of Now's next stop and the suggested order, and a body is
   done once only those are left. Off by default. Species you have started or that are new to your codex still count.

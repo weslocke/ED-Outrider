@@ -2,6 +2,16 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Galaxy mode: markers for your carrier and your squadron's
+The author wanted the carrier marked as "you" is, with its name and where it is, and the squadron carrier too.
+- Both carriers (`gxMarkerCarriers`: yours purple, your squadron's teal; not while Show is "your path", none
+  decommissioned or without a position): a halo, a diamond, a dashed line to the plane, "NAME · system" on a plate
+  placed clear of yours and each other (`gxPlateAt`, pure), an arrow with the name at the edge off screen; the old
+  "carrier" label (hidden near you) is gone. The legend names the squadron's.
+- Hover: its card (`gxMarkerPopHtml`: callsign, whose, system, distance from you, height, region, a booked jump's
+  stage); a click targets or copies its system. Every Galaxy card's foot is `gxActsHtml`.
+- Tests: page unit "galaxy: the carriers' markers…". Docs: views.md, whats-new.md, DESIGN_NOTES, AGENT_GUIDE.
+
 ## 2026-12-12 · Galaxy mode: Show you + carrier, your path, or carrier only
 The author asked for a "carrier only" checkbox under "carrier"; one select instead (no contradictory state, the bar
 does not grow).
