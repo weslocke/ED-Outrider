@@ -1376,6 +1376,9 @@ const releasePayloads = async () => {
         const srow = document.querySelector('#hereRows tr[data-body="Fake 2"]'), seenSp = srow && srow.querySelector("td.bio .sp.seen");
         o.seenMark = [!!seenSp && /✦/.test(seenSp.textContent), srow ? (srow.querySelector("td.bio").textContent.match(/📖/g) || []).length : -1,
                       !!seenSp && !!seenSp.querySelector(".clcam")];   // its 📷 too (2026-10-26)
+        // one item, its samples in it ("📖 Bacterium Vesicula - Red 0/3 ✦ 1.0M"), not "Bacterium 0/3" beside it: the two
+        // wrapped apart and read as Bacterium twice (the author, 2026-12-12)
+        o.seenOne = srow ? [srow.querySelectorAll("td.bio .sp").length, !!seenSp && seenSp.textContent.includes(" 0/3 "), srow.textContent.includes("Bacterium 0/3")] : null;
         // 📷 beside a species whose colour your codex folders have a picture of (the author, 2026-10-26): a finished
         // one, a run under way and a composition scan's codex line; none without
         const picB = Object.assign({}, fake, {name: "Fake 3", genera: ["Bacterium", "Fungoida"], bio_guess: [], dist_ls: 253012,
@@ -1531,7 +1534,7 @@ const releasePayloads = async () => {
     fast(); w.fetch = realFetch;
     w.eval("search = null; searchWant = 0; searchRefused = false; render()");
     w.speak = realSpeak; w.play = realPlay;
-    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, here: true, seenMark: [true, 1, true], ownPic: [true, false, true], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
+    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, here: true, seenMark: [true, 1, true], seenOne: [1, true, false], ownPic: [true, false, true], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
                   streak: 2, nulls: ["{}", "ts"], impNull: "bioSort", saved: true, dock: "2026-01-01T01:00:00Z", hlRender: true, more: true};
     const want2 = {onbody: true, here: true, logError: null};
     const goodH = JSON.stringify(out) === JSON.stringify(want) && JSON.stringify(out2) === JSON.stringify(want2)

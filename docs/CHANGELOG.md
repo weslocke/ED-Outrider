@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Here: a tagged species is one item
+The author's Here row showed "Bacterium 0/3" and "📖 Bacterium Aurasus - Teal 5.0M" on two lines and asked why
+Bacterium was there twice: one genus, its count and its composition scan's codex entry, two items that wrapped apart.
+- `guessTxt(x, n)`: a `seen` guess for a genus with no samples takes the count ("📖 Bacterium Aurasus - Teal 0/3 ✦
+  5.0M", the colony distance in its title) and the separate "Bacterium 0/3" goes, as a finished species is one item.
+- Tests: smoke "batch_3_page" (`seenOne`, failed without the fix: 2 items). Docs: whats-new.md.
+
 ## 2026-12-12 · The surface legend: a tagged species' value and "small"
 The author tagged a small Bacterium: its Tagged row had no value, no "small" and a full-brightness name.
 - `bio_tags_here` gives each tag its species' `value` (×1, `outrider.bio.species_value`); the page's `sampleValue`

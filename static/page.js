@@ -6228,9 +6228,11 @@ function renderHere() {
     const bio = [], f = bioFactor(b), atm = b.type === "Planet" && b.atmosphere && b.atmosphere !== "None" ? b.atmosphere : "";
     const guessOf = g => (b.bio_guess || []).find(x => x.genus === g), hb = hereBio();
     if (hb.minSig && b.bio && b.bio < hb.minSig) bio.push(`<span class="unk" title="fewer than ${hb.minSig} signals: left out (Settings, Display)">${b.bio} sig</span>`);
-    const guessTxt = x => !x || !x.best ? "" : x.seen
+    // n: the genus' samples ("0/3") when the guess stands for the genus, none taken (the author, 2026-12-12: "Bacterium
+    // 0/3" and its codex line wrapped apart and read as Bacterium twice: one item now, as a finished species is)
+    const guessTxt = (x, n = "") => !x || !x.best ? "" : x.seen
       // your codex entry on this body names it (a composition scan, the ship's too: the author, 2026-10-23): no guess
-      ? ` <span class="sp seen" title="your codex entry on this body: ${esc(x.variant || x.best)} (a composition scan)"${spPicData("", "", x.variant || x.best)}>📖 ${dual(colourName(x.variant || x.best), esc(x.best.split(" ").slice(1).join(" ")), {title: false})}` +
+      ? ` <span class="sp seen" title="your codex entry on this body: ${esc(x.variant || x.best)} (a composition scan)${n && colonyM(x.genus) ? ` · samples ${colonyM(x.genus)} m apart` : ""}"${spPicData("", "", x.variant || x.best)}>📖 ${dual(colourName(x.variant || x.best), esc(x.best.split(" ").slice(1).join(" ")), {title: false})}${n ? ` ${n}` : ""}` +
         // its codex line is merged into the row: its marks with it (💰 a voucher, ✦ new: review 2026-10-23 M3)
         `${(c => c ? (c.voucher ? " 💰" : c.new ? " ✦" : "") + clCam(c.own_pic) : "")(b.codex.find(c => c.name === x.variant))} <span class="unk">${credits(x.value * f)}</span></span>`
       : ` <span class="unk" title="likeliest by value: ${esc(x.species.join(" / ") + historyTip(x))}"${spPicData("", "", x.best)}>(${esc(x.best.split(" ").slice(1).join(" "))}? ${credits(x.value * f)})</span>` + codexMark(x, h.region);
@@ -6260,7 +6262,7 @@ function renderHere() {
                    // a run under way prices the species you logged (known from its first sample), like the pop-up and
                    // the panel; the predictor's guess is only for a lost run or one whose species has no price
                    (o.lost || (!o.done && !o.value) ? guessTxt(guessOf(g)) : "") + repTxt(g)
-                 : `<span class="sp"${ct(g)}>${esc(g)} 0/3</span>` + guessTxt(guessOf(g)) + repTxt(g));
+                 : (x => x && x.best && x.seen ? guessTxt(x, "0/3").trimStart() : `<span class="sp"${ct(g)}>${esc(g)} 0/3</span>` + guessTxt(x))(guessOf(g)) + repTxt(g));
       { const x = !o && guessOf(g), c = x && x.seen && b.codex.find(c => c.name === x.variant);
         if (c) merged.add(c); }   // its codex line is the row's already
     }

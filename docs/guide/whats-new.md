@@ -18,6 +18,8 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
   With a per-species minimum set, a species worth less says **small** and its name is dimmed and in italics; on a tablet each row puts its count, value and
   distances on a second line under the name instead of wrapping.
   Each species also carries Here's codex marks: 📖 once your codex has it from this body, ✦ / ✪ while it is still new.
+- **Here, a tagged species is one item:** a species your composition scan named, not sampled yet, reads
+  "📖 Bacterium Aurasus - Teal 0/3 5.0M" instead of "Bacterium 0/3" beside it, which wrapped and looked like Bacterium twice.
 - **A carrier jump's stages:** the Carrier tile now shows where a booked jump is: departs in 12:30 (it can still be
   cancelled), **locked in** (the last 10 minutes), **lockdown** (the last 3:20), jumping, then the 5-minute
   **cooldown** before it can jump again, a trip or not. The Quartermaster says when it is locked in, when lockdown
