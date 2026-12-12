@@ -95,6 +95,9 @@ tr.scoopnext td.name::after { content: " ⛽ nearest scoopable"; color: var(--go
 /* a species' colour word in that colour (hereBio().colours), mixed with the text colour so it reads on either theme;
    its own rule, so a row's colour (done green, the bio highlight's purple) never covers it */
 #hereTable .vc { color: color-mix(in srgb, var(--vc) 80%, var(--text)); }
+/* a species under your per-species minimum ("small" after its value): its name dimmed and in italics, the colour's word
+   too, as the map's legend (the author, 2026-12-12); over a highlighted row's colour */
+#hereTable td.bio .sp.small > :is(.lf, .sf), #hereTable td.bio .sp.small .vc { color: var(--muted); font-style: italic; }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) #hereTable .vc { color: color-mix(in srgb, var(--vc) 55%, var(--text)); } }
 #hereTable td.rings { white-space: normal; }   /* "2", "2 mapped", "1 hotspot" stacked: no wider than its heading */
 tr.main td { font-weight: 500; }

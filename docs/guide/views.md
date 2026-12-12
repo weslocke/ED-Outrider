@@ -386,6 +386,9 @@ made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-
 - **One line per genus**, A to Z, each in the map legend's order: the name, 📷, its codex mark, its samples (✓ when
   finished), what it pays. Not started: the genus and its likeliest species, the guess muted ("Bacterium Aurasus? 0/3
   5.0M"); under way: your species with its codex entry from this body ("Stratum Paleas - Green 📖 2/3 6.8M").
+- **Small:** with a per-species minimum set (⚙ Settings → Worth stopping for), a species under it has its name dimmed
+  and in italics and **small** after its value, as on the surface map. It goes by the value before first footfall's ×5,
+  and a species new to your codex is never small while codex finds count.
 - **A finished species** is one line, its codex entry with ✓ where the samples count was, and what it pays
   ("Bacterium Alcyoneum - Red 📷 📖✦ ✓ 8.3M": 📖 logged here, ✦ a new entry, 💰 the codex paid for it). The
   colour's word shows in that colour (Settings → Display can turn that off).

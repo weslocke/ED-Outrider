@@ -22,6 +22,7 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
   "Bacterium Aurasus - Teal 📖 0/3 5.0M" instead of "Bacterium 0/3" beside it, which wrapped and looked like Bacterium twice.
   A finished species has its ✓ in the same place ("Aleoida Arcus - Emerald 📷 📖✦ ✓ 36.3M"): the name, 📷, the codex
   mark, the samples, the value, the same order as the map's legend.
+  A species under your per-species minimum is marked **small** there too, its name dimmed and in italics.
   Each genus now has a line of its own, A to Z, written the same way whether it is a guess ("Bacterium Aurasus? 0/3
   5.0M"), under way ("Stratum Paleas - Green 📖 2/3 6.8M") or finished.
 - **A carrier jump's stages:** the Carrier tile now shows where a booked jump is: departs in 12:30 (it can still be

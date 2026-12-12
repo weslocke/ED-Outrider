@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Here: "small" species as on the map
+The author: Here's Bio column did not mark the species under the per-species minimum as the map's legend does.
+- Each item (finished, under way, a composition scan's, a guess) is `.small` when `speciesIsSmall` (a guess with its
+  codex_new / codex_galaxy_new), with `speciesSmallHtml`'s "small" after its value; page.css dims the name and the
+  colour's word and sets them in italics, over a highlighted row's colour.
+- Tests: smoke "batch_3_page" (`dssSmall`). Docs: views.md, whats-new.md.
+
 ## 2026-12-12 · Here: each item in the map legend's order
 The author preferred the map legend's placement: the name, 📷, then the codex mark, then the samples.
 - Here's Bio items: name, `clCam` 📷, `cxIcons` (📖 with ✦ a new entry or 💰 a voucher, no space: the legend's), then

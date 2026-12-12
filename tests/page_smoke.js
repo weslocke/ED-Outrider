@@ -1393,6 +1393,11 @@ const releasePayloads = async () => {
         hereData = Object.assign({}, hd, {bodies: [dssB], tree: null}); renderHere();
         const dcell = document.querySelector('#hereRows tr[data-body="Fake 5"] td.bio');
         o.dssLines = dcell ? [...dcell.querySelectorAll(":scope > .bl")].map(noSf) : null;
+        // under a per-species minimum, an item is "small" as in the map's legend (the author, 2026-12-12): its name dimmed and
+        // in italics (.small), "small" after its value; bonus-free, never one new to your codex while codex finds count
+        const minK = bioSpeciesMinCfg, cxK = codexNewCounts; bioSpeciesMinCfg = 2000000; codexNewCounts = () => true; renderHere();
+        o.dssSmall = [...document.querySelectorAll('#hereRows tr[data-body="Fake 5"] td.bio > .bl > .sp')].map(e => [e.classList.contains("small"), e.textContent.trim().endsWith("small")]);
+        bioSpeciesMinCfg = minK; codexNewCounts = cxK; renderHere();
         o.seenOne = srow ? [srow.querySelectorAll("td.bio .sp").length, !!seenSp && seenSp.textContent.includes(" 0/3 "), srow.textContent.includes("Bacterium 0/3")] : null;
         // 📷 beside a species whose colour your codex folders have a picture of (the author, 2026-10-26): a finished
         // one, a run under way and a composition scan's codex line; none without
@@ -1555,7 +1560,7 @@ const releasePayloads = async () => {
     fast(); w.fetch = realFetch;
     w.eval("search = null; searchWant = 0; searchRefused = false; render()");
     w.speak = realSpeak; w.play = realPlay;
-    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, runOne: ["Stratum Paleas - Teal 📖✦ 1/3 1.4M", 1], here: true, seenMark: [true, 1, true], dssLines: ["Bacterium Aurasus? 0/3 5.0M", "Frutexa Acus? 0/3 38.9M", "Stratum Excutitus? ✪ Green 0/3 12.2M", "Tussock Ignis? 0/3 9.2M"], seenOne: [1, true, false], ownPic: [true, false, true], doneTick: ["Bacterium Aurasus - Green 📷 📖💰 ✓ 1.0M", "Bacterium Aurasus - Green 📷 ✓ 1.0M"], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
+    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, runOne: ["Stratum Paleas - Teal 📖✦ 1/3 1.4M", 1], here: true, seenMark: [true, 1, true], dssLines: ["Bacterium Aurasus? 0/3 5.0M", "Frutexa Acus? 0/3 38.9M", "Stratum Excutitus? ✪ Green 0/3 12.2M", "Tussock Ignis? 0/3 9.2M"], dssSmall: [[true, true], [false, false], [false, false], [true, true]], seenOne: [1, true, false], ownPic: [true, false, true], doneTick: ["Bacterium Aurasus - Green 📷 📖💰 ✓ 1.0M", "Bacterium Aurasus - Green 📷 ✓ 1.0M"], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
                   streak: 2, nulls: ["{}", "ts"], impNull: "bioSort", saved: true, dock: "2026-01-01T01:00:00Z", hlRender: true, more: true};
     const want2 = {onbody: true, here: true, logError: null};
     const goodH = JSON.stringify(out) === JSON.stringify(want) && JSON.stringify(out2) === JSON.stringify(want2)
