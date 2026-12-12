@@ -375,8 +375,7 @@ made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-
   Informem 11 of 14, Acies 3 of 14". Bodies like it means the same class and atmosphere, within the same 25 K, and in
   the same region once you have 5 such runs there.
 - **Until you know better** the guess stays the likeliest by value. A composition scan of a plant, from the ship as
-  well as on foot, logs it in your codex ("📖 Bacterium Vesicula - Red"). That species, its colour and what it pays
-  replace the guess at once, with the genus's samples in the same item ("Bacterium Vesicula - Red 📖 0/3 1.0M").
+  well as on foot, logs it in your codex (📖). That species, its colour and what it pays replace the guess at once, with the genus's samples in the same item ("Bacterium Vesicula - Red 📖 0/3 1.0M").
 - **A genus's tooltip** gives its colony distance.
 - **✪** on a bio line (✦: this region only) says a species that could be there is new to your codex; hover it for
   which. Before the DSS the table and the body's hover mark each possible genus the same way.

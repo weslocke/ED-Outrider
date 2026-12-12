@@ -2077,6 +2077,23 @@ brief's "biology on A 1, up to …" and the approach card keep the body's whole 
 its own key for that case, `bio_done_enough` (the author's idea: "nothing worth staying for, let's head on"): said when
 no species worth sampling and no unidentified signal is left but small ones are (page.js `bioLeftParts`); with nothing
 at all left it stays `bio_done_last`, with anything worth it `bio_done_more`.
+- **Shown, not hidden (2026-12-12).** The surface legend and Here's Bio column mark a species under the minimum
+  "small", its name dimmed and in italics (`speciesIsSmall` / `speciesSmallHtml`, page.css `.lg-row.small`, Here's
+  `.sp.small`), by `bioCounting`'s rule: the bonus-free value, never one new to your codex while codex finds count
+  (a guess's `codex_new` / `codex_galaxy_new`; a species already sampled or tagged has its entry). A value of 0 or
+  unknown is never small. The legend shows a value only with the body's data (obData), which gives the ×5: a tagged
+  species' value comes from the server (`bio_tags_here`'s `value`, ×1), a sampled one's from the body's organics.
+
+### One way to write a species (2026-12-12)
+The author asked for the same form in the surface legend and in Here's Bio column, the legend's order winning: the
+name (its colour as the game names it), 📷 (your own pictures), the codex mark (📖 logged on this body, with ✦ a new
+entry or 💰 a voucher; for a species not logged yet, `codexMark`'s ✦ / ✪ and the colour to look for), then the
+samples ("2/3", "0/3", ✓ when done, "lost ✗"), then the value and "small". Here gives each genus a line of its own,
+A to Z (`lines`, `.bl`): its items had run together and wrapped anywhere, one genus' count and its codex line
+reading as the species twice. A run under way and a composition scan's species take their codex entry into the item
+(`codexOf`), as a finished one did. A guess keeps its "?" and the species muted. On the tablet the legend's row puts
+everything after the name and its marks on a second line (`lgDt`, tablet.css `.lg-dt`; `lead` drops a "· " that would
+start it): "two lines over wrapping".
 
 ### The Map's Galaxy mode (issue #30, 2026-12-11)
 AivarasAK asked for a galaxy map with a heat map of visited systems. Everyone's travels would need the whole EDDN

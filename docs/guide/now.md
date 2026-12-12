@@ -263,8 +263,8 @@ A faint line under the markers is **your trail** on this body this visit: drivin
 
 At the top of the legend, the biology on this body you have not sampled yet.
 
-- **Each genus the DSS found** that you have not started, with its likely species and value ("Stratum · likely
-  Tectonicas · 19.0M").
+- **Each genus the DSS found** that you have not started, with its likely species and value ("Stratum likely
+  Tectonicas · 19.0M"), and ✦ / ✪ with the colour to look for while it is new to your codex.
 - **Lost:** one whose samples were lost with the ship ("lost ✗ · sample again").
 - **Before the DSS:** how many signals there are and what they could be.
 - **Leaving the list:** each leaves it once you have identified it: tagged with the composition scanner (it moves to
@@ -296,8 +296,8 @@ mark in a column on the left (the species' colour, U1, L3, H) and its details mu
   you are sampling it and once it is done, as the Unscanned rows do.
 - **Small:** with a per-species minimum set (⚙ Settings → Worth stopping for → "skip a species worth under"), a
   species under it says **small** after its value and its name is dimmed and in italics, on the Samples, Tagged and
-  Unscanned rows. As the minimum itself, it goes by
-  the value before first footfall's ×5, and a species new to your codex is never small while codex finds count.
+  Unscanned rows. As the minimum itself, it goes by the value before first footfall's ×5, and a species new to your
+  codex is never small while codex finds count.
 - **Codex:** after a species' name, 📖 when your codex has it from this body (📖✦ a new entry, 📖💰 a voucher), and on
   the Unscanned rows ✦ (new to your codex in this region) or ✪ (new anywhere) with the colour to look for, as Here
   marks them.

@@ -2,6 +2,12 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Docs: today's species work brought together
+- whats-new.md: the surface legend's and Here's changes as two bullets. DESIGN_NOTES: "Shown, not hidden" under the
+  per-species minimum, and "One way to write a species". AGENT_GUIDE: the legend's and Here's helpers (`lgDt`,
+  `legendCodexHtml`, `sampleValue`, `speciesIsSmall`, `cxIcons`, `smCls`). views.md / now.md: a stale example, the
+  Unscanned rows' codex mark, a wrapped paragraph.
+
 ## 2026-12-12 · Here: "small" species as on the map
 The author: Here's Bio column did not mark the species under the per-species minimum as the map's legend does.
 - Each item (finished, under way, a composition scan's, a guess) is `.small` when `speciesIsSmall` (a guess with its

@@ -13,18 +13,16 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 ## Next release · not released yet
 
-- **Sample values on the surface map:** the legend's Samples and Tagged rows now show what each species pays (with first
-  footfall's ×5), while you sample it and once it is done.
-  With a per-species minimum set, a species worth less says **small** and its name is dimmed and in italics; on a tablet each row puts its count, value and
-  distances on a second line under the name instead of wrapping.
-  Each species also carries Here's codex marks: 📖 once your codex has it from this body, ✦ / ✪ while it is still new.
-- **Here, a tagged species is one item:** a species your composition scan named, not sampled yet, reads
-  "Bacterium Aurasus - Teal 📖 0/3 5.0M" instead of "Bacterium 0/3" beside it, which wrapped and looked like Bacterium twice.
-  A finished species has its ✓ in the same place ("Aleoida Arcus - Emerald 📷 📖✦ ✓ 36.3M"): the name, 📷, the codex
-  mark, the samples, the value, the same order as the map's legend.
-  A species under your per-species minimum is marked **small** there too, its name dimmed and in italics.
-  Each genus now has a line of its own, A to Z, written the same way whether it is a guess ("Bacterium Aurasus? 0/3
-  5.0M"), under way ("Stratum Paleas - Green 📖 2/3 6.8M") or finished.
+- **The surface map's species:** the legend's Samples and Tagged rows show what each species pays (with first
+  footfall's ×5), while you sample it and once it is done. Each carries its codex mark: 📖 once your codex has it from
+  this body (✦ a new entry, 💰 a voucher), ✦ / ✪ and the colour to look for while it is still new. With a per-species
+  minimum set (Settings → Worth stopping for), a species worth less says **small**, its name dimmed and in italics. On
+  a tablet each row puts its count, value and distances on a second line under the name instead of wrapping.
+- **Here's Bio column, tidied:** each genus has a line of its own, A to Z, written as the map's legend writes it: the
+  name, 📷, the codex mark, the samples (✓ when finished), the value. A guess: "Bacterium Aurasus? 0/3 5.0M"; a
+  species your composition scan named: "Bacterium Aurasus - Teal 📖 0/3 5.0M" (it used to sit apart from "Bacterium
+  0/3" and read as Bacterium twice); under way: "Stratum Paleas - Green 📖 2/3 6.8M"; finished: "Aleoida Arcus -
+  Emerald 📷 📖✦ ✓ 36.3M". A species under your per-species minimum is marked **small** there too.
 - **A carrier jump's stages:** the Carrier tile now shows where a booked jump is: departs in 12:30 (it can still be
   cancelled), **locked in** (the last 10 minutes), **lockdown** (the last 3:20), jumping, then the 5-minute
   **cooldown** before it can jump again, a trip or not. The Quartermaster says when it is locked in, when lockdown
