@@ -1398,6 +1398,30 @@ const releasePayloads = async () => {
         const minK = bioSpeciesMinCfg, cxK = codexNewCounts; bioSpeciesMinCfg = 2000000; codexNewCounts = () => true; renderHere();
         o.dssSmall = [...document.querySelectorAll('#hereRows tr[data-body="Fake 5"] td.bio > .bl > .sp')].map(e => [e.classList.contains("small"), e.textContent.trim().endsWith("small")]);
         bioSpeciesMinCfg = minK; codexNewCounts = cxK; renderHere();
+        // review round 13: T the key's "?" for the guess items; U a composition scan's item in a compact table reads its
+        // genus; V a species not named "Genus Epithet" whole; W its codex row matched by code in another language;
+        // #33 reported species and the unknown signals on lines of their own
+        { const r = {}, keyQ = () => [...document.querySelectorAll("#hereLegend .lgi")].some(e => e.textContent === "?");
+          r.T = keyQ();
+          const deB = Object.assign({}, fake, {name: "Fake 6", genera: ["Bacterium"], organics: [],
+            bio_guess: [{genus: "Bacterium", best: "Bacterium Vesicula", species: ["Bacterium Vesicula"], value: 1000000, seen: true,
+                         variants: ["Bacterium Vesicula - Red"], variant: "Bacterium Vesicula - Red", variant_code: "$Codex_Ent_Bacterial_12_Red_Name;"}],
+            codex: [{name: "Bakterium Vesicula - Rot", code: "$Codex_Ent_Bacterial_12_Red_Name;", new: true}]});
+          const vB = Object.assign({}, fake, {name: "Fake 7", genera: ["Brain Trees", "Bacterium"], organics: [], codex: [], value_parts: {bio_factor: 1},
+            bio_guess: [{genus: "Brain Trees", best: "Roseum Brain Tree", species: ["Roseum Brain Tree"], value: 1593700},
+                        {genus: "Bacterium", best: "Bacterium Aurasus", species: ["Bacterium Aurasus"], value: 1000000}]});
+          const repB = Object.assign({}, fake, {name: "Fake 8", bio: 3, genera: [], bio_guess: [], codex: [],
+            organics: [{genus: "Osseus", species: "Osseus Discus", samples: 1, done: false, lost: false, value: 1000000}],
+            reported: [{genus: "Stratum", species: "Stratum Tectonicas", value: 19010800}]});
+          hereData = Object.assign({}, hd, {bodies: [deB, vB, repB], tree: null}); renderHere();
+          const cell = n => document.querySelector('#hereRows tr[data-body="' + n + '"] td.bio');
+          const de = cell("Fake 6"), seen6 = de && de.querySelector(".sp.seen");
+          r.U = seen6 ? seen6.querySelector(".sf").textContent : null;
+          r.W = de ? [(de.textContent.match(/📖/g) || []).length, !!seen6 && /📖✦/.test(seen6.textContent)] : null;
+          r.V = cell("Fake 7") ? [...cell("Fake 7").querySelectorAll(":scope > .bl")].map(noSf) : null;
+          const rp = cell("Fake 8") && cell("Fake 8").querySelector(".sp.rep");
+          r["33"] = !!rp && !!rp.nextElementSibling && rp.nextElementSibling.tagName === "BR";
+          o.review13 = r; }
         o.seenOne = srow ? [srow.querySelectorAll("td.bio .sp").length, !!seenSp && seenSp.textContent.includes(" 0/3 "), srow.textContent.includes("Bacterium 0/3")] : null;
         // 📷 beside a species whose colour your codex folders have a picture of (the author, 2026-10-26): a finished
         // one, a run under way and a composition scan's codex line; none without
@@ -1560,7 +1584,7 @@ const releasePayloads = async () => {
     fast(); w.fetch = realFetch;
     w.eval("search = null; searchWant = 0; searchRefused = false; render()");
     w.speak = realSpeak; w.play = realPlay;
-    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, runOne: ["Stratum Paleas - Teal 📖✦ 1/3 1.4M", 1], here: true, seenMark: [true, 1, true], dssLines: ["Bacterium Aurasus? 0/3 5.0M", "Frutexa Acus? 0/3 38.9M", "Stratum Excutitus? ✪ Green 0/3 12.2M", "Tussock Ignis? 0/3 9.2M"], dssSmall: [[true, true], [false, false], [false, false], [true, true]], seenOne: [1, true, false], ownPic: [true, false, true], doneTick: ["Bacterium Aurasus - Green 📷 📖💰 ✓ 1.0M", "Bacterium Aurasus - Green 📷 ✓ 1.0M"], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
+    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, runOne: ["Stratum Paleas - Teal 📖✦ 1/3 1.4M", 1], here: true, seenMark: [true, 1, true], dssLines: ["Bacterium Aurasus? 0/3 5.0M", "Frutexa Acus? 0/3 38.9M", "Stratum Excutitus? ✪ Green 0/3 12.2M", "Tussock Ignis? 0/3 9.2M"], dssSmall: [[true, true], [false, false], [false, false], [true, true]], review13: {T: true, U: "Bacterium", W: [1, true], V: ["Bacterium Aurasus? 0/3 1.0M", "Roseum Brain Tree? 0/3 1.6M"], "33": true}, seenOne: [1, true, false], ownPic: [true, false, true], doneTick: ["Bacterium Aurasus - Green 📷 📖💰 ✓ 1.0M", "Bacterium Aurasus - Green 📷 ✓ 1.0M"], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
                   streak: 2, nulls: ["{}", "ts"], impNull: "bioSort", saved: true, dock: "2026-01-01T01:00:00Z", hlRender: true, more: true};
     const want2 = {onbody: true, here: true, logError: null};
     const goodH = JSON.stringify(out) === JSON.stringify(want) && JSON.stringify(out2) === JSON.stringify(want2)

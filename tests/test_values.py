@@ -862,6 +862,23 @@ class SampleSpacing(unittest.TestCase):
         self.organic("2026-01-01T00:20:00Z", "Log")
         self.assertEqual([r[0] for r in self.db.execute("SELECT name FROM bio_tags")], ["Roseum Brain Tree"])
 
+    def test_tag_priced_in_another_language(self):
+        """Review round 13 Q: a German game's tag ("Bakterium Acies") was priced by its localised name, which prices
+        nothing, so its legend row had no value and no "small". By its code: the rules' English name."""
+        import outrider.bio
+        if not outrider.bio.load_rules():
+            self.skipTest("no bio_rules.json")
+        self.j.handle({"event": "Scan", "timestamp": "2026-01-01T00:05:00Z", "BodyName": "Sys 4", "BodyID": 4,
+                       "StarSystem": "Sys", "SystemAddress": 1, "PlanetClass": "Rocky body", "Landable": True,
+                       "MassEM": 0.1, "ScanType": "Detailed", "WasDiscovered": False, "WasMapped": False})
+        self.at("2026-01-01T00:10:00Z", 0.0, 0.03)
+        self.codex("2026-01-01T00:10:00Z", variant="$Codex_Ent_Bacterial_04_Antimony_Name;", name="Bakterium Acies - Türkis")
+        h = {"system": 1, "body_id": 4, "lat": 0.0, "lon": 0.0, "radius": 1_000_000, "heading": 0}
+        [t] = self.state.bio_tags_here(h)
+        self.assertEqual((t["species"], t["genus"], t["value"]),
+                         ("Bakterium Acies", "Bacterium", outrider.bio.species_value("Bacterium Acies")))
+        self.assertTrue(t["value"])
+
     def test_tag_needs_a_position_of_that_moment(self):
         self.at("2026-01-02T00:00:00Z", 0.0, 0.0)                        # today's reading...
         self.codex("2026-01-01T00:10:00Z")                               # ...is not where yesterday's tag was made

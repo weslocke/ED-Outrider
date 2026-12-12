@@ -1271,7 +1271,8 @@ details.speechlog { margin-top: 12px; } details.speechlog summary { cursor: poin
 .smap-legend .lg-row { margin: .15em 0; display: grid; grid-template-columns: 2.1em minmax(0, 1fr); column-gap: .3em; align-items: baseline; }
 .smap-legend .lg-mk { text-align: center; } .smap-legend .lg-mk .tg { min-width: 0; color: var(--accent); }
 .smap-legend .lg-mk .sw { margin-right: 0; }
-.smap-legend .lg-nw, .smap-legend .lg-tx > .unk { white-space: nowrap; }   /* a fact wraps whole, never mid-way */
+/* a fact wraps whole, never mid-way; in a row's details (.lg-dt, the tablet's second line) too (review round 13 R) */
+.smap-legend .lg-nw, .smap-legend .lg-tx > .unk, .smap-legend .lg-dt > .unk { white-space: nowrap; }
 .smap-legend .lg-slot { font-size: .88em; }
 #nowView .now-warn .nowsell { color: var(--muted); } #nowView .now-warn .nowsell b { color: var(--text); }
 .smap-legend .lg-bio.faint { opacity: .6; }

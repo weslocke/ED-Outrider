@@ -1605,6 +1605,9 @@ async function loadOnBody() {
   obData = got;
   if (obData && obData.error) obKey = null;
   renderOnBody();
+  // the surface map's legend reads obData too (each species' value, "small", its codex marks): drawn again now, not
+  // only at the next payload (review round 13 S: the Overview's copy lagged a payload behind)
+  if (!(obData && obData.error)) { if (view === "now") renderNow(); else renderSurface(); }
 }
 // sample spacing: how far to walk before the next sample of this species counts as a new colony
 // a run in progress on another body: the first Log of a new species here discards it. Only at 2 of 3, or a run worth
@@ -2436,6 +2439,19 @@ const sampleValue = (b, body) => body ? ((sampleOrganic(b, body) || {}).value ||
 function sampleValueHtml(b, body) {
   const v = sampleValue(b, body);
   return v ? ` <span class="unk lg-nw"><span class="lg-sep">· </span>${credits(v * bioFactor(body))}</span>${speciesSmallHtml(v)}` : "";
+}
+// a species' name after its genus ("Bacterium Aurasus" -> "Aurasus"), or the whole name when it does not start with
+// the genus (the server's short_species: "Roseum Brain Tree", "Luteolum Anemone", "Bark Mound" stay whole; review
+// round 13 V: the first word was cut off, "Brain Trees Brain Tree?")
+function shortSpecies(name, genus) {
+  name = String(name || "");
+  return genus && name.startsWith(genus + " ") ? name.slice(genus.length + 1) : name;
+}
+// Here's not-started guess: the genus and its likeliest species' muted epithet with "?" ("Bacterium Aurasus?"), or the
+// species whole when its name does not start with the genus ("Roseum Brain Tree?", not "Brain Trees Brain Tree?")
+function guessName(genus, best) {
+  const ep = shortSpecies(best, genus);
+  return ep !== String(best || "") ? `${esc(genus)} <span class="unk">${esc(ep)}?</span>` : `<span class="unk">${esc(ep)}?</span>`;
 }
 // a species worth less than your per-species minimum (issue #31's Settings → Worth stopping for, when set): "small"
 // after its value (the author, 2026-12-12), the level in its hover. By bioCounting's rule: its bonus-free value, and
@@ -6252,12 +6268,15 @@ function renderHere() {
     // under your per-species minimum: the item's name dimmed and in italics, "small" after its value, as the map's legend
     // (the author, 2026-12-12; speciesIsSmall's rule: bonus-free, never one new to your codex while codex finds count)
     const smCls = (v, codexNew) => speciesIsSmall(v, codexNew) ? " small" : "";
+    // a composition scan's codex row on this body: by its English name, else by its code (review round 13 W: a game in
+    // another language, or no colour tables, never matched by name, so the entry showed twice)
+    const seenCx = x => b.codex.find(c => c.name === x.variant || (x.variant_code && c.code === x.variant_code));
     const guessTxt = (x, n = "") => !x || !x.best ? "" : x.seen
       // your codex entry on this body names it (a composition scan, the ship's too: the author, 2026-10-23): no guess
-      ? ` <span class="sp seen${smCls(x.value)}" title="your codex entry on this body: ${esc(x.variant || x.best)} (a composition scan)${n && colonyM(x.genus) ? ` · samples ${colonyM(x.genus)} m apart` : ""}"${spPicData("", "", x.variant || x.best)}>${dual(colourName(x.variant || x.best), esc(x.best.split(" ").slice(1).join(" ")), {title: false})}` +
+      ? ` <span class="sp seen${smCls(x.value)}" title="your codex entry on this body: ${esc(x.variant || x.best)} (a composition scan)${n && colonyM(x.genus) ? ` · samples ${colonyM(x.genus)} m apart` : ""}"${spPicData("", "", x.variant || x.best)}>${dual(colourName(x.variant || x.best), esc(n ? x.genus : shortSpecies(x.best, x.genus)), {title: false})}` +
         // its codex line is merged into the row: its marks with it (💰 a voucher, ✦ new: review 2026-10-23 M3)
-        `${(c => c ? clCam(c.own_pic) + cxIcons(c) : " 📖")(b.codex.find(c => c.name === x.variant))}${n ? ` ${n}` : ""} <span class="unk">${credits(x.value * f)}</span>${speciesSmallHtml(x.value)}</span>`
-      : ` <span class="unk" title="likeliest by value: ${esc(x.species.join(" / ") + historyTip(x))}"${spPicData("", "", x.best)}>(${esc(x.best.split(" ").slice(1).join(" "))}? ${credits(x.value * f)})</span>` + codexMark(x, h.region);
+        `${(c => c ? clCam(c.own_pic) + cxIcons(c) : " 📖")(seenCx(x))}${n ? ` ${n}` : ""} <span class="unk">${credits(x.value * f)}</span>${speciesSmallHtml(x.value)}</span>`
+      : ` <span class="unk" title="likeliest by value: ${esc(x.species.join(" / ") + historyTip(x))}"${spPicData("", "", x.best)}>(${esc(shortSpecies(x.best, x.genus))}? ${credits(x.value * f)})</span>` + codexMark(x, h.region);
     // S23: the species commanders' uploads reported to Spansh here, with the colour they reported: facts, beside the guess
     const rep = b.reported || [], repShown = new Set();
     const repTxt = g => rep.filter(x => g === null ? !repShown.has(x) : x.genus === g).map(x => { repShown.add(x);
@@ -6297,9 +6316,9 @@ function renderHere() {
                  : (x => x && x.best && x.seen ? guessTxt(x, "0/3").trimStart()
                    // not started: the genus and the likeliest species ("Bacterium Aurasus? 0/3 ✪ Green 5.0M"), the guess muted
                    : x && x.best ? `<span class="sp guess${smCls(x.value, x.codex_new || x.codex_galaxy_new)}" title="likeliest by value: ${esc(x.species.join(" / ") + colonyTxt(g) + historyTip(x))}"${spPicData("", "", x.best)}>` +
-                     `${dual(`${esc(g)} <span class="unk">${esc(x.best.split(" ").slice(1).join(" "))}?</span>`, esc(g), {title: false})}${codexMark(x, h.region)} 0/3 <span class="unk">${credits(x.value * f)}</span>${speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new)}</span>`
+                     `${dual(guessName(g, x.best), esc(g), {title: false})}${codexMark(x, h.region)} 0/3 <span class="unk">${credits(x.value * f)}</span>${speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new)}</span>`
                    : `<span class="sp"${ct(g)}>${esc(g)} 0/3</span>`)(guessOf(g)) + repTxt(g));
-      { const x = !o && guessOf(g), c = x && x.seen && b.codex.find(c => c.name === x.variant);
+      { const x = !o && guessOf(g), c = x && x.seen && seenCx(x);
         if (c) merged.add(c); }   // its codex line is the row's already
     }
     lines.sort((x, y) => x.g.localeCompare(y.g));
@@ -6316,7 +6335,8 @@ function renderHere() {
       // what they could be, without "or" between each: the count already says how many of them are there
       const range = opt ? ` · ${credits(opt.low * f)}–${credits(opt.high * f)}` : "", colon = gl.length ? ":" : "";
       const unkShort = (bioGenera(b).length ? `+${unk.n} sig` : `${unk.n} sig, no DSS`) + range + colon;
-      bio.push((bio.length && !lined ? "<br>" : "") + `<span class="unk">${dual(unk.label + range + colon, unkShort)}</span>` + (gl.length
+      // after the lines a <br> only when reported species follow them inline (review round 13 #33: they ran together)
+      bio.push((bio.length && (!lined || repRest) ? "<br>" : "") + `<span class="unk">${dual(unk.label + range + colon, unkShort)}</span>` + (gl.length
         ? `<br>${opt ? "" : `<span class="unk">${dual("likely: ", "", {title: false})}</span>`}${gl.map(x => `<span class="sp" title="${esc(x.species.join(" / ") + historyTip(x))}">${esc(x.genus)} <span class="unk">≤${credits((x.value || 0) * f)}</span>${codexMark(x, h.region)}</span>`).join("")}` : ""));
     }
     // the codex name ("Bacterium Volu - Gold") repeats the run's species: a compact table shows only 📖 and its mark
@@ -6396,7 +6416,8 @@ const HERE_LEGEND = [
   [q => q(".sp.part"), "1/3", "samples of a species taken"],
   [(q, s, has) => has(".sp.done", "✓"), "✓", "species analysed"],
   [q => q(".sp.lost"), "✗", "samples lost with the ship: sample again"],
-  [q => q('span.unk[title^="likeliest by value"]'), "?", "the likeliest species, not yet known"],
+  // a not-started guess (.sp.guess) or a run's priced guess (review round 13 T: the guess item lost the span.unk form)
+  [q => q('.sp.guess, span.unk[title^="likeliest by value"]'), "?", "the likeliest species, not yet known"],
   [q => q(".sp.rep"), "👥", "species reported to Spansh by other commanders"],
   [(q, s, has) => has("td.bio .sp", "≤"), "≤", "the most the likely species could pay"],
   [q => q(".cxgal:not(.cxtype):not(.cxgeo)"), `<span class="cxnew cxgal">✪</span>`, "new to your codex anywhere"],

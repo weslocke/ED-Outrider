@@ -2,6 +2,23 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Fix: the legend and Here's species in other languages and names (review round 13 Q, R, S, T, U, V, W, #33)
+- Q: a tag was priced by its localised name, so a German game's Tagged row had no value and no "small" (and the genus
+  "Bakterium"). bio_tags_here finds the species by its code first (`species_of_entry`).
+- R: the legend's facts moved into `.lg-dt` left the "never wrap mid-way" rule: page.css adds `.lg-dt > .unk`.
+- S: the Overview's surface legend waited a payload for the body's data: loadOnBody redraws the map when it lands.
+- T: Here's key lost its "?" (the guess items are `.sp.guess` now).
+- U: a composition scan's item read only its epithet in a compact table: its genus now.
+- V: a species not named "Genus Epithet" read "Brain Trees Brain Tree?": `shortSpecies` / `guessName` keep it whole
+  ("Roseum Brain Tree?").
+- W: a composition scan's codex row was matched by its English name only, so in another language (or without the
+  colour tables) the entry showed twice and the item lost its marks. codex_species_seen sends the entry's code
+  (`variant_code`), and Here matches by it too (`seenCx`).
+- #33: reported species and "N more signals" ran together after the genus lines: a `<br>` between them again.
+- Tests: test_values `test_tag_priced_in_another_language`, test_tablet `test_review_13_css`, test_checklist (the code
+  in codex_species_seen and with_codex_species), page unit "round 13 S" and "round 13 V", smoke "batch 3 page"
+  `review13` (T, U, V, W, #33). Each failed without its fix. Docs: AGENT_GUIDE.
+
 ## 2026-12-12 · Fix: Galaxy and the carrier's path kept up to date (review round 13 H, J, K, L, M, N, O, P)
 - H: a jump made while Galaxy was open never got its discovery verdict (the row is sent before its star's scan sets
   it, and nothing sent it again): "by discovery" drew it grey, its card said nothing. `gxKey` adds the newest arrival's

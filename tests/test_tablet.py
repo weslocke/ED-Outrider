@@ -217,6 +217,14 @@ class Tablet(unittest.TestCase):
         self.assertIn("#sBodyPanel h3 { position: static; }", page)
         self.assertIn('tr.scoopnext.nextstop td.name::after { content: " ⚑ next stop · ⛽ nearest scoopable"; }', page)
 
+    def test_review_13_css(self):
+        """Review round 13 R: the legend's facts moved into .lg-dt (the tablet's second line) left the "never wrap
+        mid-way" rule, which matched only the .lg-tx's own children."""
+        with open(os.path.join(ed_outrider.STATIC_DIR, "page.css"), encoding="utf-8") as f:
+            page = f.read()
+        rule = re.search(r"([^{}]*)\{ white-space: nowrap; \}", page[page.index(".smap-legend .lg-nw"):]).group(1)
+        self.assertIn(".smap-legend .lg-dt > .unk", rule)
+
     def test_map_pill_reads_in_every_theme(self):
         """Now's Map pill on the tablet (Kurbo26, 2026-10-16: cyan on cyan in the Elite theme): its colours are solid in
         every theme and its text reads on it (WCAG 4.5:1). It swaps the selected page's colours unless a theme sets

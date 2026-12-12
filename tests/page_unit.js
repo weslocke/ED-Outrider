@@ -1071,6 +1071,13 @@ t("galaxy: your carrier's path: its jumps numbered, the Path setting, Show, its 
   assert.ok(out.seen.includes("Blue: found here, with no booking in your journals") && !out.seen.includes("ly jump"), out.seen);
   assert.ok(out.start.includes("Blue: first seen here in your journals"), out.start);
 });
+t("round 13 V: shortSpecies / guessName: the epithet after its genus, else the species whole", () => {
+  eq(`[shortSpecies("Bacterium Aurasus", "Bacterium"), shortSpecies("Roseum Brain Tree", "Brain Trees"), shortSpecies("Bark Mound", "Bark Mounds"),
+       shortSpecies("Luteolum Anemone", "Anemone"), shortSpecies(null, "Bacterium"), shortSpecies("Bacterium", "Bacterium")]`,
+     ["Aurasus", "Roseum Brain Tree", "Bark Mound", "Luteolum Anemone", "", "Bacterium"]);
+  eq(`[guessName("Bacterium", "Bacterium Aurasus"), guessName("Brain Trees", "Roseum Brain Tree")]`,
+     ['Bacterium <span class="unk">Aurasus?</span>', '<span class="unk">Roseum Brain Tree?</span>']);
+});
 t("round 13 X: the Local Map's label plate, baseline and nudge step grow with the text size", () => {
   const out = JSON.parse(ev(`(() => { const was = localStorage.getItem("textScale"), o = {};
     try { for (const v of [1, 1.5, 0.8]) { localStorage.setItem("textScale", JSON.stringify(v)); o[v] = mapLabelBox(); } }
@@ -1241,6 +1248,21 @@ later.push(["round 13 J: the regions' answer redraws the Map in Galaxy mode (it 
     } finally { view = was.view; mapMode = was.mapMode; drawMap = was.drawMap; window.fetch = was.fetch; hwyRegionsSet = was.set;
                 drawHwyMap = was.hwy; clDrawMap = was.cl; Object.assign(RG, was.rg); } })()`));
   assert.deepStrictEqual(out, {draws: 1, loaded: true});
+}]);
+later.push(["round 13 S: the body's data landing redraws the surface map (its legend reads it), not only the strip", async () => {
+  const out = JSON.parse(await ev(`(async () => {
+    const was = {view, data, api: apiJson, rs: renderSurface, rn: renderNow, rob: renderOnBody, obData, obKey}, calls = [];
+    try {
+      view = "here"; data = {scan_version: 7, on_body: {system: "5"}}; obKey = null;
+      apiJson = async () => ({bodies: []}); renderSurface = () => calls.push("surface"); renderNow = () => calls.push("now");
+      renderOnBody = () => calls.push("strip");
+      await loadOnBody();
+      view = "now"; obKey = null; await loadOnBody();
+      apiJson = async () => ({error: "down"}); obKey = null; await loadOnBody();   // an error: the strip only
+      return JSON.stringify(calls);
+    } finally { view = was.view; data = was.data; apiJson = was.api; renderSurface = was.rs; renderNow = was.rn;
+                renderOnBody = was.rob; obData = was.obData; obKey = was.obKey; } })()`));
+  assert.deepStrictEqual(out, ["strip", "surface", "strip", "now", "strip"]);
 }]);
 (async () => {
   for (const [name, fn] of later) {

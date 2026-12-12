@@ -7115,30 +7115,32 @@ def with_codex_species(groups, seen):
     """Groups with the species your codex entry on this body names in place of the guess (the author, 2026-10-23: a
     composition scan from the ship logs the codex entry, "Bacterium Vesicula - Red", long before a sample says it, and
     the guess still named another species and colour): that species alone, its value, its colour; `seen` marks it.
-    `seen`: {genus: (species name, codex entry name)} (State.codex_species_seen's, for one body); a genus you sampled
-    there is the caller's to leave out (its run says the species already)."""
+    `seen`: {genus: (species name, codex entry name[, its code])} (State.codex_species_seen's, for one body); a genus
+    you sampled there is the caller's to leave out (its run says the species already). `variant_code`: the entry's code,
+    which finds the body's codex row in any game language (review round 13 W: by the English name, a German game's
+    entry was never matched and showed twice)."""
     out = []
     for g in groups:
         hit = seen.get(g["genus"]) if seen else None
         if not hit:
             out.append(g)
             continue
-        name, entry = hit
+        name, entry, code = (tuple(hit) + (None,))[:3]
         v = outrider.bio.species_value(name) if outrider.bio else None
         cand = [c for c in g.get("species") or [] if (c.get("name") or "").lower() == name.lower()] or [{"name": name, "value": v}]
         out.append(dict(g, best=cand[0]["name"], value=v or g.get("value"), min_value=v or g.get("min_value"), species=cand,
-                        variants=[entry], variant=entry, seen=True, unruled=False))
+                        variants=[entry], variant=entry, variant_code=code, seen=True, unruled=False))
     return out
 
 
 def codex_species_seen(db, id64):
-    """{body_id: {genus: (species, codex entry name in English)}}: the species your organic codex entries in system id64 name,
-    per body (with_codex_species); the latest entry of a genus on a body wins."""
+    """{body_id: {genus: (species, codex entry name in English, its code)}}: the species your organic codex entries in
+    system id64 name, per body (with_codex_species); the latest entry of a genus on a body wins."""
     out = {}
     for r in codex_en(db):   # by the entry's code in any language (review round 9: only English rows counted)
         sp = r["sp"]
         if r["system"] == id64 and r["body_id"] is not None and r["organic"] and sp and sp.get("genus"):
-            out.setdefault(r["body_id"], {})[sp["genus"]] = (sp["name"], r["en"])   # English: what the runs compare (round 10 B3)
+            out.setdefault(r["body_id"], {})[sp["genus"]] = (sp["name"], r["en"], r["code"])   # English: what the runs compare (round 10 B3)
     return out
 
 
@@ -11016,7 +11018,9 @@ class State:
                                  (h["system"], h["body_id"])):
             if any(same(t, r) for r in done):
                 continue
-            sp = outrider.bio.species_by_name(t["name"]) if outrider.bio else None
+            # by its code first, so a game in another language finds it too (review round 13 Q: by the localised name
+            # it found nothing, so the row had no value and no "small")
+            sp = outrider.bio.species_of_entry(t["species"], t["name"]) if outrider.bio else None
             genus = (sp or {}).get("genus") or (t["name"] or "").split(" ")[0] or None
             need = outrider.bio.colony_distance(t["genus"], genus) if outrider.bio else None
             cur = bool(run and same(t, run))
@@ -11031,7 +11035,7 @@ class State:
                         "current": cur, "usable": usable, "code": t["species"], "variant": variant,
                         "variant_code": t["variant"], "own_pic": own_pic(t["species"], t["variant"], variant),
                         # its value (×1), for the legend's row and its "small" (the author, 2026-12-12)
-                        "value": outrider.bio.species_value(t["name"]) if outrider.bio else None})
+                        "value": outrider.bio.species_value((sp or {}).get("name") or t["name"]) if outrider.bio else None})
         return sorted(out, key=lambda t: t["dist"])
 
     # ---- commander, materials, fuel, carrier, current system ----
