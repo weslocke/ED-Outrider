@@ -49,8 +49,13 @@ as places to sell.** Nothing is re-read at the first start.
 - **Skip cheap species** (Zafford's idea, #31): Settings → Worth stopping for → "skip a species worth under" leaves
   species below your level out of what a body is worth, out of Now's next stop and the suggested order, and a body is
   done once only those are left. Off by default. Species you have started or that are new to your codex still count.
-- **The overlay and the voice follow your bio levels:** the bio minimums set in Settings now reach the in-game overlay,
-  the voice's "left behind" answer and the tablets. Before, those used the config file's value only.
+- **The overlay and the voice follow your bio levels:** the bio minimums and **Codex finds count** set in Settings now
+  reach the in-game overlay, the voice's "left behind" answer and the tablets. Before, those used the config file's
+  value only.
+- **Codex finds are never left behind:** Nearby's **Left behind** list and the voice's "what did I leave behind" now
+  keep a body whose likeliest species is new to your codex, whatever it pays, as the leaving warnings always did: ✦
+  new in that region, ✪ new anywhere, and the voice says "new to your codex". Before, a cheap codex find dropped out
+  of both.
 - **"Nothing worth staying for":** finishing the last species worth sampling on a body, with only small ones left, is
   now said in its own words in every voice and personality, so you know to head on.
 - **Colour variants in systems with several stars:** a plant's colour comes from the star that shines brightest on its

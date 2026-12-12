@@ -429,23 +429,27 @@ LEFT_RADIUS = 100
 
 async def left_behind(get, limits=None):
     """The nearest one or two systems within LEFT_RADIUS ly with work worth going back for: bodies not found, planets
-    worth mapping and biology over `limits` (body, bio, species: the server's body_highlight_level, and the bio minimums
-    as the PC page set them, State.bio_levels), what it is worth "up to"."""
+    worth mapping and biology over `limits` (body, bio, species, codex: the server's body_highlight_level, and the bio
+    minimums and Codex finds count as the PC page set them, State.bio_levels / codex_counts), what it is worth "up to".
+    With codex finds counting, a body with a species new to your codex is worth going back for whatever its value, as
+    the leaving warnings judge it, and is said so ("biology on B 1, new to your codex")."""
     d = await tools.call("left_behind", {"radius_ly": LEFT_RADIUS}, get, 500)
     if d.get("error"):
         return d["error"]
-    body_min, bio_min, species_min = (tuple(limits or ()) + (0, 0, 0))[:3]
+    lim = tuple(limits or ())[:4]
+    body_min, bio_min, species_min, codex = lim + (0, 0, 0, True)[len(lim):]   # codex finds count unless told
     said = []
     for x in d.get("systems") or []:
         maps = [m for m in x.get("map") or [] if (m.get("adds") or 0) >= body_min]
-        bio = [b for b in (species_worth(b, species_min) for b in x.get("bio") or [])
-               if b["started"] or (b.get("up_to") or 0) >= bio_min]
+        bio = [b for b in (species_worth(b, species_min, codex) for b in x.get("bio") or [])
+               if b["started"] or (b.get("up_to") or 0) >= bio_min or (codex and b.get("new_to_codex"))]
         unfound = x.get("bodies_not_found") or 0
         if not (maps or bio or unfound):
             continue
         bits = [plural(unfound, "body", "bodies") + " not found" if unfound else "",
                 "map " + ", ".join(m["body"] for m in maps[:3]) if maps else "",
-                "biology on " + ", ".join(b["body"] for b in bio[:3]) if bio else ""]
+                "biology on " + ", ".join(b["body"] + (" (new to your codex)" if codex and b.get("new_to_codex") else "")
+                                          for b in bio[:3]) if bio else ""]
         worth = sum(m.get("adds") or 0 for m in maps) + sum(b.get("up_to") or 0 for b in bio)
         said.append(f"{x['name']}, {ly(x.get('distance_ly'))} light years: " + "; ".join(b for b in bits if b)
                     + (f", worth up to {words_cr(worth)}" if worth else "") + ".")
@@ -456,14 +460,17 @@ async def left_behind(get, limits=None):
     return "Left behind nearby: " + said[0] + (" Then " + said[1] if len(said) > 1 else "")
 
 
-def species_worth(b, species_min):
+def species_worth(b, species_min, codex=True):
     """A left-behind body's bio with the species under `species_min` left out (issue #31): its `up_to` the rest's sum,
-    `started` whether a run is under way there (which always counts). Unchanged at 0, or without the species list."""
+    `started` whether a run is under way there (which always counts). A species new to your codex is never left out
+    while codex finds count (`codex`; the author, 2026-12-12: the voice dropped them), and the body's `new_to_codex`
+    then follows what is kept. Unchanged at 0, or without the species list."""
     b = dict(b, started=bool(b.get("started")))
     if not species_min or "species" not in b:
         return b
-    keep = [s for s in b["species"] if s.get("up_to") is None or s["up_to"] >= species_min]
-    return dict(b, species=keep, up_to=sum(s.get("up_to") or 0 for s in keep))
+    keep = [s for s in b["species"] if s.get("up_to") is None or s["up_to"] >= species_min or (codex and s.get("new_to_codex"))]
+    return dict(b, species=keep, up_to=sum(s.get("up_to") or 0 for s in keep),
+                new_to_codex=any(s.get("new_to_codex") for s in keep))
 
 
 async def fixed_answer(command, get, rows=10, text="", limits=None):

@@ -322,10 +322,15 @@ async def left_behind(get, args, rows):
     xs = []
     for x in d.get("systems") or []:
         # S14: the values /api/left carries per item, passed on (the voice filters them at the server's thresholds)
-        # each species' own value too (issue #31: the voice's per-species minimum), the runs under way named apart
+        # each species' own value too (issue #31: the voice's per-species minimum), the runs under way named apart;
+        # new_to_codex where a species (or the body) is new to your codex here or anywhere, which keeps it under the
+        # levels while codex finds count (the author, 2026-12-12)
+        new = lambda x: bool(x.get("codex_new") or x.get("codex_galaxy"))   # noqa: E731
         bio = [{"body": b.get("body"), "up_to": b.get("value") or 0,
-                **({"species": [{"genus": s.get("genus"), "up_to": s.get("value")} for s in b["left"]]} if b.get("left") else {}),
-                **({"started": b["started"]} if b.get("started") else {})}
+                **({"species": [{"genus": s.get("genus"), "up_to": s.get("value"), **({"new_to_codex": True} if new(s) else {})}
+                                for s in b["left"]]} if b.get("left") else {}),
+                **({"started": b["started"]} if b.get("started") else {}),
+                **({"new_to_codex": True} if new(b) else {})}
                if isinstance(b, dict) else {"body": b, "up_to": 0} for b in x.get("bio") or []]
         maps = [{"body": m.get("body"), "type": m.get("subtype"), "adds": m.get("increment") or 0}
                 for m in x.get("maps") or [] if isinstance(m, dict)]

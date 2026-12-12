@@ -757,6 +757,46 @@ class Batch5(unittest.TestCase):
         self.assertEqual((src["polonium"][0]["body"], src["polonium"][0]["pct"]), ("4", 0.8))
         self.assertEqual(src["arsenic"], [])
 
+    def test_left_behind_marks_codex_finds(self):
+        """The author, 2026-12-12: each species left (and each body) says whether its likeliest species is new to your
+        codex in that system's region (codex_new) or anywhere (codex_galaxy), as the leaving summary judges it, so the
+        page's Left behind and the voice keep a codex find under your levels; a signal never DSS'd is marked too."""
+        self.jump("2026-01-01T00:01:00Z", 2, 30)
+        ev = scan("2026-01-01T00:02:00Z", "S2", 2, 4, "S2 4")[2]
+        ev.update(PlanetClass="High metal content body", MassEM=1.0, Landable=True, Atmosphere="thin carbon dioxide",
+                  AtmosphereType="CarbonDioxide", SurfaceTemperature=180, SurfaceGravity=0.5 * 9.81)
+        self.j.handle(ev)
+        self.j.handle({"event": "SAASignalsFound", "timestamp": "2026-01-01T00:03:00Z", "SystemAddress": 2, "BodyID": 4,
+                       "BodyName": "S2 4", "Signals": [], "Genuses": [{"Genus": "$Codex_Ent_Stratum_Genus_Name;", "Genus_Localised": "Stratum"}]})
+        ev5 = scan("2026-01-01T00:03:30Z", "S2", 2, 5, "S2 5")[2]
+        ev5.update(PlanetClass="Rocky body", MassEM=0.05, Landable=True, Atmosphere="thin carbon dioxide",
+                   AtmosphereType="CarbonDioxide", SurfaceTemperature=170, SurfaceGravity=0.1 * 9.81)
+        self.j.handle(ev5)
+        self.j.handle({"event": "FSSBodySignals", "timestamp": "2026-01-01T00:03:40Z", "SystemAddress": 2, "BodyID": 5,
+                       "BodyName": "S2 5", "Signals": [{"Type": "$SAA_SignalType_Biological;", "Count": 1}]})
+        self.jump("2026-01-01T00:04:00Z", 1, 0)
+        self.db.commit()
+        marks = lambda x: (x["codex_new"], x["codex_galaxy"])   # noqa: E731
+        bio = {b["body"]: b for b in self.state.left_behind(100)["systems"][0]["bio"]}
+        self.assertEqual((marks(bio["4"]), marks(bio["4"]["left"][0])), ((True, True), (True, True)))   # an empty codex
+        self.assertEqual(bio["5"]["genera"], None)                                   # the FSS signal nobody DSS'd
+        self.assertTrue(bio["5"]["left"] and all("codex_new" in u for u in bio["5"]["left"]))
+        # the likeliest Stratum's colours logged in another region: new here, not anywhere
+        rec = json.loads(self.db.execute("SELECT record FROM own_bodies WHERE system=2 AND body_id=4").fetchone()[0])
+        g = ed_outrider.bio_guess(rec, None, ["Stratum"])[1][0]
+        log = lambda region, n: [self.db.execute(   # noqa: E731
+            "INSERT INTO codex (ts, entry_id, name, region, system) VALUES (?, ?, ?, ?, 99)", (f"2026-01-01T00:0{n}:00Z", 1 + i, v, region))
+            for i, v in enumerate(g.get("variants") or [g["best"]])]
+        log("Outer Arm", 5)
+        self.jump("2026-01-01T00:06:00Z", 3, 5)   # a new place: the list is worked out again
+        self.db.commit()
+        four = next(b for b in self.state.left_behind(100)["systems"][0]["bio"] if b["body"] == "4")
+        self.assertEqual(marks(four), (True, False))
+        log("Inner Orion Spur", 7)                # and in S2's own region: nothing new, without moving (the cache's key)
+        self.db.commit()
+        four = next(b for b in self.state.left_behind(100)["systems"][0]["bio"] if b["body"] == "4")
+        self.assertEqual((marks(four), marks(four["left"][0])), ((False, False), (False, False)))
+
 
 class Batch1Alerts(unittest.TestCase):
     """Second review, batch 1: alerts that repeated or said something false."""

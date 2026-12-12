@@ -2,6 +2,23 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Fix: codex finds kept in Left behind and the voice's answer; Codex finds count shared
+- **The bug (the docs sweep):** the voice's "what did I leave behind" (`ask.species_worth`) dropped a species new to
+  your codex under the per-species minimum, and the page's Left behind list (`leftWorth`, the Map's work left) did
+  too, though Settings and the guide promise a codex find is never skipped; neither kept a codex find under the bio
+  minimum, as the leaving warnings do. `/api/left` carried no codex marks to judge by.
+- **Server:** `State.left_behind` marks each species left and each bio body `codex_new` / `codex_galaxy` (the
+  likeliest species and colour, a composition scan's species, as the leaving summary; DSS'd bodies keep their genus
+  price), its cache keyed on the codex too. `codexNewCounts` joins `SHARED_LEVELS` (`set_levels`, a bool or null);
+  `State.codex_counts` (else `[defaults] codex_interesting`) feeds the overlay's three panels and the voice's limits.
+- **Voice:** `tools.left_behind` passes `new_to_codex`; `ask.left_behind` keeps such species and bodies while codex
+  finds count and says "(new to your codex)".
+- **Page:** `leftWorth` keeps them, `leftCodexMark` marks the row ✦ / ✪; `codexNewCounts` follows the PC on a tablet.
+  On the author's data: 20 bodies within 100 ly with a likely codex find under 10M, left out before; no cost (0.14 s).
+- **Tests:** test_state (the marks, the cache), test_panel (shared, the overlay given it), test_ask, test_mcp,
+  page_unit (Left behind); each fails without the fix.
+- **DESIGN_NOTES:** the fix is on "Not yet tried in a live game".
+
 ## 2026-12-12 · The docs sweep and screenshots for 2026.12.12
 - **Guide:** README's At a glance gains "Your whole path" (the Galaxy map); views.md's Map intro names its two modes,
   the Galaxy section has a picture, the Carrier tile says "jumped to X?" and that the stages are spoken; the UC 75%

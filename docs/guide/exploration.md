@@ -161,7 +161,8 @@ not promises. Where they show, and how a finished species looks, is under [Here]
   next stop and the suggested order do not name them, and a body is done once only they are left. A species you have
   started, one the rules cannot price, or one new to your codex (when codex finds count) is never skipped; the leaving
   warnings do not name the skipped ones, and Here and the surface map's legend mark them **small**. The overlay,
-  the voice's answers and the tablets follow the two levels set on the PC's page.
+  the voice's answers and the tablets follow the two levels and **Codex finds count** set on the PC's page, so
+  Left behind and the voice's "what did I leave behind" keep a codex find too.
 
 <a id="-star-and-planet-types-new-to-your-codex"></a>
 

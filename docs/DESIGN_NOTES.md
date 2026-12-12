@@ -2254,6 +2254,9 @@ confirmed while playing. Treat reports about them as likely real.
   carrier's stages from an officer's journal are synthetic only too. (The galaxy map with the carrier path, Show,
   markers and squadron carrier box, the per-species minimum and the species legend / Here changes of the same
   release were tried by the author, 2026-12-12.)
+- Codex finds in Left behind and the voice's "what did I leave behind" (2026-12-12): the marks were checked on a copy
+  of the author's database (20 bodies within 100 ly, none shown before), the list and the spoken answer with fakes
+  only; Codex finds count reaching the overlay from the PC's tick likewise.
 - DSSA carriers as places to sell and "UC 75%" at another player's carrier (issue #28, 2026-12-03): built on
   Hiner399's sale at a DSSA carrier and Pioneer's figure.
 - The launcher on a Python with the system's own Piper (issue #27, Fedora 45's Python 3.15 with python3-piper-tts):

@@ -206,6 +206,21 @@ class Registry(unittest.TestCase):
         self.assertEqual(x["bio"], [{"body": "B 1", "up_to": 19_000_000, "species": [{"genus": "Stratum", "up_to": 19_000_000}]},
                                     {"body": "B 2", "up_to": 0, "started": ["Bacterium"]}])
 
+    def test_left_behind_passes_codex_finds(self):
+        """The author, 2026-12-12: a species (and a body) new to your codex here or anywhere is passed on as
+        new_to_codex, so the voice keeps it under the levels while codex finds count."""
+        left = {"systems": [{"name": "Back", "distance": 4.0, "unfound": 0, "maps_total": 0, "maps": [],
+                             "bio": [{"body": "B 1", "genera": ["Stratum", "Bacterium"], "value": 20_000_000, "codex_new": True,
+                                      "left": [{"genus": "Stratum", "value": 19_000_000, "codex_new": False, "codex_galaxy": False},
+                                               {"genus": "Bacterium", "value": 1_000_000, "codex_new": False, "codex_galaxy": True}]}]}]}
+
+        async def get(path, params):
+            return left
+        x = asyncio.run(tools.call("left_behind", {}, get))["systems"][0]
+        self.assertEqual(x["bio"], [{"body": "B 1", "up_to": 20_000_000, "new_to_codex": True,
+                                     "species": [{"genus": "Stratum", "up_to": 19_000_000},
+                                                 {"genus": "Bacterium", "up_to": 1_000_000, "new_to_codex": True}]}])
+
     def test_lists_are_capped_and_arguments_clamped(self):
         calls = []
         lb = asyncio.run(tools.call("left_behind", {"radius_ly": 9000}, fake_get(calls), rows=10))

@@ -37,9 +37,10 @@ const textScale = () => { const v = store.get("textScale", 1); return TEXT_SCALE
 const tpx = n => Math.round(n * textScale());   // a canvas label's px at this device's text size
 // The warning levels a tablet takes from the PC (the author, 2026-11-09: the unsold levels set on the PC did not reach
 // the Ship page): a desktop page sends them to the server as it saves them (POST api/levels, data.levels), and a tablet
-// uses the server's over its own. Every other setting stays per device. The bio minimums (issue #31) also reach the
-// overlay and the voice's answers on the server (State.bio_levels), which used the config's alone.
-const SHARED_LEVELS = ["unsoldCfg", "fuelJumps", "bioMinCfg", "bioSpeciesMinCfg"];
+// uses the server's over its own. Every other setting stays per device. The bio minimums (issue #31) and Codex finds
+// count (the author, 2026-12-12) also reach the overlay and the voice's answers on the server (State.bio_levels,
+// codex_counts), which used the config's alone.
+const SHARED_LEVELS = ["unsoldCfg", "fuelJumps", "bioMinCfg", "bioSpeciesMinCfg", "codexNewCounts"];
 function shareLevels(body) {
   if (TABLET || typeof fetch !== "function") return;
   fetch("api/levels", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => {});
@@ -3968,9 +3969,10 @@ const speechNames = () => String(store.get("speechNames", null) ?? (data && data
 const outVolume = () => { const raw = store.get("volume", null), v = Number(raw);
   return raw !== null && raw !== "" && isFinite(v) ? Math.min(1, Math.max(0, v / 100)) : 1; };
 const speechSpeed = () => Math.min(2, Math.max(0.5, Number(store.get("speechSpeed", null) ?? (data && data.defaults && data.defaults.speech_speed) ?? 1) || 1));
-// codex finds as a reason to stay (✦): per browser, else [defaults] codex_interesting, else on
+// codex finds as a reason to stay (✦): per browser, else [defaults] codex_interesting, else on; a desktop page shares
+// it (SHARED_LEVELS) with the tablets, the overlay and the voice's answers
 function codexNewCounts() {
-  return !!(store.get("codexNewCounts", null) ?? (data && data.defaults && data.defaults.codex_interesting) ?? true);
+  return !!(sharedLevel("codexNewCounts", () => store.get("codexNewCounts", null)) ?? (data && data.defaults && data.defaults.codex_interesting) ?? true);
 }
 // the "mapped" call-out after each planet's DSS mapping: off unless ticked ([defaults] speak_mapped, or per browser)
 const sayMapped = () => !!(store.get("sayMapped", null) ?? (data && data.defaults && data.defaults.speak_mapped) ?? false);
@@ -7347,13 +7349,20 @@ async function loadLeft() {
 // a Left behind row's mapping and biology over your levels, and what they pay together (the table's Worth, the Map's
 // "work left" colouring)
 function leftWorth(r) {
-  // the per-species minimum first (issue #31): a body's species under it left out of its value, its runs under way kept
-  const min = bioSpeciesMinNow();
+  // the per-species minimum first (issue #31): a body's species under it left out of its value, its runs under way kept.
+  // While codex finds count, a species new to your codex is never left out and keeps its body whatever the value, as
+  // the leaving warnings judge it (the author, 2026-12-12: the list dropped them; /api/left's codex_new, codex_galaxy)
+  const min = bioSpeciesMinNow(), cx = codexNewCounts(), isNew = u => cx && !!(u.codex_new || u.codex_galaxy);
   const counted = r.bio.map(b => !min || !Array.isArray(b.left) ? b : (k => ({...b, left: k, value: k.reduce((n, u) => n + (u.value || 0), 0),
-    genera: b.genera == null || (b.started || []).length ? b.genera : b.genera.filter(g => k.some(u => u.genus === g))}))(b.left.filter(u => u.value == null || u.value >= min)));
-  const maps = r.maps.filter(m => m.increment >= hlLevel("body")), bio = counted.filter(b => (min && (b.started || []).length) || b.value >= bioMinNow());
+    codex_new: k.some(u => u.codex_new), codex_galaxy: k.some(u => u.codex_galaxy),
+    genera: b.genera == null || (b.started || []).length ? b.genera : b.genera.filter(g => k.some(u => u.genus === g))}))(b.left.filter(u => u.value == null || u.value >= min || isNew(u))));
+  const maps = r.maps.filter(m => m.increment >= hlLevel("body")),
+    bio = counted.filter(b => (min && (b.started || []).length) || b.value >= bioMinNow() || isNew(b));
   return {maps, bio, worth: maps.reduce((n, m) => n + m.increment, 0) + bio.reduce((n, b) => n + b.value, 0)};
 }
+// a Left behind body's codex mark while codex finds count: ✪ new to your codex anywhere, else ✦ new in its region
+const leftCodexMark = b => !codexNewCounts() ? "" : b.codex_galaxy ? ` <span class="cxnew cxgal" title="a species new to your codex anywhere">✪</span>`
+  : b.codex_new ? ` <span class="cxnew" title="a species new to your codex in that region">✦</span>` : "";
 function renderLeft() {
   mapWorkRedraw();
   const el = document.getElementById("leftRows"), d = leftData;
@@ -7364,7 +7373,7 @@ function renderLeft() {
       maps.length ? "map " + maps.map(m => `<b>${esc(m.body)}</b> <span class="unk">${sfText("planet", m.subtype)}${m.terraformable ? " T" : ""} +${credits(m.increment)}</span>`).join(", ") : "",
       // genera null: FSS signals nobody DSS'd, priced as the leaving alert prices them (an upper bound)
       bio.length ? "bio " + bio.map(b => `<b>${esc(b.body)}</b> <span class="unk">${b.genera === null ? `${b.signals} signal${b.signals === 1 ? "" : "s"}, not DSS'd`
-        : b.genera.map(esc).join(", ")} ≤${credits(b.value)}</span>`).join(", ") : "",
+        : b.genera.map(esc).join(", ")} ≤${credits(b.value)}</span>${leftCodexMark(b)}`).join(", ") : "",
       // bodies you never scanned whose Spansh record is pre-Odyssey: a mark, not counted in Worth
       r.old_data ? `<span class="unk old" title="${oldDataTitle(r.old_data)}">old data: ${r.old_data.bodies} bod${r.old_data.bodies === 1 ? "y" : "ies"}</span>` : ""].filter(Boolean);
     return {r, bits, worth, keep: maps.length || bio.length || r.unfound || r.old_data};

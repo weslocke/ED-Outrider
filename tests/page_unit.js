@@ -878,6 +878,29 @@ t("issue #31: the per-species minimum skips cheap species before the body minimu
     on: [["C 2", "C 3", "C 4"], ["Stratum"], 19000000, 1, "Tussock, plus 1 small one", "only 1 small one"],
     same: true, leftRow: [["C 2", 19000000, ["Stratum"]]]});
 });
+t("Left behind keeps codex finds (2026-12-12): under the per-species minimum and the bio minimum, marked; off: the levels decide", () => {
+  const out = JSON.parse(ev(`(() => { const keep = [bioSpeciesMinCfg, bioMinCfg, codexNewCounts], o = {};
+    try {
+      bioMinCfg = 10000000; bioSpeciesMinCfg = 2000000;
+      const row = {maps: [], bio: [
+        {body: "1", genera: ["Fonticulua", "Tussock"], value: 10500000, codex_new: true,
+         left: [{genus: "Tussock", value: 9500000, codex_new: false}, {genus: "Fonticulua", value: 1000000, codex_new: true}]},
+        {body: "2", genera: ["Bacterium"], value: 1000000, codex_galaxy: true, left: [{genus: "Bacterium", value: 1000000, codex_galaxy: true}]},
+        {body: "3", genera: ["Bacterium"], value: 1000000, left: [{genus: "Bacterium", value: 1000000}]}]};
+      codexNewCounts = () => true;
+      const on = leftWorth(row);
+      o.on = [on.bio.map(b => [b.body, b.value, b.genera]), on.worth];
+      o.marks = on.bio.map(b => leftCodexMark(b).replace(/<[^>]+>/g, "").trim());
+      codexNewCounts = () => false;
+      o.off = leftWorth(row).bio.map(b => b.body);
+      o.offMark = leftCodexMark(row.bio[0]);
+      o.shared = SHARED_LEVELS.includes("codexNewCounts");
+      return JSON.stringify(o);
+    } finally { [bioSpeciesMinCfg, bioMinCfg, codexNewCounts] = keep; } })()`));
+  assert.deepStrictEqual(out, {
+    on: [[["1", 10500000, ["Fonticulua", "Tussock"]], ["2", 1000000, ["Bacterium"]]], 11500000],   // body 3: 1M, nothing new
+    marks: ["✦", "✪"], off: [], offMark: "", shared: true});
+});
 t("round 13 C, #9, D, E: a run keeps its share, an unpriced body stays unknown, codex-new is not small, small ones that add up", () => {
   const out = JSON.parse(ev(`(() => { const was = [bioSpeciesMinCfg, bioMinCfg], o = {};
     // an Osseus run under way (8M of the server's 9M) and a cheap Bacterium

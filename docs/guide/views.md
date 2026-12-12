@@ -774,7 +774,9 @@ What exploration, exobiology and mining paid you, from every sale in your journa
   - Back in such a system, Now's Next line, the leaving warning, the status report and the arrival briefing name the
     scans still to redo ("Next: rescan 12 lost scans in the FSS"), never "nothing worth staying for".
 - **Left behind** lists nearby systems with work over your thresholds, nearest first. A click on System, Dist or Worth
-  sorts by it (Worth: the most valuable first), kept per device.
+  sorts by it (Worth: the most valuable first), kept per device. While **Codex finds count** is ticked, a body whose
+  likeliest species is new to your codex is listed whatever it pays, marked ✦ (new in that region) or ✪ (new
+  anywhere), as the leaving warnings judge it.
 - **Your records**, folded at the end, lists the most extreme bodies among your own scans and the system farthest from
   Sol you have been to. The bodies: hottest and biggest star, hottest and coldest planet, highest and lowest gravity
   you could land on, the highest-gravity Earth-like, the thickest atmosphere, the fastest spin, the widest ring...

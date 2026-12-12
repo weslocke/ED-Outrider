@@ -215,6 +215,29 @@ class ShipPanel(unittest.TestCase):
             self.assertFalse(self.state.set_levels(bad), bad)
         self.assertEqual(self.state.payload()["defaults"]["bio_species_min"], ed_outrider.BIO_SPECIES_MIN)
 
+    def test_codex_finds_count_shared_with_the_server(self):
+        """The author, 2026-12-12: Codex finds count (codexNewCounts) reaches the server like the bio levels, so the
+        overlay and the voice's answers follow the PC page's tick (codex_counts) over the config's; null is the config's."""
+        from unittest import mock
+        import outrider.overlay
+        self.assertIs(self.state.codex_counts(), ed_outrider.CODEX_INTERESTING)
+        self.assertTrue(self.state.set_levels({"codexNewCounts": not ed_outrider.CODEX_INTERESTING}))
+        self.assertIs(self.state.codex_counts(), not ed_outrider.CODEX_INTERESTING)
+        self.assertEqual(self.state.payload()["levels"]["codexNewCounts"], not ed_outrider.CODEX_INTERESTING)   # the tablets
+        for bad in ({"codexNewCounts": "yes"}, {"codexNewCounts": 1}):
+            self.assertFalse(self.state.set_levels(bad), bad)
+        # the overlay's Now and Bio panels are given the PC's tick
+        self.j.pos = {"id64": 1, "name": "Sys", "x": 0, "y": 0, "z": 0, "ts": "2026-01-01T00:00:00Z"}
+        self.state.overlay_cfg = dict(outrider.overlay.DEFAULTS, enabled=True, now_panel=True, bio_panel=True)
+        self.j.status_json = {"live": True, "flags": SHIP, "gui_focus": 0, "ts": "2026-01-01T00:00:00Z"}
+        got = {}
+        with mock.patch.object(outrider.overlay, "now_panel", lambda *a, **k: got.setdefault("now", a[6])), \
+                mock.patch.object(outrider.overlay, "bio_panel", lambda *a, **k: got.setdefault("bio", a[5])):
+            self.state.overlay_panels()
+        self.assertEqual(got, {"now": not ed_outrider.CODEX_INTERESTING, "bio": not ed_outrider.CODEX_INTERESTING})
+        self.assertTrue(self.state.set_levels({"codexNewCounts": None}))
+        self.assertIs(self.state.codex_counts(), ed_outrider.CODEX_INTERESTING)
+
     def test_levels_route(self):
         import asyncio
         from aiohttp.test_utils import TestClient, TestServer

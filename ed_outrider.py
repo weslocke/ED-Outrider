@@ -2062,7 +2062,7 @@ MODULE_WORDS = (("lifesupport", "life support"), ("hyperdrive", "FSD"), ("engine
                 ("shieldgenerator", "shields"))
 # page settings a tablet takes from the PC (State.set_levels); the bio minimums also reach the overlay and the voice's
 # answers (State.bio_levels, issue #31), which used the config's alone
-SHARED_LEVELS = ("unsoldCfg", "fuelJumps", "bioMinCfg", "bioSpeciesMinCfg")
+SHARED_LEVELS = ("unsoldCfg", "fuelJumps", "bioMinCfg", "bioSpeciesMinCfg", "codexNewCounts")
 LIFE_SUPPORT_FIRST_S = 20    # s after its repair (or Loadout) before life support is said: the flag clears 7-10 s after it is on
 LIFE_SUPPORT_REPEAT_S = 45   # s between sayings while it stays off (5 to 25 minutes of oxygen, by its rating)
 MODULES_OFF_SETTLE_S = 20    # s after the latest repair before the others are said: repairs come one after another
@@ -10241,8 +10241,9 @@ class State:
             words, place = await outrider.ask.nearest_dock(get, text)
             plot = self.voice_plot(place)
             words = f"{words} {plot}" if plot else words
-        elif cmd:   # left_behind filters at the server's thresholds, the bio ones as the PC page set them (bio_levels)
-            words = await outrider.ask.fixed_answer(cmd, get, text=text, limits=(BODY_HIGHLIGHT, *self.bio_levels()))
+        elif cmd:   # left_behind filters at the server's thresholds, the bio ones and Codex finds count as the PC page set them
+            words = await outrider.ask.fixed_answer(cmd, get, text=text,
+                                                    limits=(BODY_HIGHLIGHT, *self.bio_levels(), self.codex_counts()))
         elif self.assistant.get("enabled"):
             matched, trace = "ai", {"rounds": 0, "tools": []}
             try:
@@ -10677,9 +10678,10 @@ class State:
         return bool(until) and now < until - AUTOTARGET_DANGER_WAIT + outrider.panel.PANEL_SETTLE_S
 
     def set_levels(self, body):
-        """POST /api/levels: the warning levels a desktop page saved (unsoldCfg, fuelJumps, bioMinCfg, bioSpeciesMinCfg),
-        which every tablet follows (meta shared_levels, payload `levels`), the bio ones the overlay and the voice's
-        answers too (bio_levels). A null is "the config's". False when the body is not that shape."""
+        """POST /api/levels: the warning levels a desktop page saved (unsoldCfg, fuelJumps, bioMinCfg, bioSpeciesMinCfg,
+        codexNewCounts), which every tablet follows (meta shared_levels, payload `levels`), the bio ones and Codex finds
+        count the overlay and the voice's answers too (bio_levels, codex_counts). A null is "the config's". False when
+        the body is not that shape."""
         if not isinstance(body, dict) or not body or set(body) - set(SHARED_LEVELS):
             return False
         num = lambda v: v is None or (isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1e15)
@@ -10689,6 +10691,8 @@ class State:
         if "fuelJumps" in body and not (body["fuelJumps"] is None or num(body["fuelJumps"]) and body["fuelJumps"] <= 99):
             return False
         if not all(num(body[k]) for k in ("bioMinCfg", "bioSpeciesMinCfg") if k in body):
+            return False
+        if "codexNewCounts" in body and not (body["codexNewCounts"] is None or isinstance(body["codexNewCounts"], bool)):
             return False
         self.levels = dict(self.levels, **body)
         meta_set(self.db, "shared_levels", self.levels)
@@ -10702,6 +10706,13 @@ class State:
         lv = self.levels or {}
         pick = lambda k, d: lv[k] if isinstance(lv.get(k), (int, float)) and not isinstance(lv.get(k), bool) else d
         return pick("bioMinCfg", BIO_MIN), pick("bioSpeciesMinCfg", BIO_SPECIES_MIN)
+
+    def codex_counts(self):
+        """Codex finds count as the PC page set it (set_levels' codexNewCounts), else the config's codex_interesting:
+        a species or body new to your codex is worth stopping for whatever its value. The overlay and the voice's
+        answers follow it as the page does (the author, 2026-12-12: they read the config's alone)."""
+        v = (self.levels or {}).get("codexNewCounts")
+        return v if isinstance(v, bool) else CODEX_INTERESTING
 
     def panel_ack(self, which):
         """A tap on a latched light (or the Clear button, "all"): it goes out on every tablet. False for an unknown id."""
@@ -11731,7 +11742,7 @@ class State:
             if fresh:
                 bio_min, species_min = self.bio_levels()
                 p = outrider.overlay.system_panel(self.overlay_detail(pos["id64"]), pal, size["system"], BODY_HIGHLIGHT, bio_min,
-                                                  codex=CODEX_INTERESTING, first=self.plan_first_body(),
+                                                  codex=self.codex_counts(), first=self.plan_first_body(),
                                                   skip=self.plan_skip_bodies(), species_min=species_min)
                 if p:
                     out.append(p)
@@ -11752,13 +11763,13 @@ class State:
         if cfg.get("now_panel") and pos:
             bio_min, species_min = self.bio_levels()
             p = outrider.overlay.now_panel(self.overlay_now_info(pos, now), pal, size["now"], BODY_HIGHLIGHT, bio_min,
-                                           HIGH_GRAVITY, CODEX_INTERESTING, species_min=species_min)
+                                           HIGH_GRAVITY, self.codex_counts(), species_min=species_min)
             if p:
                 out.append(p)
         if cfg.get("bio_panel") and pos:
             bio_min, species_min = self.bio_levels()
             p = outrider.overlay.bio_panel(self.overlay_detail(pos["id64"]), pal, size["bio"], bio_min, HIGH_GRAVITY,
-                                           CODEX_INTERESTING, species_min=species_min)
+                                           self.codex_counts(), species_min=species_min)
             if p:
                 out.append(p)
         # the Surface radar's place: while docking the pad (#3, #12: PAD 34, where it is, its diagram, or why a station
@@ -13561,12 +13572,18 @@ class State:
         """Visited systems within `radius` ly with work still to do: bodies not found after a honk, genera the
         DSS found but you never sampled, bio signals the FSS found on a body you never DSS'd (priced as
         leaving_summary prices them: genera None, an upper bound), unmapped planets with what mapping would add
-        (bonus-free). Batched queries over all candidates at once; the page applies your thresholds."""
+        (bonus-free). Batched queries over all candidates at once; the page applies your thresholds. Each species left
+        (`left`) and each body say whether it is new to your codex in that system's region (`codex_new`) or anywhere
+        (`codex_galaxy`), judged as the leaving summary judges them (its likeliest species and colour, your composition
+        scans' species), so a codex find under your levels still counts where codex finds count (the author,
+        2026-12-12: the voice's answer and the page's list dropped them)."""
         pos = self.journals.pos
         if not pos:
             return {"radius": radius, "systems": []}
-        # what can change it (S2-S1): scans and sales elsewhere (left_seq), a death (a run lost), where you are, the radius
-        key = (self.left_seq, self.db.execute("SELECT count(*) FROM deaths").fetchone()[0], pos["id64"], radius)
+        # what can change it (S2-S1): scans and sales elsewhere (left_seq), a death (a run lost), where you are, the radius,
+        # and your codex (its codex marks: an entry logged here can make a species elsewhere no longer new)
+        key = (self.left_seq, self.db.execute("SELECT count(*) FROM deaths").fetchone()[0], pos["id64"], radius,
+               tuple(self.db.execute("SELECT count(*), max(rowid) FROM codex").fetchone()))
         if getattr(self, "_left_key", None) == key:
             return self._left
         box = (pos["x"] - radius, pos["x"] + radius, pos["y"] - radius, pos["y"] + radius, pos["z"] - radius, pos["z"] + radius)
@@ -13605,6 +13622,13 @@ class State:
         stars = {r["id64"]: r["star_class"] for r in q("SELECT id64, star_class FROM jumps WHERE id64 IN ({marks}) ORDER BY ts")}
         # Spansh's cached records of the bodies you never scanned: a pre-Odyssey one may hide life (stale_bio_groups)
         spansh = {r["id64"]: r["summary"] for r in q("SELECT id64, summary FROM spansh_systems WHERE id64 IN ({marks})")}
+        # your codex, for the marks: by region (each system's own), anywhere, and the species your composition scans
+        # named on each body (codex_species_seen's, for every candidate in one pass over the codex)
+        known_all, known_in, seen_in = codex_species_all(self.db), {}, {}
+        for r in codex_en(self.db):
+            sp = r["sp"]
+            if r["system"] in cands and r["body_id"] is not None and r["organic"] and sp and sp.get("genus"):
+                seen_in.setdefault(r["system"], {}).setdefault(r["body_id"], {})[sp["genus"]] = (sp["name"], r["en"], r["code"])
         out = []
         for id64, c in cands.items():
             bs = bodies.get(id64, {})
@@ -13612,6 +13636,15 @@ class State:
             recs = {bid: json.loads(r["record"]) for bid, r in bs.items()}
             ctx = None
             old_data = None
+            region = outrider.bio.region_name(c["x"], c["y"], c["z"]) if outrider.bio and c["x"] is not None else None
+            if region and region not in known_in:
+                known_in[region] = codex_species(self.db, region)
+            seen = seen_in.get(id64, {})
+            # a species group's codex marks: new here (in the region) and new anywhere, as the leaving summary's
+            cx = lambda g: {"codex_new": bool(region and codex_new_group(g, known_in[region])),
+                            "codex_galaxy": codex_new_group(g, known_all)}
+            body_cx = lambda items: {"codex_new": any(u["codex_new"] for u in items),
+                                     "codex_galaxy": any(u["codex_galaxy"] for u in items)}
             if id64 in spansh:
                 base = json.loads(spansh[id64])
                 mine = {short_name(c["name"], r["name"]) for r in recs.values()}
@@ -13629,9 +13662,15 @@ class State:
                     continue
                 left = sorted(gs - done.get((sid, bid), set()))
                 if left and bid in bs:
-                    values = [{"genus": g, "value": outrider.bio.genus_value(g) if outrider.bio else None} for g in left]
+                    if ctx is None:
+                        ctx = bio_context(c["name"], list(recs.values()), c["x"], c["y"], c["z"], stars.get(id64),
+                                          h and h["body_count"], barycentre_axes(self.db, id64))
+                    guess = {g["genus"]: g for g in with_codex_species(bio_guess(recs[bid], stars.get(id64), left, ctx)[1],
+                                                                       seen.get(bid))}
+                    values = [{"genus": g, "value": outrider.bio.genus_value(g) if outrider.bio else None,
+                               **(cx(guess[g]) if g in guess else {"codex_new": False, "codex_galaxy": False})} for g in left]
                     bio.append({"body": short_name(c["name"], bs[bid]["name"]), "genera": left,
-                                "value": sum(v["value"] or 0 for v in values), "left": values})
+                                "value": sum(v["value"] or 0 for v in values), "left": values, **body_cx(values)})
             for bid, rec in recs.items():
                 n_sig = signals.get((id64, rec.get("name")), 0)
                 part = partial.get((id64, bid), {})
@@ -13645,14 +13684,15 @@ class State:
                     ctx = bio_context(c["name"], list(recs.values()), c["x"], c["y"], c["z"], stars.get(id64),
                                       h and h["body_count"], barycentre_axes(self.db, id64))
                 groups = bio_left_groups(dict(rec, bio=n_sig), stars.get(id64), None, ctx, done_set | set(part),
-                                         codex_species_seen(self.db, id64).get(bid)) if n_left else []
+                                         seen.get(bid)) if n_left else []
                 # the runs under way at their species (as the leaving summary prices them), named
                 runs = with_codex_species(bio_guess(rec, stars.get(id64), sorted(part), ctx)[1], part) if part else []
                 more = [f"{n_left} more signal{'' if n_left == 1 else 's'}"] if part and n_left else []
                 bio.append({"body": short_name(c["name"], bs[bid]["name"]), "genera": (sorted(part) + more) if part else None,
                             "signals": n_left, "value": sum((g.get("value") or 0) for g in groups + runs),
                             # per species, for the per-species minimum (issue #31): the runs under way always count
-                            "left": [{"genus": g.get("genus"), "value": g.get("value")} for g in groups], "started": sorted(part)})
+                            "left": (items := [{"genus": g.get("genus"), "value": g.get("value"), **cx(g)} for g in groups]),
+                            **body_cx(items), "started": sorted(part)})
             judge = None
             for bid, r in bs.items():
                 rec = recs[bid]

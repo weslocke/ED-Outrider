@@ -309,6 +309,30 @@ class Phrases(unittest.TestCase):
                          "Left behind nearby: Started, 3.0 light years: biology on 2.")                # each under 5M
         self.assertEqual(ask.species_worth({"body": "1", "up_to": 9}, 5), {"body": "1", "up_to": 9, "started": False})
 
+    def test_left_behind_keeps_codex_finds(self):
+        """The author, 2026-12-12: while codex finds count, a species new to your codex is never left out by the
+        per-species minimum, and a body with one is worth going back for under the bio minimum too (as the leaving
+        warnings judge it), named so; with codex finds off, the levels alone decide."""
+        left = {"systems": [
+            {"name": "Codex Find", "distance": 2.0, "unfound": 0, "maps": [], "maps_total": 0,
+             "bio": [{"body": "1", "value": 10_500_000, "codex_new": True,
+                      "left": [{"genus": "Tussock", "value": 9_500_000, "codex_new": False},
+                               {"genus": "Fonticulua", "value": 1_000_000, "codex_new": True}]}]},
+            {"name": "Cheap But New", "distance": 3.0, "unfound": 0, "maps": [], "maps_total": 0,
+             "bio": [{"body": "2", "value": 1_000_000, "codex_galaxy": True,
+                      "left": [{"genus": "Bacterium", "value": 1_000_000, "codex_galaxy": True}]}]}]}
+
+        async def get(path, params):
+            return left
+        go = lambda limits: asyncio.run(ask.fixed_answer("left_behind", get, limits=limits))   # noqa: E731
+        self.assertEqual(go((500_000, 10_000_000, 2_000_000, True)),
+                         "Left behind nearby: Codex Find, 2.0 light years: biology on 1 (new to your codex), worth up to "
+                         "10.5 million. Then Cheap But New, 3.0 light years: biology on 2 (new to your codex), worth up to 1 million.")
+        self.assertEqual(go((500_000, 10_000_000, 2_000_000)), go((500_000, 10_000_000, 2_000_000, True)))   # on unless told
+        self.assertEqual(go((500_000, 10_000_000, 2_000_000, False)), "Nothing worth going back for within 100 light years.")
+        kept = ask.species_worth({"body": "1", "species": [{"genus": "A", "up_to": 1, "new_to_codex": True}, {"genus": "B", "up_to": 1}]}, 5)
+        self.assertEqual((kept["species"], kept["up_to"], kept["new_to_codex"]), ([{"genus": "A", "up_to": 1, "new_to_codex": True}], 1, True))
+
     def test_settings(self):
         with contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(ask.assistant_settings({}), ask.ASSISTANT)
