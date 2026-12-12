@@ -2250,9 +2250,14 @@ These were built and tested with synthetic events, recorded files, fakes or head
 confirmed while playing. Treat reports about them as likely real.
 
 - Carrier jump stages (2026-12-12): the tile's locked in / lockdown / jumping / cooldown and the Quartermaster's
-  lines (row `carrierjump`), timed from the booked jump's departure; tested with synthetic events only. (The galaxy
-  map, the per-species minimum and the species legend / Here changes of the same release were tried by the author,
-  2026-12-12.)
+  lines (row `carrierjump`), timed from the booked jump's departure; tested with synthetic events only. A squadron
+  carrier's stages from an officer's journal are synthetic only too. (The galaxy map with the carrier path, Show,
+  markers and squadron carrier box, the per-species minimum and the species legend / Here changes of the same
+  release were tried by the author, 2026-12-12.)
+- DSSA carriers as places to sell and "UC 75%" at another player's carrier (issue #28, 2026-12-03): built on
+  Hiner399's sale at a DSSA carrier and Pioneer's figure.
+- The launcher on a Python with the system's own Piper (issue #27, Fedora 45's Python 3.15 with python3-piper-tts):
+  `--system` / `--system-site-packages` tested with mocks only; the reporter has not confirmed it yet.
 - The Ship page (2026-11-09): Pips, LegalState and the journal's UnderAttack and CockpitBreached are from Frontier's manual;
   the oxygen countdown takes a life support's emergency oxygen by class (D = 7.5 min fits the author's death).
 - Modules left off, said out loud (2026-11-09): the flags and events were read in a live game, the alert itself is tested

@@ -62,7 +62,7 @@ as places to sell.** Nothing is re-read at the first start.
 - **DSSA carriers as places to sell** (Hiner399's idea): Now's "sell" line and the nearest places to sell now count
   the Deep Space Support Array's carriers, marked **DSSA**, as they do stations. Far out in the black they are often
   the nearest place by thousands of light years.
-- **UC pays 75% at a carrier:** Universal Cartographics at a carrier that is not yours keeps a quarter; the sell line
+- **UC pays 75% at a carrier:** Universal Cartographics at another player's carrier keeps a quarter; the sell line
   marks it ("UC 75%") and its tooltip says what your cartographics would bring there. Vista Genomics pays in full.
 
 ### 🖥 The page

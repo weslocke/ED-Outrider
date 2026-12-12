@@ -31,7 +31,8 @@ The card under the name shows one thing at a time, the most important first.
 - **After a jump:** for twenty seconds, whether the system was undiscovered.
 - **Next:** otherwise, what to do here: "Bio on 1 e" with "up to 64.6M 👣×5" on the right, "Map 3 a", "Honk",
   "3 bodies to find in the FSS", "✓ nothing worth staying for". Its facts are under it: signals, gravity, atmosphere,
-  how far it is ("≈" when about).
+  how far it is ("≈" when about). With a per-species minimum (⚙ Settings → Worth stopping for), species under it are
+  left out, and a body with only those left is done.
 - **then:** the stop after it in the suggested order ("then: map 3 a · 1.2k ls · 2 more after"). After the last stop
   it says "then: honk" or "then: 5 bodies to find in the FSS" while the system still has them, else "then: nothing
   else worth the trip".
@@ -85,8 +86,8 @@ Sys 412 ly" under it. The row shows only once that is over your amber level or r
   the two holds most, with a large pad when your ship needs one. Another player's carrier is never named: it may have
   moved or be closed. DSSA carriers are stationed for explorers for months, so they count (marked **DSSA**; the list is
   [EDAstro's](plot-route.md), fetched at most hourly).
-- **UC 75%:** Universal Cartographics at a carrier that is not yours pays 75% of the value (the carrier keeps the
-  rest); Vista Genomics pays in full. The line says so, and its tooltip what the cartographics aboard would bring there.
+- **UC 75%:** Universal Cartographics at another player's carrier (a DSSA one too) pays 75% of the value (the carrier
+  keeps the rest); Vista Genomics pays in full. What your squadron's carrier pays is not known, so it is not marked. The line says so, and its tooltip what the cartographics aboard would bring there.
 - **🎯** targets it, and from 250 ly **🛣** plots an exact route there at once (asking first when you follow a route).
 - **Docked** where your data sells, it says what selling here pays ("💰 sell here: 380M").
 - **On a high-g approach** it shows that approach's stakes instead.

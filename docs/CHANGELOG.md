@@ -2,6 +2,20 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · The docs sweep and screenshots for 2026.12.12
+- **Guide:** README's At a glance gains "Your whole path" (the Galaxy map); views.md's Map intro names its two modes,
+  the Galaxy section has a picture, the Carrier tile says "jumped to X?" and that the stages are spoken; the UC 75%
+  wording is "another player's carrier" everywhere (your squadron's is not marked); Now's Next and the tablet's Text
+  size (the frame capped at 110 %); voice-and-alerts: the exact "nothing worth staying for" rule, the jump stages in
+  the spoken-only list and the Quartermaster's row, the per-species minimum in the Levels table; cargo-and-trading: the
+  stages, the Galaxy carrier path, DSSA carriers and UC 75%; plot-route: the trip line's stages, the finder's rows
+  carry no UC mark; install: the system-Piper line in the troubleshooting table.
+- **Developer docs:** AGENT_GUIDE (ask.py's limits, DSSA / `uc_share`, `#hwyForm` novalidate, `mapMode`/`mapGalaxy`,
+  `--system`, `scan_orbit`, the EDDiscovery Apache-2.0 port), for-developers, JOURNAL_REFERENCE (the stage times,
+  one booking at a time, Rhino rigs still unlogged in 4.5.0.0), DESIGN_NOTES' not yet tried (DSSA / UC 75%, #27).
+- **Page:** Settings' Codex finds count hint names the brightest star (it still said the parent star).
+- **Screenshots:** overview, overview-27in, here, surface, tablet, map retaken; galaxy.png new.
+
 ## 2026-12-12 · Not yet tried: the carrier jump stages
 - **DESIGN_NOTES:** "Not yet tried in a live game" lists the carrier jump stages (tile and row `carrierjump`, synthetic
   events only); the galaxy map, the per-species minimum and the species legend / Here changes were tried by the author.

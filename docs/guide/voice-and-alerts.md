@@ -16,7 +16,8 @@ Alerts panel can show alerts over the game too, for a few seconds each.
 
 - **Spoken but not notified unless you tick it:** the arrival briefing, the FSS debrief, leaving a body with sampling
   unfinished, each species completed, tank full, a high-gravity approach with a lot aboard, the Neutron Highway's next
-  stop, auto-target's result, the jump line, auto honk's result, and the Rhino's rigs (the co-pilot button's
+  stop, auto-target's result, the jump line, auto honk's result, your carrier's jump stages (locked in, lockdown,
+  cooldown over), and the Rhino's rigs (the co-pilot button's
   confirmations, what a rig collected, rigs still marked out when you dock the Rhino). Also a planet mapped, surface
   pins and the mining alerts (rings to mine, limpets and the hold, the prospector call-out and the stint's best rock;
   their switches are in Settings → Mining).
@@ -77,8 +78,9 @@ profane ones included: the co-pilot likes new things.
 
 - **Sampling:** leaving a body with sampling unfinished and each species completed are spoken (see
   [What it says](#-what-it-says)). When the species you just finished was the last one worth sampling and only small
-  ones are left (under your per-species minimum, or the bio minimum when that is off), it says so and that there is
-  nothing worth staying for: "Stratum Tectonicas complete, 19.2M credits. Only 2 small ones left here. Nothing worth staying for."
+  ones are left, it says so and that there is nothing worth staying for. Small means under your per-species minimum;
+  with that off, each is under the bio minimum and together they still are. While codex finds count, a species new to
+  your codex is never small: "Stratum Tectonicas complete, 19.2M credits. Only 2 small ones left here. Nothing worth staying for."
 - **The wrong suit** (under **Exobiology unfinished**): stepping out on a body you scanned that still has biology to
   sample, in a suit other than the Artemis (the only one with a Genetic Sampler). "Maverick suit on A 3: no Genetic
   Sampler. Two genera left to sample." Once a visit to the body.
@@ -259,6 +261,7 @@ what a new browser starts with.
 | Setting | Default | What it does |
 |---|---|---|
 | Exobiology | 10M | A body only counts as unfinished bio if one body could pay over this. |
+| Skip a species worth under | off (0) | A species not started that is worth less is left out of what a body could pay, Now's next stop, the suggested order and the leaving warnings. Never one new to your codex while codex finds count. |
 | Unsold data | 50M / 250M | When the header turns amber and red, or as a multiple of your rebuy (none for a ship bought with Arx: its hull has no credit value). |
 | Body highlights | 500k / 10M | Here's row turns green (scan + map) or its bio violet (species) over these. Bonuses left out. |
 | Approach warning | 2 g | Gravity at which orbital cruise at a landable body warns you, with data over the amber level. |
@@ -494,7 +497,7 @@ sentence ends.
 | Science Officer | target verdicts, arrivals, the honk, briefings, the FSS, mapped planets, high-g approaches, bio bodies ahead, leaving with work left, codex, phenomena, green gas giants, rare stars, surface sites, signals, curiosities, geology codex pictures |
 | Exobiologist | valuable bodies, sampling, Exomastery routes, plant codex pictures |
 | Chief Engineer | fuel, tank full, scooping stopped, jumponium, hull and heat, modules left off after a repair (life support is Tactical's while Danger lines always in Tactical's voice is on), the suit running low |
-| Quartermaster | sales, unsold data, your carrier, its upkeep and its trips, losses |
+| Quartermaster | sales, unsold data, your carrier, its jump stages, its upkeep and its trips, losses |
 | Comms Officer | the game's start and exit, someone scanning your firsts, an upload on hold, docking pads and refusals, a bounty on you (Tactical's while Danger lines always in Tactical's voice is on), other players' chat (see [Chat read aloud](#-chat-read-aloud)) |
 | Tactical | every danger line (while Danger lines always in Tactical's voice is on) |
 | Mining Officer | the Rhino's rigs, rings to mine, limpets and the hold (nearly full, full, where to sell), the prospector call-out and motherlodes, the stint's best rock |

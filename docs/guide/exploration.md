@@ -159,7 +159,8 @@ not promises. Where they show, and how a finished species looks, is under [Here]
   The **bio minimum** (10M by default) is what a body's species left to sample must add up to. **Skip a species worth
   under** (off by default) leaves the cheaper species out first: they are not counted in what a body could pay, Now's
   next stop and the suggested order do not name them, and a body is done once only they are left. A species you have
-  started, one the rules cannot price, or one new to your codex (when codex finds count) is never skipped. The overlay,
+  started, one the rules cannot price, or one new to your codex (when codex finds count) is never skipped; the leaving
+  warnings do not name the skipped ones, and Here and the surface map's legend mark them **small**. The overlay,
   the voice's answers and the tablets follow the two levels set on the PC's page.
 
 <a id="-star-and-planet-types-new-to-your-codex"></a>

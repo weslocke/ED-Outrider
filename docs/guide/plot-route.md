@@ -213,15 +213,17 @@ route, and 🎯 never targets it.
 
 ### Following it on the Carrier tile
 
-- **The line:** "Leg 2/6 → the next system 📋 · departs 12:30 ✕". 📋 copies the system to paste in the carrier map
-  (only when you click it).
+- **The line:** "Leg 2/6 → the next system 📋 · departs 12:30 ✕", then "locked in · departs 8:10", "lockdown ·
+  departs 2:40" and "jumping" as the jump nears. 📋 copies the system to paste in the carrier map (only when you click
+  it).
 - **After a jump** the line counts the cooldown down, then says **ready**. It says **ready?** when you are away: only
   the booked jump says the carrier moved, and a busy system can delay it.
 - **A jump onto a later leg** skips ahead. One anywhere else says "off the trip", with **re-plot from here** (from the
   depot as it is now, without a via already passed).
 - **✕** ends the trip, and the last leg ends it.
 - **The Quartermaster** says "Carrier ready to jump. Next leg: …" when the cooldown should be over (the **Carrier
-  trip** row in Settings → Alerts), and adds "Leg 3 of 6, 3 to go" to the carrier's arrival line.
+  trip** row in Settings → Alerts), and adds "Leg 3 of 6, 3 to go" to the carrier's arrival line. Locked in and
+  lockdown are still said on a trip (the **Carrier jump stages** row); the trip's own line says the cooldown is over.
 
 ## 🧭 Following a route
 
@@ -467,7 +469,8 @@ This is key-press automation like auto honk (and tools such as Auto_Neutron). Wh
   - **Around**: you, your destination in game, your carrier, your next stop or a system you name. The distances are
     from there (a row's hover says how far from you) and there is no jump count.
 - **Each row shows** how far it is (and a rough jump count), how far from its star (far ones marked), what it has,
-  its pads, its docking, and where the report came from and how old it is.
+  its pads, its docking, and where the report came from and how old it is. A carrier not yours pays 75% for
+  cartographics; the rows do not mark it (Now's sell line does).
 - **Plot here** puts the system in To and plots it with the plotter chosen above (Exact when Trade or Carrier is
   chosen). Following the route works as usual.
   - A place in your own system says "here" instead ("aboard" for the carrier you are docked at).

@@ -164,6 +164,12 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   mostly, up to 64 minutes in a busy system (`DepartureTime` already holds the delay); the 4 cancels 13-16 minutes
   before the departure; aboard, `CarrierJump` 60-63 s after it; the next booking never sooner than 296 s after the
   departure before (the cooldown). Nothing is written at the cancel cut-off, the lockdown or the cooldown's end.
+  So Outrider clocks them from `DepartureTime` (page.js `carrierStage`): too late to cancel at T−10:00 and lockdown
+  at T−3:20 (both the wiki's; the journals cannot confirm them), jumping for 60 s, the cooldown over at T+5:00 (296 s
+  is the shortest seen: the "ready" line may come up to 4 s late).
+  A carrier books one jump at a time: a new `CarrierJumpRequest` after the last one's departure, with no
+  `CarrierJumpCancelled` between, means that jump was made even with no `CarrierLocation` or `CarrierJump` for it
+  (`outrider.cargo.booking_made`, the Map's carrier path).
   A squadron's carrier writes `CarrierLocation` too (`CarrierType` SquadronCarrier, at every login).
   At a login (the author's journals, 2025-11 to 2026-10, checked 2026-10-30): `SquadronStartup`, then the squadron
   carrier's `CarrierLocation`, 0-17 s later (all 93 such logins), before or after `Location`: the order varies. Some
@@ -240,12 +246,13 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   `Name_Localised` is the words, "Alexandrite Hotspot", which `State.destination` shows instead of the symbol), so a
   hotspot is a ring and a mineral (five of one mineral in a ring cannot be told apart). Status.json in a ring has no
   Latitude / Longitude / Altitude. The SRV's `MiningRefined` stays out of a ring's stint.
-- The game logs nothing when a Rhino mining rig is deployed, fills, is picked up (empty or full) or is targeted
-  (preparing one only opens a panel: `GuiFocus` 2; checked again live on 2026-11-15, game 4.4.2.1: Status.json
-  only shows the cargo scoop opening during a pickup). Outrider therefore marks rigs with the co-pilot button
-  (`State.mark_rig`). Frontier usually adds journal events some weeks after a feature ships, so rig events are
-  expected eventually (look again once the game version changes): route them into `mark_rig` and the pickup path
-  and make the button optional.
+- The game logs nothing when a Rhino mining rig is placed, fills, is picked up (empty or full), is placed again or is
+  targeted (preparing one only opens a panel: `GuiFocus` 2). Checked live on 2026-11-15, game 4.4.2.1 (Status.json
+  only shows the cargo scoop opening during a pickup), and again on 2026-12-12, game 4.5.0.0 (build r337337: two rigs,
+  one full and one at 8 of 12, one picked up and placed again): still nothing, and no new event name anywhere in that
+  build's journals. Outrider therefore marks rigs with the co-pilot button (`State.mark_rig`). Frontier often adds
+  journal events some weeks after a feature ships, but two versions have now gone by without them: look again after
+  the next game update, then route them into `mark_rig` and the pickup path and make the button optional.
 - Collecting from a rig writes one `MiningRefined` per ton (plus an SRV `Cargo`, and some raw-material
   `MaterialCollected` lines such as nickel, manganese, niobium and sulphur, which go to the materials inventory like
   any other) at a fixed spot right over the

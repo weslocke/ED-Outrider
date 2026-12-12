@@ -157,6 +157,7 @@ The launchers and Outrider say what went wrong in their window (and Outrider in 
 | `ED Outrider needs Python 3.11 or newer, and found: …` | The same: a newer Python (`PYTHON=` if the old one comes first). |
 | `Could not create .venv. On Debian or Ubuntu: sudo apt install python3-venv` (Windows: `Could not create .venv with …`) | Linux: install your distribution's venv package. Windows: repair Python with its installer (Modify, keep pip ticked). |
 | A block ending `ED Outrider runs, but speaks with the browser's own voice. For Piper's natural voices: install Python 3.14 (64-bit) …` | Not an error: Outrider starts. For the natural voice do as it says (that Python, delete `.venv`, start again). |
+| `Python 3.15: using its own Piper (installed with the system), so the environment sees the system's packages.` | Not an error: Piper comes from your system's package (Fedora: `python3-piper-tts`). |
 | `OPTIONAL packages not installed: ED Outrider starts without them` | Not an error either: each line says what is off and why; fix that, then start with `OUTRIDER_REINSTALL=1` once. |
 | `port 8025 is already in use: is ED Outrider already running? …` | Another Outrider runs already (another window, or [Start with your computer](#start-with-your-computer)): open <http://127.0.0.1:8025/>. Or start this one with `--port 8026`. |
 | `cannot listen on …: … (is [server] host this machine's address or name? …)` | `[server] host` in `ed_outrider.toml` is not this PC's address: `127.0.0.1` (this PC only) or `0.0.0.0` (every device). |

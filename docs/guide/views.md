@@ -75,7 +75,7 @@ The **header** across the top of the page shows:
   nothing in between;
 - your carrier (the Carrier tile, below);
 - the nearest places to sell (your carrier and your squadron's among them while its UC or Vista is on, and the DSSA's
-  carriers; UC at a carrier that is not yours pays 75%);
+  carriers; UC at another player's carrier pays 75%);
 - the last backup.
 
 ### The Carrier tile
@@ -95,7 +95,10 @@ its tritium shows too (see [Cargo and trading](cargo-and-trading.md)).
 
   The last five minutes are red while you are not aboard. Hover a stage for what it means. The folded tiles line has
   the same stages in a few words. Busy systems can delay a jump past its departure time, and the journal does not say
-  so.
+  so. Once the cooldown is over and your journal has not confirmed the jump (the game was off, say), it reads "jumped
+  to X?" until your next login, or until you dock at it.
+- **Said out loud:** the voice says when a jump is locked in, when lockdown starts while you are aboard, and when the
+  cooldown is over. Settings → Alerts → **Carrier jump stages** turns it off.
 - **Services and tritium:** "UC ✓ · Vista ✓ · Tritium: 668t/14,199t" gives the depot, then all of it with the hold. A
   suspended UC or Vista shows a red ✗. "Tritium: ≈534t" is the depot between readings, its burn since taken off.
 - **Balance:** its balance and weeks of upkeep, counted down to today: "Balance 1.33B · ~83 wks upkeep now".
@@ -500,7 +503,8 @@ or planetary mining locations (one mineral, if you like) within a radius.
 
 ## 🗺 Map
 
-**Map** is a 3D view: your path, your discoveries and the route ahead.
+**Map** is a 3D view in two modes, switched at the start of its bar: **Nearby**, the systems round you with your path,
+your discoveries and the route ahead (below), and **Galaxy**, your whole path over the galaxy ([Galaxy](#galaxy)).
 
 <img src="../images/map.png" alt="The 3D map">
 
@@ -523,6 +527,8 @@ or planetary mining locations (one mineral, if you like) within a radius.
 **Nearby | Galaxy** at the start of the Map's bar switches to your whole path over the galaxy (this device remembers
 which).
 
+<img src="../images/galaxy.png" alt="The Map's Galaxy mode: your path and your carrier's over the galaxy's regions">
+
 - **Your path** is drawn in 3D at each system's real height above or below the galactic plane, from your first journal
   on. A login or respawn somewhere else breaks the line, carrier jumps are dashed and rides (Apex, multicrew) fainter.
   It is kept quiet on purpose, so the regions still read through it; only **you** is in the accent colour.
@@ -532,7 +538,7 @@ which).
   jumps. Zoomed in, the plane becomes a disc round the view and **stalks** join each jump to it.
 - **Path:** everything, since your last sale, or the last 500 jumps. **Colour:** by age (older fainter) or by
   discovery (yours gold, ones someone found before you blue, places you had been before grey).
-- **Where you are** has a marker of its own in orange, with your system's name and a dashed line to the plane; when it
+- **Where you are** has a marker of its own in the accent colour (orange in the default theme), with your system's name and a dashed line to the plane; when it
   is off screen an arrow at the edge points your way. **you** zooms in on it; **top-down** looks straight down;
   **reset view** shows the whole galaxy again.
 - **Hover a jump** for its card: when (UTC), which jump it was, its height off the plane, its region and how far from

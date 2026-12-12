@@ -30,9 +30,9 @@ Outrider must listen on your network for this: see
 - **Tap a row** in a table for all of its facts, including the columns too narrow to show. It offers Show in Here,
   Bookmark and, on a route's row, a bookmark or a Nearby row (game PC), **Target** (the galaxy map's destination
   marker).
-- **On the galaxy map** a tap on a system shows its card, with **Target** when auto-target works on the game PC, Copy
+- **On the Map** a tap on a system shows its card, with **Target** when auto-target works on the game PC, Copy
   name and **Plot route**.
-- **The maps by touch:** on the galaxy map one finger rotates, two fingers move it and a pinch zooms. On Plot Route's
+- **The maps by touch:** on the Map (Nearby or Galaxy) one finger rotates, two fingers move it and a pinch zooms. On Plot Route's
   map two fingers move and pinch.
 - **Target next** on Plot Route and every 🎯 (a route's systems, a boxel's) run at once, with no countdown, since
   tapping the tablet leaves the game focused. Outrider still brings the game to the front first where it can, and
@@ -106,7 +106,9 @@ The Elite, Babylon 5 and Star Wars themes show their emblem in the free space un
 
 The rest of the tablet's Settings:
 
-- The theme, a dim switch and the theme's emblem.
+- The theme, **Text size** (80 % to 150 %, this tablet only), a dim switch and the theme's emblem. The pages take the
+  full size; the frame (the top strip, the page list, the game controls and the bottom bar) grows to 110 % at most, so
+  it stays on the screen.
 - **Show the game controls:** off, there is no rail on this tablet and the pages take its width (for a second
   tablet).
 - **Play alerts here** and **Choose alerts…** (see [Alerts and the voice](#-alerts-and-the-voice)).
