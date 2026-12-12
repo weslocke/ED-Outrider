@@ -1121,6 +1121,16 @@ t("legendCodexHtml: a legend species' 📖 from this body (💰 / ✦), else the
       legendCodexHtml(null, {species: "Frutexa Acus"}), legendCodexHtml(body, null)]); })()`));
   assert.deepStrictEqual(out, [" 📖✦", " 📖💰", " 📖", " ✦ Emerald", " ✪", "", "", ""]);
 });
+t("a reload on Map > Galaxy loads the whole page (review round 13 A: drawGalaxy ran before `const RG`, page.js stopped)", () => {
+  const {loadPage} = require("./page_load");
+  for (const st of [{view: "map", mapMode: "galaxy"}, {view: "map", mapMode: "nearby"}, {tabletView: "map", mapMode: "galaxy"}]) {
+    const p = loadPage(fs.readFileSync(optsFile, "utf8"), mods, st);
+    // the last top-level statements ran: RG declared, the poll started (its request pending)
+    const ran = p.w.eval("typeof RG === 'object' && typeof RAIL_STATE_WORDS === 'object'");
+    assert.deepStrictEqual([p.errors, ran, p.w.eval("view"), p.w.eval("mapMode")], [[], true, st.view || "near", st.mapMode], JSON.stringify(st));
+    p.w.close();
+  }
+});
 t("lgDt: a legend row's details in their own span (the tablet's second line); `lead` marks a leading \"· \" to drop", () => {
   const out = JSON.parse(ev(`JSON.stringify([lgDt(""), lgDt(" 1/3"), lgDt(" x", true),
     sampleValueHtml({species: "A"}, {organics: [{species: "A", value: 1000000}]})])`));

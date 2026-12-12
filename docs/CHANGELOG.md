@@ -2,6 +2,14 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Fix: a reload on Map > Galaxy left the page dead (review round 13 A)
+The author hit it; Fable round 13 found the cause. The load-time `setMapMode(mapMode, false)` drew the map when the
+saved view was Map: in Galaxy mode drawGalaxy read `const RG` (and gxShowSync the carrier markers' consts) before
+their declarations, a ReferenceError that stopped page.js there, so no payload was ever asked for, on every reload.
+- setMapMode draws only on a click (`save`); at load the first render draws the map, as for every other view.
+- tests/page_load.js `loadPage(options, mods, storage)` presets localStorage. Tests: page unit "a reload on Map >
+  Galaxy loads the whole page" (failed without the fix with the same ReferenceError); checked in Chromium too.
+
 ## 2026-12-12 · Docs: today's species work brought together
 - whats-new.md: the surface legend's and Here's changes as two bullets. DESIGN_NOTES: "Shown, not hidden" under the
   per-species minimum, and "One way to write a species". AGENT_GUIDE: the legend's and Here's helpers (`lgDt`,

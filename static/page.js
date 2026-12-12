@@ -9411,7 +9411,10 @@ function setMapMode(mode, save = true) {
   if (save) hidePop();   // a click on the switch (at load the card does not exist yet)
   M.hover = GX.hover = null; M.legend = GX.legend = null; M.sizeKey = null;
   mEl("mStatus").innerHTML = gal ? gxStatusHtml() : M.statusHtml || "";
-  if (view === "map") { loadMap(); drawMap(); }
+  // a click draws at once; the load-time call (save false) only sets the bar: the first render draws the map. Drawing
+  // here at load reached drawGalaxy before `const RG` (and the carrier markers' consts) were declared, a
+  // ReferenceError that stopped the rest of page.js: a reload on Map > Galaxy left the page dead (review round 13 A)
+  if (save && view === "map") { loadMap(); drawMap(); }
 }
 // the rows as the page keeps them: objects with the time in ms (the age colour) and their index
 function gxRow(a, i) {

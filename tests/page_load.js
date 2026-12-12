@@ -5,7 +5,8 @@
 const fs = require("fs"), path = require("path");
 const repo = path.resolve(__dirname, "..");
 
-function loadPage(searchOptions, mods) {
+// `storage`: localStorage keys set before the script runs (a returning player's saved view, mode, ...)
+function loadPage(searchOptions, mods, storage = null) {
   const {JSDOM} = require(path.resolve(mods || path.join(repo, "node_modules"), "jsdom"));
   const pageJs = fs.readFileSync(path.join(repo, "static", "page.js"), "utf8");
   const html = fs.readFileSync(path.join(repo, "static", "page.html"), "utf8")
@@ -14,6 +15,7 @@ function loadPage(searchOptions, mods) {
   const errors = [];
   const dom = new JSDOM(html, {url: "http://127.0.0.1:9/", runScripts: "dangerously", pretendToBeVisual: true,
     beforeParse(w) {
+      for (const [k, v] of Object.entries(storage || {})) w.localStorage.setItem(k, JSON.stringify(v));
       w.fetch = () => new Promise(() => {});   // no server: nothing ever answers
       w.HTMLCanvasElement.prototype.getContext = () => null;
       w.scrollBy = () => {};
