@@ -2,6 +2,14 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · The surface map's Samples rows show their value
+The author asked why the legend's Samples rows had no values: they never had. The surface payload carries none; the
+body's organics (obData) do, which the Unscanned rows already used.
+- `sampleValueHtml(b, body)` (pure): the body's organics entry by code, else by name, times `bioFactor` (first
+  footfall's ×5); on the rows under way ("Frutexa Acus - Grey 1/3 · 38.9M · 150 m") and the done ones
+  ("… · 38.9M ✓ done"); nothing when the value is unknown or the body's data is not loaded.
+- Tests: page unit "sampleValueHtml…". Docs: now.md, whats-new.md.
+
 ## 2026-12-12 · Galaxy mode: a "squadron carrier" box
 The author asked for a checkbox for the squadron carrier.
 - `#gSquadron` (`gSettings.squadron`, on by default) shows or hides your squadron's carrier marker; the box is there

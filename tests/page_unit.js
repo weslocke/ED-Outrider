@@ -1072,6 +1072,19 @@ t("galaxy: the carriers' markers: which show, their plates clear of you and each
   assert.ok(out.fc.startsWith("BlueXYZ-123 · your fleet carrierHere56.8 ly from you · 40 ly below the plane") && /departs in 1[45]:\d\d/.test(out.fc), out.fc);
   assert.ok(out.sc.startsWith("Wingsyour squadron's carrierThere120 ly from you · on the plane"), out.sc);
 });
+t("sampleValueHtml: a Samples row's value, by code else name, with the first-footfall ×5; none unknown", () => {
+  const body = JSON.stringify({value_parts: {bio_factor: 5}, organics: [{code: "$Codex_Ent_Frutexa_01_Name;", species: "Frutexa Acus", value: 7774700},
+    {species: "Stratum Paleas", value: 1362000}, {code: "$X;", species: "Tussock Albata", value: null}]});
+  const txt = js => { const d = w.document.createElement("div"); d.innerHTML = ev(js); return d.textContent; };
+  assert.deepStrictEqual([
+    txt(`sampleValueHtml({code: "$Codex_Ent_Frutexa_01_Name;", species: "Frutexa Acus"}, ${body})`),
+    txt(`sampleValueHtml({species: "Stratum Paleas"}, ${body})`),                       // no code: by its name
+    txt(`sampleValueHtml({code: "$X;", species: "Tussock Albata"}, ${body})`),         // no value known
+    txt(`sampleValueHtml({code: "$Other;", species: "Frutexa Acus"}, ${body})`),       // a code is matched by code only
+    txt(`sampleValueHtml({species: "Stratum Paleas"}, null)`)],                         // no body data
+    [" · 38.9M", " · 6.8M", "", "", ""]);
+  eq(`sampleValueHtml({species: "Stratum Paleas"}, {organics: [{species: "Stratum Paleas", value: 1362000}]})`, ` <span class="unk lg-nw">· 1.4M</span>`);
+});
 later.push(["the strip's reference system: found first, the game's spelling saved; blank is Sol; a miss says why", async () => {
   const out = JSON.parse(await ev(`(async () => { const api = apiJson, rend = renderOverlay, posts = []; renderOverlay = () => {};
     apiJson = async (u, o) => { if (String(u).startsWith("api/find")) return /nowhere/.test(u) ? {error: "No system called nowhere"} : {name: "Beagle Point"};

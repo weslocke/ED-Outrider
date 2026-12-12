@@ -2422,6 +2422,12 @@ const surfWhere = it => `${surfDist(it.dist)} · ${String(Math.round(it.brg) % 3
 // a mouse over the name shows a picture of it (spPicTip)
 const spPicData = (code, variant, name) => name ? ` data-sppic="${esc(code || "")}" data-spvar="${esc(variant || "")}" data-spname="${esc(name)}"` : "";
 const spLegendName = b => `<b class="sppic"${spPicData(b.code, b.variant_code, b.variant || b.species)}>${colourName(b.variant || b.species)}</b>${clCam(b.own_pic)}`;
+// a sampled species' value on its Samples row (the author, 2026-12-12: the rows had none): the body's organics entry
+// for it (by its code, else its name) times the body's first-footfall factor, as the Unscanned rows; "" when unknown
+function sampleValueHtml(b, body) {
+  const o = body && (body.organics || []).find(o => b.code ? o.code === b.code : o.species === b.species);
+  return o && o.value ? ` <span class="unk lg-nw">· ${credits(o.value * bioFactor(body))}</span>` : "";
+}
 function surfaceLegend(s, L, cfg) {
   const by = k => L.items.filter(it => it.kind === k).sort((a, b) => a.dist - b.dist), rows = [];
   // each row a mark column (the swatch, U1, L3, H, ◆) and its words, the details muted on the same line (the author's
@@ -2462,10 +2468,10 @@ function surfaceLegend(s, L, cfg) {
   const done = (s.bio || []).filter(b => b.done);
   if (species.length || done.length) rows.push(`<div class="lg-h">Samples</div>` + species.map(({b, it}) =>
     row(`class="lg-row lg-bio${b.current ? " cur" : " faint"}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
-      `${spLegendName(b)} ${b.samples ?? "?"}/3${b.need ? ` <span class="unk lg-nw">· ${b.need} m</span>` : ""}` +
+      `${spLegendName(b)} ${b.samples ?? "?"}/3${sampleValueHtml(b, ob_b)}${b.need ? ` <span class="unk lg-nw">· ${b.need} m</span>` : ""}` +
       (b.clear ? ` <span class="lg-nw">· <span class="ok">✓ clear</span></span>` : it && b.need ? ` <span class="unk lg-nw">· ${Math.round(it.dist)} of ${b.need} m</span>` : ""))).join("") +
     done.map(b => row(`class="lg-row lg-bio done" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
-      `${spLegendName(b)} <span class="ok">✓ done</span>${b.points && b.points.length ? "" : ` <span class="unk" title="sampled while Outrider was not reading the game live: no positions">(no spots)</span>`}`)).join(""));
+      `${spLegendName(b)}${sampleValueHtml(b, ob_b)} <span class="ok">✓ done</span>${b.points && b.points.length ? "" : ` <span class="unk" title="sampled while Outrider was not reading the game live: no positions">(no spots)</span>`}`)).join(""));
   // plants you tagged with the composition scanner, per species: how many, the nearest one a sample would count at
   const tagged = new Map();
   for (const it of by("tag")) { const g = tagged.get(it.species) || {n: 0, near: null}; g.n++; if (!it.faint && !g.near) g.near = it; tagged.set(it.species, g); }

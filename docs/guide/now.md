@@ -292,6 +292,8 @@ mark in a column on the left (the species' colour, U1, L3, H) and its details mu
 - **Species:** each sampled and tagged species is named as Here does, with its colour as the game names it, and 📷 when
   your codex folders have a picture of it. On a PC, a mouse over the name shows a picture of it: one of your own at
   random, else Canonn's.
+- **Values:** each sampled species shows what it pays, with first footfall's ×5 when it applies, both while you are
+  sampling it and once it is done, as the Unscanned rows do.
 - **Rig slots:** six, mirroring the game's HUD: mineral (or "placed"), tons so far, distance and bearing.
 - **Probably full:** a solid rig is **probably full**: 8 minutes since it was placed or last collected from.
 
