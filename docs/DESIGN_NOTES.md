@@ -2135,6 +2135,14 @@ default (the `tints` box leaves the outlines), it opens on the whole galaxy tilt
   squadron's in teal); yours unless Show is "your path", your squadron's by its own **squadron carrier** box (Show
   stays your own carrier's: one control each, no overlap); each plate goes right, left, below or above, the first clear
   of yours and the other's (`gxPlateAt`), so a carrier you are aboard or beside never covers your own plate.
+- **Kept up to date while open** (review round 13): a jump's row comes before its star's scan sets its verdict, so the
+  page also asks when the newest arrival's verdict changes (the streak's) and sends back the last few rows still
+  without one (`gxHave`, `GX_RECHECK` 5: the server sends everything from `have` on); and when a booked carrier jump is
+  confirmed (`assumed` clears, moved_ts unchanged). The carrier path's key carries `RUN_ID` (carrier_version restarts
+  with the server) and its row count; it is not cached while a stop is left out, so a visit that places it comes in.
+  A booked jump made but never sighted is a stop (`booking_made`: a carrier books one jump at a time, so the next
+  booking after its departure means it went); a length over 500 ly is unknown (a move missed). Zoomed in, a leg with an
+  end behind the eye is cut at the near limit (`gxSeg`), not dropped.
 
 ## Known limits
 

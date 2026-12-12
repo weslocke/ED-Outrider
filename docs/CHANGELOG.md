@@ -2,6 +2,25 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Fix: Galaxy and the carrier's path kept up to date (review round 13 H, J, K, L, M, N, O, P)
+- H: a jump made while Galaxy was open never got its discovery verdict (the row is sent before its star's scan sets
+  it, and nothing sent it again): "by discovery" drew it grey, its card said nothing. `gxKey` adds the newest arrival's
+  verdict (the streak's); `gxHave` asks again from the last rows (up to 5) still without one.
+- P: a booked carrier jump confirmed at the next login (moved_ts unchanged) was never fetched: `gxKey` adds `assumed`.
+- J: Galaxy drew with no regions until something else redrew: loadRegions redraws it.
+- K: Galaxy -> Nearby with no Nearby data yet left the galaxy picture and legend up: drawMap clears them (`mapBlank`).
+- L: zoomed in, a leg with an end towards the camera vanished: `gxSeg` cuts it at the near limit (your path, the
+  carrier's, the dashed line to its marker).
+- M: a booked carrier jump made but never sighted was dropped (the next booking overwrote it), so the path ran A to C
+  as one "900 ly" jump; carrier_burns could take two jumps for one. `outrider.cargo.booking_made` counts it in both;
+  galaxy_carrier gives no length over a carrier's longest jump.
+- N, O: galaxy_carrier's cache kept a stop left out after something placed it, and its key (`cid:carrier_version`)
+  repeated across restarts. The key is now `RUN_ID:cid:carrier_version:rows`, and nothing is cached while a stop is
+  left out.
+- Tests: page unit "round 13 H, P", "round 13 J", "round 13 K, L"; test_state `test_carrier_path_review_13`; test_cargo
+  `test_what_is_not_a_sample` (the unsighted jump, and a re-booking before the departure making no stop). Each failed
+  without its fix. Docs: DESIGN_NOTES (Galaxy), AGENT_GUIDE.
+
 ## 2026-12-12 · Fix: text size on the tablet's frame and the Local Map's labels (review round 13 F, G, X, Y)
 - F, G, Y: at 125-150 % the tablet's strip lost its link pill and then Unsold off the right edge, the footer pushed
   Settings (the only way back to the size) off the screen, and the nav's right-aligned labels lost their first letters.

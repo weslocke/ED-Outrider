@@ -648,13 +648,23 @@ def carrier_route_legs(result, depot, hold):
     return legs, {"need": need, "have": have, "short": max(0, need - have)}
 
 
+def booking_made(pending, ts):
+    """Was the booked jump `pending` ({id64, ts: its departure}) made, seen from a new CarrierJumpRequest at `ts`? A
+    carrier books one jump at a time (another needs a CarrierJumpCancelled first), so a booking never cancelled whose
+    departure has passed was made, even when no CarrierLocation or CarrierJump at its system is in your journals
+    (review round 13 M: dock at the carrier you called, book the next jump and ride it, and the first destination was
+    never sighted: the path ran A to C in one "900 ly" jump)."""
+    return bool(pending) and pending.get("id64") is not None and ts >= pending["ts"]
+
+
 def carrier_burns(carrier_id, events, where=None):
     """Your carrier's measured jumps (S13 B): what each burned against what carrier_burn says, from its history in time
     order (cargo_events: [(ts, event dict)]). A move is a CarrierJumpRequest not cancelled before a CarrierLocation or
     CarrierJump in the system it booked (CarrierJump is written only when you are aboard, CarrierLocation at the
     departure and every login). The depot is read by CarrierStats (FuelLevel) and CarrierDepositFuel (Total - Amount
     before it, Total after); a jump with exactly one depot reading on each side and no other move between them is a
-    sample: burned = the reading before - the reading after. The mass is the capacity in use when it left: the last
+    sample: burned = the reading before - the reading after. A booking made but never sighted (booking_made) is a move
+    too, so it is not taken for part of the next one. The mass is the capacity in use when it left: the last
     CarrierStats' plus your own journaled moves since (carrier_fold's). Distances from the CarrierJumps' StarPos, else `where(id64)` ->
     (x, y, z) or None. Tritium others donate writes nothing in your journal: such a jump reads low (the median helps).
     Returns [{ts, ly, burned, formula, k}] oldest first."""
@@ -694,6 +704,11 @@ def carrier_burns(carrier_id, events, where=None):
             if isinstance(total, int) and isinstance(amount, int):
                 readings.append((ts, total - amount, total))
         elif name == "CarrierJumpRequest":
+            made = booking_made(pending, ts)
+            if made and system is not None and system != pending["id64"]:
+                moves.append((pending["ts"], system, pending["id64"]))
+            if made:
+                system = pending["id64"]
             dep = ev.get("DepartureTime")
             pending = {"id64": ev.get("SystemAddress"), "ts": dep if isinstance(dep, str) and dep >= ts else ts}
             continue
@@ -734,7 +749,7 @@ def carrier_path(carrier_id, events):
     """Your carrier's path for the Map's Galaxy mode (the author, 2026-12-12): where it was first seen, then each system
     it moved to, oldest first, from its history in time order (cargo_events: [(ts, event dict)]). A booked jump made, by
     carrier_burns' rule (a CarrierJumpRequest not cancelled before a CarrierLocation or CarrierJump in the system it
-    booked), is a "jump" at its departure (the line's own time when that is sooner, as carrier_burns' move times, so
+    booked, or before the next CarrierJumpRequest after its departure: booking_made), is a "jump" at its departure (the line's own time when that is sooner, as carrier_burns' move times, so
     its burn joins on ts); somewhere new with no booking in your journals (a gap in them) is "seen" at the line's time;
     the first place is "start". [{ts, id64, name, kind}]"""
     out, system, pending = [], None, None
@@ -746,6 +761,10 @@ def carrier_path(carrier_id, events):
         elif ev.get("CarrierID") != carrier_id:
             continue
         if name == "CarrierJumpRequest":
+            if booking_made(pending, ts) and pending["id64"] != system:
+                out.append({"ts": pending["ts"], "id64": pending["id64"], "name": pending["name"],
+                            "kind": "start" if system is None else "jump"})
+                system = pending["id64"]
             dep = ev.get("DepartureTime")
             pending = {"id64": ev.get("SystemAddress"), "name": ev.get("SystemName"),
                        "ts": dep if isinstance(dep, str) and dep >= ts else ts}

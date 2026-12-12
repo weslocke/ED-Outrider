@@ -8976,6 +8976,13 @@ function mapRouteMarks(d) {
 }
 // the Map's canvas sized to fill the window down to the legend and hint (both modes): {g, w, h, dpr}, null without a
 // canvas (the smoke test's jsdom). Written after the legend: its height is part of the sizing.
+// the Map's canvas and legend emptied (drawMap with no Nearby data)
+function mapBlank() {
+  if (M.legend !== "") { M.legend = ""; mEl("mLegend").innerHTML = ""; }
+  M.proj = [];
+  const g = mapCanvas.getContext && mapCanvas.getContext("2d");
+  if (g) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, mapCanvas.width, mapCanvas.height); }
+}
 function mapFit() {
   const dpr = window.devicePixelRatio || 1;
   const w = mEl("mapWrap").clientWidth;
@@ -9008,7 +9015,10 @@ function mapFit() {
 }
 function drawMap() {
   if (view === "map" && galaxyOn()) return drawGalaxy();
-  if (view !== "map" || !M.data || M.data.error) return;
+  if (view !== "map") return;
+  // nothing of Nearby's yet (its answer pending, no position, a failed lookup): nothing drawn, not Galaxy's picture and
+  // legend left up from before a switch (review round 13 K)
+  if (!M.data || M.data.error) { mapBlank(); return; }
   const cs = getComputedStyle(document.documentElement), col = v => cs.getPropertyValue(v).trim();
   const C = {line: col("--line"), muted: col("--muted"), text: col("--text"), accent: col("--accent"),
              info: col("--info"), good: col("--good"), bg: col("--bg"), gold: "#f2c94c"};
@@ -9452,12 +9462,26 @@ function gxCarrierRows(rows) {
                               ly: a[7], burned: a[8], carrier: true, n: a[6] === "jump" ? ++n : 0, i}));
 }
 // asked when the Map shows Galaxy and you moved since, or your carrier did (render calls loadMap on every payload:
-// cheap when nothing moved); the carrier's path comes along only when it changed (ckey)
+// cheap when nothing moved); the carrier's path comes along only when it changed (ckey). Also asked when the newest
+// arrival's verdict comes (the streak's: the jump's row is sent before its star's scan sets it, review round 13 H)
+// and when the carrier's booked jump is confirmed (`assumed` clears, moved_ts unchanged: round 13 P)
+function gxKey() {
+  const c = data && data.carrier, a = data && data.streak && data.streak.arrivals, v = a && a.length ? a[a.length - 1].verdict : "";
+  return `${posId() || "-"}|${(c && c.moved_ts) || ""}|${c && c.assumed ? 1 : 0}|${v || ""}`;
+}
+// the rows to ask for again: the last few without a verdict yet (GX_RECHECK), as their verdict is written after the
+// row (Journals.note_verdict); the server sends everything from `have` on
+const GX_RECHECK = 5;
+function gxHave(rows) {
+  let have = rows ? rows.length : 0;
+  while (have > 0 && rows.length - have < GX_RECHECK && rows[have - 1].verdict == null) have--;
+  return have;
+}
 async function loadGalaxy() {
-  const key = `${posId() || "-"}|${(data && data.carrier && data.carrier.moved_ts) || ""}`;
+  const key = gxKey();
   if (GX.loading || (GX.key === key && GX.rows) || (GX.failedAt && Date.now() - GX.failedAt < 30000 && GX.key === key)) return;
   GX.loading = true;
-  const have = GX.rows ? GX.rows.length : 0, last = have ? GX.rows[have - 1].ts : "";
+  const have = gxHave(GX.rows), last = have ? GX.rows[have - 1].ts : "";
   let d;
   const ckey = GX.carrier ? GX.carrier.key : "";
   try { d = await apiJson(`api/map/galaxy?have=${have}&last=${encodeURIComponent(last)}&ckey=${encodeURIComponent(ckey)}`); }
@@ -9532,6 +9556,16 @@ function gxProj(cam, K, x, y, z) {
   const x1 = rx * K.cy - rz * K.sy, z1 = rx * K.sy + rz * K.cy;
   const y2 = ry * K.cp + z1 * K.sp, depth = z1 * K.cp - ry * K.sp, k = K.D / (K.D + depth);
   return {sx: K.w / 2 + cam.panX + x1 * K.S * k, sy: K.h / 2 + cam.panY - y2 * K.S * k, k, depth, ok: K.D + depth > K.D * 0.05};
+}
+// a line between two galaxy points on the screen (pure): both ends' gxProj when both are in front of the eye, else the
+// one in front and the point where the line crosses just inside the near limit (review round 13 L: zoomed in, a leg
+// whose other end lay towards the camera vanished, so the dot looked like the path's end); null with both behind
+function gxSeg(cam, K, a, b, qa = gxProj(cam, K, a.x, a.y, a.z), qb = gxProj(cam, K, b.x, b.y, b.z)) {
+  if (qa.ok && qb.ok) return [qa, qb];
+  if (!qa.ok && !qb.ok) return null;
+  const lim = -0.9 * K.D, t = (lim - qa.depth) / (qb.depth - qa.depth);
+  const c = gxProj(cam, K, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+  return qa.ok ? [qa, c] : [c, qb];
 }
 // the galaxy point under a pixel (dx, dy from the canvas middle, pure): where the eye's ray through it meets the
 // level plane through the target, so zooming and moving keep the view's centre at its height (on the galactic plane,
@@ -9773,12 +9807,13 @@ function drawGalaxy() {
   const groups = new Map();
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i];
-    if (b.r.kind === "Location" || !a.q.ok || !b.q.ok) continue;
+    const seg = b.r.kind === "Location" ? null : gxSeg(cam, K, a.r, b.r, a.q, b.q);
+    if (!seg) continue;
     const style = b.r.kind === "CarrierJump" ? "c" : b.r.ride ? "r" : "s";
     const step = byFound ? 0 : Math.round((rows.length > 1 ? (b.r.ms - t0) / span : 1) * (GX_BUCKETS - 1));
     const key = `${step}|${style}`;
     if (!groups.has(key)) groups.set(key, {step, style, legs: []});
-    groups.get(key).legs.push(a.q, b.q);
+    groups.get(key).legs.push(seg[0], seg[1]);
   }
   g.lineWidth = near ? 1.2 : 0.9;
   for (const {step, style, legs} of groups.values()) {
@@ -9817,8 +9852,8 @@ function drawGalaxy() {
       g.strokeStyle = gxRgba(cc, dotted ? 0.3 : 0.4); g.setLineDash(dotted ? [2, 4] : []);
       g.beginPath();
       for (let i = 1; i < cpts.length; i++) {
-        const a = cpts[i - 1].q, b = cpts[i].q;
-        if (a.ok && b.ok && (cpts[i].r.kind === "seen") === dotted) { g.moveTo(a.sx, a.sy); g.lineTo(b.sx, b.sy); }
+        const seg = (cpts[i].r.kind === "seen") === dotted && gxSeg(cam, K, cpts[i - 1].r, cpts[i].r, cpts[i - 1].q, cpts[i].q);
+        if (seg) { g.moveTo(seg[0].sx, seg[0].sy); g.lineTo(seg[1].sx, seg[1].sy); }
       }
       g.stroke();
     }
@@ -9837,9 +9872,10 @@ function drawGalaxy() {
   for (const m of marks) {
     const {q, rgb} = m;
     const lastStop = m.kind === "fc" && cpts.length ? cpts[cpts.length - 1] : null;
-    if (lastStop && lastStop.q.ok && q.ok && String(lastStop.r.id) !== String(m.c.id64)) {
+    const toIt = lastStop && String(lastStop.r.id) !== String(m.c.id64) && gxSeg(cam, K, lastStop.r, m.c, lastStop.q, q);
+    if (toIt) {
       g.strokeStyle = gxRgba(rgb, 0.45); g.lineWidth = 1; g.setLineDash([4, 4]);
-      g.beginPath(); g.moveTo(lastStop.q.sx, lastStop.q.sy); g.lineTo(q.sx, q.sy); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.moveTo(toIt[0].sx, toIt[0].sy); g.lineTo(toIt[1].sx, toIt[1].sy); g.stroke(); g.setLineDash([]);
     }
     if (m.on) {
       const foot = gxProj(cam, K, m.c.x, 0, m.c.z);
@@ -11598,6 +11634,7 @@ async function loadRegions() {
   hwyRegionsSet(d);
   drawHwyMap();
   clDrawMap();   // the checklist's map, if a species is open
+  if (view === "map" && galaxyOn()) drawMap();   // Galaxy's plane (review round 13 J: drawn without it till something redrew)
 }
 // the runs as one byte per cell (row r is the r-th band of Z from the origin, column c the c-th of X), the borders as
 // segments in cell units [c0, r0, c1, r1] (vertical ones merged down the rows, horizontal ones along them), and the labels

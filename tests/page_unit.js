@@ -1186,6 +1186,62 @@ later.push(["the strip's reference system: found first, the game's spelling save
   const html = ev(`overlayHtml({enabled: true, theme: "default", text_size: "normal", panels: {}, analysis_only: [], hide_docked: [], hide_on_foot: [], layout: {}, strip_reference: "Beagle Point", strip_reference_known: false})`);
   assert.ok(/data-ovref[^>]*value="Beagle Point"/.test(html) && /not found: the strip says Sol/.test(html), html.slice(0, 300));
 }]);
+later.push(["round 13 H, P: Galaxy asks again for the rows still without a verdict when the newest arrival's comes, and on a confirmed carrier jump", async () => {
+  const out = JSON.parse(await ev(`(async () => {
+    const was = {data, view, api: apiJson, rows: GX.rows, key: GX.key, carrier: GX.carrier}, asked = [], o = {};
+    const row = (ts, id, kind, verdict) => [ts, id, "S" + id, 0, 0, 0, kind, verdict, 0];
+    try {
+      view = "now";
+      data = {position: {id: "3", id64: 3}, carrier: {moved_ts: "2026-01-01T00:00:00Z", assumed: true},
+              streak: {arrivals: [{id: "3", verdict: null}]}};
+      GX.rows = [row("2026-01-01T00:01:00Z", "1", "Location", null), row("2026-01-01T00:02:00Z", "2", "FSDJump", "new"),
+                 row("2026-01-01T00:03:00Z", "3", "FSDJump", null)].map(gxRow);
+      GX.key = gxKey(); GX.carrier = null;
+      apiJson = async u => { asked.push(String(u)); return {from: 2, reset: false, rows: [row("2026-01-01T00:03:00Z", "3", "FSDJump", "new")], carrier: null}; };
+      await loadGalaxy(); o.same = asked.length;                       // nothing changed: not asked
+      data.streak.arrivals[0].verdict = "new";                         // its star's scan
+      await loadGalaxy();
+      o.asked = asked[0] ? asked[0].replace(/&ckey=.*/, "") : null;
+      o.rows = GX.rows.map(r => [r.id, r.verdict, r.i]);
+      data.carrier.assumed = false;                                    // the login's CarrierLocation confirms the jump
+      await loadGalaxy(); o.again = asked.length;
+      o.have = [gxHave(null), gxHave([]), gxHave(Array.from({length: 8}, (_, i) => ({verdict: null})))];
+      return JSON.stringify(o);
+    } finally { data = was.data; view = was.view; apiJson = was.api; GX.rows = was.rows; GX.key = was.key; GX.carrier = was.carrier; } })()`));
+  assert.deepStrictEqual(out, {same: 0, asked: "api/map/galaxy?have=2&last=2026-01-01T00%3A02%3A00Z",
+    rows: [["1", null, 0], ["2", "new", 1], ["3", "new", 2]], again: 2, have: [0, 0, 3]});   // at most GX_RECHECK rows again
+}]);
+t("round 13 K, L: Nearby with no data clears Galaxy's picture; a leg cut at the near limit, not dropped", () => {
+  const out = JSON.parse(ev(`(() => { const o = {}, was = {view, mapMode, data: M.data, drawMap, legend: M.legend, fetch: window.fetch, rg: RG.data};
+    try {
+      view = "map";
+      // K: Nearby with no answer yet: the legend Galaxy left is emptied
+      mapMode = "nearby"; M.data = null; M.legend = "x"; mEl("mLegend").innerHTML = "<span>Galaxy's legend</span>";
+      drawMap(); o.legend = [mEl("mLegend").innerHTML, M.legend];
+      // L: zoomed right in, a leg whose far end is behind the eye's near limit
+      const cam = {t: [0, 0, 0], yaw: 0, pitch: 0, zoom: 3000, panX: 0, panY: 0}, K = gxCamera(cam, 1200, 700);
+      const a = {x: 0, y: 0, z: 0}, b = {x: 0, y: 0, z: -3 * K.D}, c = {x: 0, y: 0, z: -4 * K.D};
+      const qa = gxProj(cam, K, a.x, a.y, a.z), qb = gxProj(cam, K, b.x, b.y, b.z), seg = gxSeg(cam, K, a, b);
+      o.L = [qa.ok, qb.ok, !!seg, seg && seg[0].sx === qa.sx && seg[0].sy === qa.sy, seg && seg[1].ok && Number.isFinite(seg[1].sx), gxSeg(cam, K, b, c), gxSeg(cam, K, a, a).length];
+      return JSON.stringify(o);
+    } finally { view = was.view; mapMode = was.mapMode; M.data = was.data; drawMap = was.drawMap; M.legend = was.legend; RG.data = was.rg; } })()`));
+  // L: a in front, b behind: the leg runs from a to where it crosses the limit (was dropped); both behind: none
+  assert.deepStrictEqual(out, {legend: ["", ""], L: [true, false, true, true, true, null, 2]});
+});
+later.push(["round 13 J: the regions' answer redraws the Map in Galaxy mode (it drew the path with no plane till something else redrew)", async () => {
+  const out = JSON.parse(await ev(`(async () => {
+    const was = {view, mapMode, drawMap, fetch: window.fetch, set: hwyRegionsSet, hwy: drawHwyMap, cl: clDrawMap, rg: {...RG}};
+    let draws = 0;
+    try {
+      view = "map"; mapMode = "galaxy"; Object.assign(RG, {data: null, loading: false, gone: false, failedAt: 0});
+      drawMap = () => { draws++; }; hwyRegionsSet = d => { RG.data = d; }; drawHwyMap = () => {}; clDrawMap = () => {};
+      window.fetch = async () => ({status: 200, json: async () => ({rows: [[1]], size: 1})});
+      await loadRegions();
+      return JSON.stringify({draws, loaded: !!RG.data});
+    } finally { view = was.view; mapMode = was.mapMode; drawMap = was.drawMap; window.fetch = was.fetch; hwyRegionsSet = was.set;
+                drawHwyMap = was.hwy; clDrawMap = was.cl; Object.assign(RG, was.rg); } })()`));
+  assert.deepStrictEqual(out, {draws: 1, loaded: true});
+}]);
 (async () => {
   for (const [name, fn] of later) {
     try { await fn(); ok++; console.log("OK |", name); }

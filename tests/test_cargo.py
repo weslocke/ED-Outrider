@@ -828,6 +828,18 @@ class CarrierBurns(unittest.TestCase):
         two = one[:-1] + self.jump("2026-01-01T00:02:40", 1400, 1700) + one[-1:]
         two.sort(key=lambda x: x[0])
         self.assertEqual(cargo.carrier_burns(CARRIER, two, where), [])
+        # review round 13 M: the same two jumps with the first never sighted (no CarrierLocation at 1200: booked, made,
+        # then the next one booked) are still two, not one 1000 -> 1400 move burning both (booking_made)
+        unseen = start + [("2026-01-01T00:01:00Z", stats("2026-01-01T00:01:00Z", 0, fuel=900, used=1000))] + \
+            self.jump("2026-01-01T00:02", 1000, 1200)[:1] + self.jump("2026-01-01T00:02:40", 1200, 1400) + \
+            [("2026-01-01T00:03:00Z", stats("2026-01-01T00:03:00Z", 0, fuel=900 - burn, used=1000))]
+        self.assertEqual(cargo.carrier_burns(CARRIER, unseen, where), [])
+        self.assertEqual([(p["id64"], p["kind"]) for p in cargo.carrier_path(CARRIER, unseen)],
+                         [(1000, "start"), (1200, "jump"), (1400, "jump")])
+        # booked again before the first one's departure (a cancel the journal lost): no stop made up
+        early = start + [("2026-01-01T00:02:00Z", ev("2026-01-01T00:02:00Z", "CarrierJumpRequest", CarrierID=CARRIER, SystemAddress=1200,
+                                                       DepartureTime="2026-01-01T00:20:00Z"))] + self.jump("2026-01-01T00:05", 1200, 1400)
+        self.assertEqual([p["id64"] for p in cargo.carrier_path(CARRIER, early)], [1000, 1400])
         # no reading after it yet, or a system nowhere known: nothing measured
         self.assertEqual(cargo.carrier_burns(CARRIER, one[:-1], where), [])
         self.assertEqual(cargo.carrier_burns(CARRIER, one), [])

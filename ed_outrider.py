@@ -19022,10 +19022,14 @@ class State:
         stops with a position (`locate`; one nothing here places is left out, counted in `missing`), as rows of
         GALAXY_CARRIER_COLUMNS: `ly` the jump's length from the stop before (None after a stop left out, and for "start"
         and "seen"), `burned` its measured tritium (carrier_burns, when depot readings bracket it). `key` changes with
-        the carrier's history (the page sends it back and gets None while it holds). Cached on that key."""
+        the carrier's history (the page sends it back and gets None while it holds). Cached on that history, but not
+        while a stop is left out: a later visit, route or lookup can place it (review round 13 N), and the row count in
+        the key then tells the page. The key carries RUN_ID, as carrier_version restarts with the server (round 13 O: an
+        open page's key from the last run matched a different history). A `ly` over a carrier's longest jump is None:
+        a move between the two was missed (carrier_burns' guard; round 13 M)."""
         cid = (self.journals.carrier or {}).get("id")
-        key = f"{cid}:{self.journals.carrier_version}"
-        if self._galaxy_carrier[0] == key:
+        base = f"{RUN_ID}:{cid}:{self.journals.carrier_version}"
+        if self._galaxy_carrier[0] == base and not self._galaxy_carrier[1]["missing"]:
             return self._galaxy_carrier[1]
         rows, missing = [], 0
         if cid is not None:
@@ -19049,11 +19053,13 @@ class State:
                     continue
                 jump = st["kind"] == "jump"
                 ly = round(math.dist(before, w[1:4]), 1) if jump and before else None
+                if ly is not None and ly > outrider.cargo.CARRIER_JUMP_LY + 1:
+                    ly = None
                 rows.append([st["ts"], str(st["id64"]), st["name"] or w[0], w[1], w[2], w[3], st["kind"], ly,
                              burns.get(st["ts"]) if jump else None])
                 before = tuple(w[1:4])
-        out = {"columns": list(self.GALAXY_CARRIER_COLUMNS), "key": key, "rows": rows, "missing": missing}
-        self._galaxy_carrier = (key, out)
+        out = {"columns": list(self.GALAXY_CARRIER_COLUMNS), "key": f"{base}:{len(rows)}", "rows": rows, "missing": missing}
+        self._galaxy_carrier = (base, out)
         return out
 
     def galaxy_path(self, have=0, last=None, carrier_key=None):
