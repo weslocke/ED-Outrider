@@ -224,6 +224,20 @@ t("Map work colours: asked again when their key moves, never on an equal key (ba
   ev(`leftKey = "an older place"; mapWork()`);
   eq(`__loads`, ["left"]);
 });
+t("CMDR ranks: the hover says where the credits to the next rank come from", () => {
+  const how = b => ev(`cmRankHow(${JSON.stringify({earned_by: "exploration data sold", basis: b, uncertain: b === "guess"})})`);
+  assert.match(how("measured"), /your own rate in this rank: what you sold between two of your logins/);
+  assert.match(how("guess"), /about 320M per step past Elite .*itself an estimate$/);
+  assert.match(how("table"), /post-Update-14 table/);
+  assert.match(how("measured"), /less what you sold since you logged in/);
+  const row = {key: "Explore", title: "Exploration", rank: 10, name: "Elite II", progress: 85, next: "Elite III", to_next: 36900000,
+               basis: "measured", uncertain: false, earned_by: "exploration data sold"};
+  const box = w.document.createElement("div");
+  box.innerHTML = ev(`cmdrProfileHtml({profile: {ranks: [${JSON.stringify(row)}], commander: "T", ts: "2026-12-12T08:00:00Z", fleet: [], career: []}})`);
+  const span = [...box.querySelectorAll("span[title]")].find(x => x.textContent.startsWith("in about"));
+  assert.strictEqual(span.textContent, "in about 36.9M cr");
+  assert.match(span.title, /your own rate in this rank/);
+});
 t("CMDR pane: drawn again only when its markup changed (batch 5)", () => {
   ev(`CM.tab = "earnings"; CM.data.earnings = {}; window.__cmh = CM_HTML.earnings; CM_HTML.earnings = () => '<svg><rect x="1"/></svg><details open></details>'`);
   ev(`cmdrDrawBody(); window.__first = document.getElementById("cmdrBody").firstChild; cmdrDrawBody()`);

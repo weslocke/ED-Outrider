@@ -71,8 +71,18 @@ upstream project's choices, not rules of the game.
   are the Commander and Carrier tiles' own (one owner each). What exobiology's next rank still takes is an estimate:
   the post-Update-14 step (the Frontier forum, 2 Jan 2023; Elite IV and V uncertain) times the share the game's own
   percentage leaves, never Organic_Data_Profits against the totals (checked on real journals: the bands' steps hold
-  within 3 %, the totals not); every other rank shows its percentage only (no trade or exploration figures could be
-  checked the same way). EngineerProgress' Rank is the highest grade an engineer crafts for you (real journals: no
+  within 3 %, the totals not). Exploration and exobiology are also measured from your own journals (2026-12-12,
+  PARSER_VERSION 77): meta commander's `rank_track` keeps each login's Progress since the last promotion, and the rate
+  is what `sale_events` sold between the earliest login reading at least 5 % back and the newest, per % (on the
+  author's journals: Explorer's Progress follows exploration sales' TotalEarnings, the bonus in, at 3.14M per % in
+  Elite II, no login more than 3.0M off the line; Exobiologist's Elite band 45.5M per %, the table's 45.4M). The
+  game writes Promotion before the sale line that earns it, at the same second, so that sale is the old rank's and
+  its share past the line is lost: a login's reading is the better start, the promotion's only when there is none.
+  Statistics' Exploration_Profits lags Progress and is not used. Exobiology's confirmed steps still come first (a
+  short measure is noisier); its Elite IV and V steps and exploration past Elite give way to the measure, exploration
+  past Elite falling back on the fan wiki's ~320M a step (uncertain; no Frontier figure, searched again 2026-12-12).
+  What you sold since the login is taken off, as the game's percentage is the login's. Trade and the others show their
+  percentage only (trade progress moved with Market_Profits still). EngineerProgress' Rank is the highest grade an engineer crafts for you (real journals: no
   craft above it). A tab is asked for again when a journal line it reads is handled (`commander_version`), not on
   a timer. The blueprint table is a copy of community data (EDCD's coriolis-data at a pinned commit, recorded in the
   file's `_readme` and `source`; the data is Frontier's, under its terms), not the game's own: a recipe Frontier changes

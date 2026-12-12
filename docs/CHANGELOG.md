@@ -2,6 +2,24 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · CMDR tab: credits to the next Exploration and Exobiology rank, measured from your sales
+- **The ask (the author):** how much data is still to sell for the next rank, exploration especially. Checked first
+  on the author's journals: Explorer's Progress moves with exploration sales' TotalEarnings (bonus in) since the
+  promotion, 3.14M per % in Elite II, no login more than 3.0M off; Exobiologist's Elite band 45.5M per %, the
+  table's 45.4M; Statistics' Exploration_Profits lags Progress; Promotion comes before the sale that earns it, at the
+  same second. No new figures from Frontier (searched 2026-12-12); the fan wiki's ~320M a step past Elite.
+- **Journals:** `commander.rank_track` keeps each login's Progress since the last promotion for `RANK_SALES`'
+  careers in meta commander's `rank_track` (a Rank that differs starts over); PARSER_VERSION 77, so the history is
+  read at the first start.
+- **The figure:** `rank_rows` takes exobiology's confirmed table step first, then your own rate (`rank_rate`: the
+  sales between the earliest login reading 5 % or more back and the newest, per %; the promotion's reading only
+  without one), then the table's uncertain steps, then exploration past Elite's 320M a step (uncertain); less what
+  was sold since the newest reading (the login's %). Each row's `basis`; the page's hover (`cmRankHow`) says which.
+  On the author's data: Explorer Elite II, about 37M to Elite III.
+- **Tests:** test_commander (`test_credits_to_the_next_rank_measured_from_your_sales`, `test_rank_track`,
+  `test_rank_rate`), page_unit (the hover); each fails without the change.
+- **Docs:** views.md's CMDR ranks, What's new (Selling, and the re-read note), DESIGN_NOTES, AGENT_GUIDE.
+
 ## 2026-12-12 · Fix: codex finds kept in Left behind and the voice's answer; Codex finds count shared
 - **The bug (the docs sweep):** the voice's "what did I leave behind" (`ask.species_worth`) dropped a species new to
   your codex under the per-species minimum, and the page's Left behind list (`leftWorth`, the Map's work left) did

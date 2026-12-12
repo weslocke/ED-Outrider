@@ -619,9 +619,17 @@ Who you are in the game, as of your last login (the game writes ranks and statis
 
 - **Money:** your credits as the Commander tile shows them (the login's plus what you sold since), net worth, the value
   of your fleet and stored modules, and your carrier as the Carrier tile shows it (its balance and weeks of upkeep).
-- **Ranks:** every rank with a bar to the next one. For exobiology, about how many credits it still takes: the
-  community's figures for each rank's step, times the share your game says is left. It is an estimate; Elite IV and V
-  are marked uncertain.
+- **Ranks:** every rank with a bar to the next one. For exploration and exobiology, about how many credits of data you
+  still have to sell for the next rank, less what you sold since you logged in (the game gives the percentage only at
+  login). The hover says where the figure comes from:
+  - **Your own rate:** what you sold between two of your logins in this rank, per % the bar moved. It needs two
+    logins at least 5 % apart since your last promotion, so right after one it has to wait a few sessions.
+  - **Exobiology's table:** the community's figures for each rank's step (Elite IV and V are themselves estimates, so
+    there your own rate comes first, and the table is marked uncertain).
+  - **Exploration past Elite, until your own rate is measured:** about 320M per rank, the figure fan sites give.
+    Frontier has published none, so it is marked uncertain. Below Elite, exploration shows its percentage only.
+
+  Every rank but these two shows its percentage only.
 - **Reputation, Powerplay and squadron.** Powerplay shows the merits you earned this cycle, which ends Thursday 07:00
   UTC, and this login: "1,240 this cycle, 310 this login".
 - **Your ships:** a red ⚖ beside one the game marks hot (wanted), the one you fly included.

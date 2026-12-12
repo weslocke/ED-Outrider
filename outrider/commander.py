@@ -1100,7 +1100,66 @@ RANK_CREDITS = {
                      8_425_000_000, 12_969_000_000, 17_425_000_000, 21_925_000_000, 26_320_000_000, 30_917_860_900),
 }
 RANK_UNCERTAIN = {"Exobiologist": {12, 13}}   # the ranks whose threshold is an estimate (Elite IV, Elite V)
-RANK_EARNED_BY = {"Exobiologist": "exobiology data sold"}
+RANK_EARNED_BY = {"Exobiologist": "exobiology data sold", "Explore": "exploration data sold"}
+# The careers whose progress is sales: their sale_events kinds. Their rows are measured too, from your own journals:
+# what you sold between two of your logins' Progress readings in the same rank, per % it moved (rank_track keeps the
+# readings since the last promotion, meta commander's rank_track). Checked 2026-12-12 against the author's journals:
+# Explorer's Progress moves with exploration sales' TotalEarnings (the bonus in) since the promotion, 3.14M per % in
+# Elite II (no reading more than 3.0M off the line); Exobiologist's Elite band 45.5M per %, the table's 45.4M.
+# Statistics' Exploration_Profits lags Progress: never used. The game writes Promotion before the sale line that
+# earns it, at the same second, so a sale at the promotion's second is the old rank's (and the part of it past the
+# line is lost to the measure: a later login's reading is the better start, RANK_MEASURE_MIN apart at least).
+RANK_SALES = {"Explore": ("carto",), "Exobiologist": ("bio",)}
+RANK_MEASURE_MIN = 5   # the fewest % between the two readings a rate is measured over (Progress is a whole %)
+RANK_READINGS = 300    # the readings kept per career: the first and the newest
+# Exploration past Elite, while no rate of your own is measured: about 320M per step (the fan wiki,
+# https://elite-dangerous.fandom.com/wiki/Explorer, read 2026-12-12: Elite I 640M, II 945M, III 1.28B, IV 1.6B, V 1.92B,
+# Odyssey profits only; no Frontier source). Always uncertain. Below Elite: the percentage only.
+RANK_STEP_GUESS = {"Explore": (8, 320_000_000)}
+
+
+def rank_track(track, name, ev, ts):
+    """meta commander's rank_track after a Rank, Progress or Promotion line: {key: {rank, promoted (the promotion's ts,
+    None when it was before the journals), readings [[ts, %]...] in this rank (a promotion's [ts, 0] first)}} for the
+    RANK_SALES careers. A Rank that differs starts the career over (a promotion the journals missed)."""
+    out = dict(track or {})
+    for key in RANK_SALES:
+        v = ev.get(key)
+        if not isinstance(v, int) or isinstance(v, bool):
+            continue
+        t = out.get(key) or {}
+        if name == "Promotion":
+            out[key] = {"rank": v, "promoted": ts, "readings": [[ts, 0]]}
+        elif name == "Rank":
+            if t.get("rank") != v:
+                out[key] = {"rank": v, "promoted": None, "readings": []}
+        elif "rank" in t:   # Progress, in the rank on record
+            r = list(t.get("readings") or []) + [[ts, max(0, min(100, v))]]
+            out[key] = dict(t, readings=r[:1] + r[-(RANK_READINGS - 1):] if len(r) > RANK_READINGS else r)
+    return out
+
+
+def rank_since(track):
+    """{key: ts}: the sales a career's measure needs are those after ts (its first reading in this rank)."""
+    return {k: t["readings"][0][0] for k, t in (track or {}).items()
+            if k in RANK_SALES and isinstance(t, dict) and t.get("readings")}
+
+
+def rank_rate(t, sales):
+    """Credits per % in this rank, measured: what you sold between a reading and the newest, over the % between them
+    (the earliest login reading RANK_MEASURE_MIN back or more; the promotion's only when no login's is). None when no
+    two readings are that far apart. sales: [(ts, total)] after the first reading."""
+    r = (t or {}).get("readings") or []
+    if len(r) < 2:
+        return None
+    end_ts, end = r[-1]
+    far = [x for x in r[:-1] if end - x[1] >= RANK_MEASURE_MIN]
+    logins = [x for x in far if not (t.get("promoted") and x[0] == t["promoted"])]
+    start = (logins or far or [None])[0]
+    if start is None:
+        return None
+    sold = sum(v for ts, v in sales if start[0] < ts <= end_ts)
+    return sold / (end - start[1]) if sold > 0 else None
 # the career figures shown, from the login's Statistics: (section, key, label, kind)
 CAREER = (
     ("Exploration", "Time_Played", "Time played", "time"), ("Exploration", "Systems_Visited", "Systems visited", "n"),
@@ -1114,10 +1173,13 @@ CAREER = (
 )
 
 
-def rank_rows(rank, progress):
+def rank_rows(rank, progress, track=None, sales=None):
     """The ranks as rows: {key, title, rank, name, progress (% of the way to the next, None at the top or unknown),
     next (its name, None at the top), to_next (credits still to earn in that career, about; None where no step is
-    known), uncertain (the step's figure is itself an estimate), earned_by}."""
+    known), basis (where its figure comes from: "table" RANK_CREDITS, "measured" your own rate (rank_rate), "guess"
+    RANK_STEP_GUESS), uncertain (the figure is itself an estimate), earned_by}. track: meta commander's rank_track;
+    sales: {key: [(ts, total)]} after rank_since's ts. What you sold since the newest reading (the login's
+    percentage) is taken off: the game says the percentage at login only."""
     out = []
     for key, title, names in RANKS:
         n = (rank or {}).get(key)
@@ -1126,25 +1188,44 @@ def rank_rows(rank, progress):
         top = n >= len(names) - 1
         pct = (progress or {}).get(key)
         pct = None if top or not isinstance(pct, (int, float)) else max(0, min(100, pct))
-        steps = RANK_CREDITS.get(key)
+        t = (track or {}).get(key)
+        t = t if isinstance(t, dict) and t.get("rank") == n and t.get("readings") else None
+        got = (sales or {}).get(key) or []
+        steps, guess = RANK_CREDITS.get(key), RANK_STEP_GUESS.get(key)
+        sure = bool(steps) and 0 <= n and n + 1 < len(steps) and not {n, n + 1} & RANK_UNCERTAIN.get(key, set())
+        per, basis = None, None
+        if pct is not None:
+            measured = rank_rate(t, got) if t else None
+            if sure:
+                per, basis = (steps[n + 1] - steps[n]) / 100, "table"
+            elif measured:
+                per, basis = measured, "measured"
+            elif steps and 0 <= n and n + 1 < len(steps):
+                per, basis = (steps[n + 1] - steps[n]) / 100, "table"
+            elif guess and n >= guess[0]:
+                per, basis = guess[1] / 100, "guess"
         left = None
-        if steps and pct is not None and 0 <= n and n + 1 < len(steps):
-            left = int(round((steps[n + 1] - steps[n]) * (100 - pct) / 100))
+        if per:
+            # the newest reading is the login's percentage (or the promotion's 0%) when it is this rank's
+            since = t["readings"][-1][0] if t and t["readings"][-1][1] == pct else None
+            left = int(round(per * (100 - pct) - (sum(v for ts, v in got if ts > since) if since else 0)))
+            if left <= 0:
+                left, basis = None, None   # past the step's figure: any sale now (or the figure is off)
         out.append({"key": key, "title": title, "rank": n, "name": names[n] if 0 <= n < len(names) else str(n), "progress": pct,
-                    "next": None if top or n + 1 >= len(names) else names[n + 1], "to_next": left,
-                    "uncertain": left is not None and bool({n, n + 1} & RANK_UNCERTAIN.get(key, set())),
+                    "next": None if top or n + 1 >= len(names) else names[n + 1], "to_next": left, "basis": basis,
+                    "uncertain": left is not None and basis != "measured" and not sure,
                     "earned_by": RANK_EARNED_BY.get(key) if left is not None else None})
     return out
 
 
-def profile(commander, stats=None, reputation=None, power=None, squadron=None, fleet=None, modules=None, now=None):
+def profile(commander, stats=None, reputation=None, power=None, squadron=None, fleet=None, modules=None, now=None, sales=None):
     """The commander as the journals last said: {commander, ts (the login it is from), ranks (rank_rows), reputation
     {Federation, Empire, Alliance, Independent: %}, power {name, rank, merits, cycle, login (power_gains': merits
     gained this cycle and this login, None for none)}, squadron, assets {wealth (the game's
     own total at login), fleet (your ships' value), ships, modules (stored modules' value)}, fleet (ships()'s rows:
     the one you fly first), career [{label, value, kind}]}. None before any login is on record. commander: Journals'
     meta commander (name, login_ts, rank and progress with promotions since); stats: meta statistics; the others the
-    folds' states (fleet: ships()'s answer). Credits and the carrier are not here: the page shows the Commander
+    folds' states (fleet: ships()'s answer); sales: rank_rows' ({key: [(ts, total)]} after rank_since's ts). Credits and the carrier are not here: the page shows the Commander
     tile's credits (State.commander_summary: the login's plus sales since) and the Carrier tile's carrier
     (State.carrier_summary), one owner each."""
     c = commander or {}
@@ -1161,7 +1242,7 @@ def profile(commander, stats=None, reputation=None, power=None, squadron=None, f
             career.append({"label": label, "value": v, "kind": kind})
     return {
         "commander": c.get("name"), "ts": c["login_ts"],
-        "ranks": rank_rows(c.get("rank"), c.get("progress")),
+        "ranks": rank_rows(c.get("rank"), c.get("progress"), c.get("rank_track"), sales),
         "reputation": {k: round(rep[k], 1) for k in ("Federation", "Empire", "Alliance", "Independent") if isinstance(rep.get(k), (int, float))},
         "power": dict({"name": pp.get("power"), "rank": pp.get("rank"), "merits": pp.get("merits")},
                       **power_gains(pp, c.get("login_ts"), now)) if pp.get("power") else None,

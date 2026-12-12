@@ -15,7 +15,12 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 **Your whole path over the galaxy on the Map, your fleet carrier's jumps and jump stages, what each species on the
 surface map pays, a per-species minimum that skips cheap species, a text size for every device, and DSSA carriers
-as places to sell.** Nothing is re-read at the first start.
+as places to sell, and how much data you still have to sell for your next exploration or exobiology rank.**
+
+> [!IMPORTANT]
+> **The first start re-reads your journals once** (your rank's percentage at each login, for the credits to your next
+> rank): a few seconds, or a few minutes for years of journals. Outrider **backs up your database first**, and the page
+> shows how far it has got. Your bookmarks, pins, routes and settings are kept.
 
 ### 🌌 The galaxy on the Map
 
@@ -69,6 +74,11 @@ as places to sell.** Nothing is re-read at the first start.
   the nearest place by thousands of light years.
 - **UC pays 75% at a carrier:** Universal Cartographics at another player's carrier keeps a quarter; the sell line
   marks it ("UC 75%") and its tooltip says what your cartographics would bring there. Vista Genomics pays in full.
+- **Credits to your next rank:** the CMDR tab now says about how much exploration data you still have to sell for
+  your next Explorer rank, as it did for exobiology, less what you sold since you logged in. It works this out from
+  your own journals: what you sold between two logins, per % your rank's bar moved (two logins at least 5 % apart
+  since your last promotion). Until then, past Elite it uses about 320M a rank, the figure fan sites give (Frontier
+  has never published one), marked uncertain. Hover the figure to see where it comes from.
 
 ### 🖥 The page
 

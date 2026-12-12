@@ -15338,6 +15338,16 @@ function cmdrCarrierHtml(c) {
     `${c.fuel != null ? ` · ${cmNum(c.fuel)} t tritium` : ""} <span class="unk">(the Carrier tile's figures)</span></div>`;
 }
 
+// The hover of a rank's "in about N cr": where the figure comes from (rank_rows' basis).
+function cmRankHow(r) {
+  const how = r.basis === "measured"
+    ? "your own rate in this rank: what you sold between two of your logins, per % the game's percentage moved"
+    : r.basis === "guess" ? "about 320M per step past Elite (the fan wiki's figures; Frontier has published none)"
+    : "the rank's step by the community's post-Update-14 table (the Frontier forum, 2 Jan 2023)";
+  return `an estimate: about this much more ${r.earned_by || ""}: ${how}, times the share your game says is still to go, ` +
+    `less what you sold since you logged in${r.uncertain ? ". This step's figure is itself an estimate" : ""}`;
+}
+
 // CMDR: who you are in the game: ranks with the way to the next, credits and assets, the fleet, the career. Pure but
 // for the payload's commander (credits) and carrier: the tiles' own.
 function cmdrProfileHtml(d) {
@@ -15347,7 +15357,7 @@ function cmdrProfileHtml(d) {
   const rank = r => `<tr><td class="unk">${esc(r.title)}</td><td><b>${esc(r.name)}</b></td>` +
     `<td class="cmbarcell">${r.progress == null ? "" : `<span class="cmbar" title="${Math.round(r.progress)}% of the way to ${esc(r.next || "")}"><span style="width:${Math.round(r.progress)}%"></span></span> <span class="unk">${Math.round(r.progress)}%</span>`}</td>` +
     `<td>${r.next ? `<span class="unk">next:</span> ${esc(r.next)}` : `<span class="ok">the top</span>`}` +
-    `${r.to_next != null ? ` <span title="an estimate: about this much more ${esc(r.earned_by || "")}: the rank's step by the community's post-Update-14 table (the Frontier forum, 2 Jan 2023) times the share your game says is still to go${r.uncertain ? ". This step's figure is itself an estimate" : ""}">in about <b>${esc(credits(r.to_next))} cr</b>${r.uncertain ? ` <span class="unk">(uncertain)</span>` : ""}</span>` : ""}</td></tr>`;
+    `${r.to_next != null ? ` <span title="${esc(cmRankHow(r))}">in about <b>${esc(credits(r.to_next))} cr</b>${r.uncertain ? ` <span class="unk">(uncertain)</span>` : ""}</span>` : ""}</td></tr>`;
   const rep = Object.entries(p.reputation || {}).map(([k, v]) => `${esc(k)} <b class="${v >= 35 ? "ok" : v <= -35 ? "short" : ""}">${Math.round(v)}%</b>`).join(" · ");
   const ship = x => { const label = shipLabel(x.name, x.type), type = x.type_name || shipLabel(null, x.type);
     return `<tr><td><b>${esc(label)}</b>${type !== label ? ` <span class="unk">${esc(type)}</span>` : ""}${cmHot(x)}${cmBuild(x)}</td>` +

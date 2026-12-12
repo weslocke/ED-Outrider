@@ -1974,7 +1974,9 @@ def line_wanted(line, name=...):
 # 76: review round 11: on_foot cleared by a Resurrect and set by a Location's OnFoot (C: a ship's kills after an on-foot
 #     death were "On foot"); combat bonds held by the faction's bare name (E: a Thargoid bond's "$faction_..." symbol was
 #     never paid off), and a combat bond counted for massacre missions (I: conflict-zone and Thargoid ones)
-PARSER_VERSION = 76
+# 77: each login's rank percentage since the last promotion (meta commander's rank_track), for the CMDR tab's credits to
+#     the next Exploration and Exobiology rank measured from your own sales
+PARSER_VERSION = 77
 # 54: ore you mined keeps counting as mined through your carrier (meta mined_carrier: moved there and back, then sold;
 #     the author, 2026-10-14: about half of his mining income went through it)
 # 53: a Vista Genomics sale keeps what each species paid and its name (bio_sales.bio_data: the Earnings' species, exact);
@@ -2004,6 +2006,8 @@ PARSER_CHANGES = {
     75: "kills in a ground combat zone reached by a Frontline dropship show as On foot too (the dropship writes no Disembark)",
     76: "after a death on foot your ship's kills are your ship's again in CMDR → Sessions, Thargoid combat bonds are named "
         "and paid off when you hand them in, and massacre missions in conflict zones and against Thargoids count your kills",
+    77: "your rank's percentage at each login is kept, so CMDR's ranks say about how much exploration or exobiology data you "
+        "still have to sell for the next one, measured from your own sales",
     73: "CMDR → Missions counts your kills for massacre missions, lists your Community Goals and finds where to buy what a Collect mission wants; the Unsold tile shows the bounty vouchers and combat bonds you hold; the pledged line says the merits you earned this cycle and this login",
     72: "a game in another language: your sample runs and scanned genera are priced and matched by the game's codes, so bio values and new codex marks are right",
     71: "CMDR → Sessions names the ship a session started and ended in when you flew three ships or more in it, the ship you died in, and an unnamed ship by its type",
@@ -5812,6 +5816,8 @@ class Journals:
             c[key] = dict(c.get(key) or {}, **{k: v for k, v in ev.items() if k in RANK_KEYS})
             if name == "Promotion":     # a new rank starts at 0%
                 c["progress"] = dict(c.get("progress") or {}, **{k: 0 for k in ev if k in RANK_KEYS})
+            # each login's percentage since the last promotion, for the measured credits to the next rank (PARSER_VERSION 77)
+            c["rank_track"] = outrider.commander.rank_track(c.get("rank_track"), name, ev, ts)
         elif name == "Statistics":   # the History's career line and the Commander view's (its sections)
             meta_set(self.db, "statistics", dict({k: ev.get(k) or {} for k in outrider.commander.STAT_SECTIONS}, ts=ts))
             return
@@ -12477,9 +12483,16 @@ class State:
     def commander_profile(self):
         """GET /api/commander/profile."""
         v = self.journals.cmdr_view
-        return {"profile": outrider.commander.profile(self.journals.commander, meta_get(self.db, "statistics"), v.get("reputation"),
+        c = self.journals.commander or {}
+        sales = {}   # each sales career's sales since its first reading in this rank (outrider.commander.rank_rows)
+        for key, since in outrider.commander.rank_since(c.get("rank_track")).items():
+            kinds = outrider.commander.RANK_SALES[key]
+            sales[key] = [tuple(r) for r in self.db.execute(
+                f"SELECT ts, coalesce(total, 0) FROM sale_events WHERE kind IN ({','.join('?' * len(kinds))}) AND ts > ? ORDER BY ts",
+                (*kinds, since))]
+        return {"profile": outrider.commander.profile(c, meta_get(self.db, "statistics"), v.get("reputation"),
                                                       v.get("powerplay"), v.get("squadron"), self.commander_fleet(),
-                                                      v.get("stored_modules"))}
+                                                      v.get("stored_modules"), sales=sales)}
 
     def commander_inventory(self):
         """GET /api/commander/inventory."""

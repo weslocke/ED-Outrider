@@ -10664,7 +10664,7 @@ const releasePayloads = async () => {
             power: {name: "Aisling Duval", rank: "<b>3</b>", merits: 4500},
             ranks: [{key: "Exobiologist", title: "Exobiology", rank: 7, name: "Geneticist", progress: 64, next: "Elite", to_next: 1594440000, uncertain: false, earned_by: "exobiology data sold"},
                     {key: "Combat", title: "Combat", rank: 4, name: "Expert", progress: 0, next: "Master", to_next: null, earned_by: null},
-                    {key: "Explore", title: "Exploration", rank: 11, name: "Elite III", progress: 10, next: "Elite IV", to_next: 4000000000, uncertain: true, earned_by: "x"},
+                    {key: "Explore", title: "Exploration", rank: 11, name: "Elite III", progress: 10, next: "Elite IV", to_next: 4000000000, basis: "guess", uncertain: true, earned_by: "x"},
                     {key: "Federation", title: "Federal Navy", rank: 14, name: "Admiral", progress: null, next: null, to_next: null, earned_by: null}],
             reputation: {Federation: -40, Empire: 76.5}, assets: {wealth: 9000000000, ships: 2, fleet: 250000000, modules: 5139353},
             fleet: [{id: 7, type: "krait_light", name: "Sample Ship", current: true, value: 100000000, hot: true,
