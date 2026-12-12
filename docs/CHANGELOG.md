@@ -2,6 +2,20 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Fix: text size on the tablet's frame and the Local Map's labels (review round 13 F, G, X, Y)
+- F, G, Y: at 125-150 % the tablet's strip lost its link pill and then Unsold off the right edge, the footer pushed
+  Settings (the only way back to the size) off the screen, and the nav's right-aligned labels lost their first letters.
+  tablet.css caps the frame's text at 110 % (`--tb-frame-scale`, set back as `--text-scale` in the head, nav, rail and
+  footer, so the themes' own sizes follow); the pages keep the full size. The strip's title gives way last and the link
+  pill keeps its dot; the footer's other buttons end in "…", Settings never shrinks; the nav's labels are
+  `<span class="tb-l">` with an ellipsis, using 8 px of the button's padding first (Dark and Babylon 5's groups, set at
+  the start, take it at the end).
+- X: the Local Map's labels scaled their font but kept a 15 px plate, an 11 px baseline and 16 px nudge steps; now
+  `mapLabelBox()` derives them from `tpx(12)` (the same at 100 %).
+- Tests: smoke "now tidy browser" `frameA9` / `frameA11` (Chromium, Elite at 150 % with Ask: the dot, Unsold, Settings
+  on screen, no label cut at its start, the frame at 110 %; failed without the fix), page unit "round 13 X". Docs:
+  DESIGN_NOTES (text size), views.md, whats-new.md, AGENT_GUIDE.
+
 ## 2026-12-12 · Fix: the per-species minimum's sums and its "nothing worth staying for" (review round 13 B, C, D, E, #9)
 - B: the overlay's Bio panel judged a body against bio_min by the counting species' sum alone when a species minimum
   was set. Before the DSS the open signals' guesses are in `bio_options`, not that list, so the body read "under"

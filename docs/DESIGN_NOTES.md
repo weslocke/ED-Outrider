@@ -2065,6 +2065,16 @@ the setting's hint points to it for scaling everything. The Now page's sizes, al
 are scaled too: at 150 % a long system name there takes two lines. 150 % is the top: past it the header tiles cut
 most of their text.
 
+The tablet's frame grows to 110 % at most (review round 13, 2026-12-12). The head strip, the nav, the rail and the
+footer have fixed room, and their text is already 15-28 px. At 150 % the strip's link pill and then Unsold went off
+the screen, Settings left the footer (and with it the only way back to the size), and the nav's right-aligned labels
+lost their first letters. tablet.css caps a copy of `--text-scale` on `:root` (`--tb-frame-scale`) and sets it back
+as `--text-scale` inside those four, so a theme's own sizes there follow without edits. The pages in the main column
+take the full size. Then: the strip gives way as before (the system name, the pill down to its dot), and the title
+last; the footer's other buttons end in "…", Settings never shrinks; a nav label (`.tb-l`) may use 8 px of its
+button's padding, then ends in "…". On the A9 at 100 %, Elite's "Bookmarks" was already 8 px too wide and lost its
+"B"; it now reads "BOOKMAR…".
+
 ### The per-species bio minimum (issue #31, 2026-12-11)
 Zafford asked to skip cheap species. `bio_min` judges a body by the sum of its species left; the per-species minimum
 (`bio_species_min`, browser `bioSpeciesMinCfg`, 0 = off) leaves the species under it out first, so the body minimum

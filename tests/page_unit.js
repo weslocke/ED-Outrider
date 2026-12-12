@@ -1071,6 +1071,16 @@ t("galaxy: your carrier's path: its jumps numbered, the Path setting, Show, its 
   assert.ok(out.seen.includes("Blue: found here, with no booking in your journals") && !out.seen.includes("ly jump"), out.seen);
   assert.ok(out.start.includes("Blue: first seen here in your journals"), out.start);
 });
+t("round 13 X: the Local Map's label plate, baseline and nudge step grow with the text size", () => {
+  const out = JSON.parse(ev(`(() => { const was = localStorage.getItem("textScale"), o = {};
+    try { for (const v of [1, 1.5, 0.8]) { localStorage.setItem("textScale", JSON.stringify(v)); o[v] = mapLabelBox(); } }
+    finally { was == null ? localStorage.removeItem("textScale") : localStorage.setItem("textScale", was); }
+    return JSON.stringify(o); })()`));
+  assert.deepStrictEqual(out, {
+    "1": {fs: 12, ph: 15, step: 16, base: 11, mid: 8},     // as before
+    "1.5": {fs: 18, ph: 21, step: 22, base: 17, mid: 11},  // was a 15 px plate and 16 px steps under 18 px text
+    "0.8": {fs: 10, ph: 13, step: 14, base: 9, mid: 7}});
+});
 t("galaxy: the carriers' markers: which show, their plates clear of you and each other, their card", () => {
   // the plate: right, else left, below, above; inside the canvas and clear of what is taken
   eq(`gxPlateAt(100, 100, 80, 18, 800, 600, [])`, [114, 91, 194, 109]);

@@ -47,6 +47,7 @@
 /* the nav: angled header tabs for the groups, thin-bordered pages under them */
 [data-theme="babylon5"] .tb-group { clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%); justify-content: flex-start;
   padding: 0 26px 6px 12px; border-bottom: 2px solid var(--b5-steel); }
+[data-theme="babylon5"] .tb-group > .tb-l { margin: 0 -8px 0 0; }   /* set at the start: room at the end, inside the cut corner */
 [data-theme="babylon5"] .tb-page { border: 1px solid var(--b5-line); }
 [data-theme="babylon5"] .tb-page.on { border-color: var(--b5-cyan); }
 [data-theme="babylon5"] .tb-pages { padding-left: 10px; }

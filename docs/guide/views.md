@@ -48,7 +48,9 @@ never on the tablet.
 ### Text size
 
 ⚙ Settings → Display → **Text size on this device** makes the text smaller or bigger, from 80 % to 150 %, the labels
-on the maps too. The layout keeps its widths, so at the larger sizes some lines wrap or end in "…". Each device keeps
+on the maps too. The layout keeps its widths, so at the larger sizes some lines wrap or end in "…". On the tablet the
+frame round the page (the top strip, the page list, the game controls and the bottom bar) grows to 110 % at most, so
+the strip's figures, the link and ⚙ Settings stay on the screen. Each device keeps
 its own; on the tablet it is in its ⚙ sheet. To make everything bigger, the browser's own zoom (Ctrl + and Ctrl −,
 Ctrl 0 to go back) works as well, and the browser remembers it for Outrider.
 

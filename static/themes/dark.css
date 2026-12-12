@@ -45,6 +45,7 @@
 [data-theme="dark"] .tb-group { justify-content: flex-start; align-items: center; padding: 0 12px; min-height: 44px; font-size: calc(13px * var(--text-scale)); font-weight: 600; }
 [data-theme="dark"] .tb-pages { gap: 2px; }
 [data-theme="dark"] .tb-page { justify-content: flex-start; padding: 0 12px; font-size: calc(15px * var(--text-scale)); }
+[data-theme="dark"] .tb-group > .tb-l, [data-theme="dark"] .tb-page > .tb-l { margin: 0 -8px 0 0; }   /* set at the start: room at the end */
 [data-theme="dark"] .tb-page:not(.on):hover { background: var(--dk-raised); }
 [data-theme="dark"] .tb-page.on { font-weight: 600; }
 [data-theme="dark"] .tb-maptag { margin-left: auto; order: 3; }

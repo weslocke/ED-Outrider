@@ -25,6 +25,11 @@ body.tablet, body.tablet.app { display: grid; height: 100vh; overflow: hidden; m
   grid-template-rows: var(--tb-head-h) minmax(0, 1fr) var(--tb-foot-h);
   font-family: var(--tb-font); font-size: calc(var(--tb-size) * var(--text-scale)); -webkit-tap-highlight-color: transparent; }
 html.tb-dim body.tablet { filter: brightness(.55); }
+/* Text size and the frame (review round 13 F, G, Y): the head strip, the nav, the rail and the footer keep fixed room,
+   and their text is already large, so it grows to 110 % at most; the pages take the full size. A copy of --text-scale
+   capped on :root, put back as --text-scale inside the four, so every rule there (a theme's own sizes included) follows. */
+:root { --tb-frame-scale: min(var(--text-scale), 1.1); }
+.tb-head, .tb-nav, .tb-rail, .tb-foot { --text-scale: var(--tb-frame-scale); }
 /* ---- the parts ---- */
 .tb-head { grid-column: 1 / -1; grid-row: 1; display: flex; min-width: 0; }
 .tb-foot { grid-column: 1 / -1; grid-row: 3; display: flex; min-width: 0; }
@@ -252,9 +257,19 @@ body.tablet.app #hereLeaving { max-height: 16vh; }
 body.tablet.app main > #hereView.detail { grid-template-rows: auto auto minmax(260px, 1fr); }
 body.tablet.app main.nearPinned > #hereView.detail > #bodyPanel, body.tablet.app main.nearPinned > #hereView > #hereMain { min-height: 200px; }
 /* the strip: the system's name gives way first, down to its first 10 characters, then the link pill (its end first,
-   the dot always); fuel and unsold always show in full (the author, 2026-11-08) */
+   the dot always), then the title; fuel and unsold always show in full (the author, 2026-11-08). The pill's smallest
+   width (its dot) and the title giving way last are review round 13 F: at a larger text size the pill, then Unsold,
+   left the screen */
 #tabFuel, #tabUnsold { flex-shrink: 0; }
-.tb-link { flex-shrink: 1; min-width: 0; }
+.tb-head .tb-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tb-link { flex-shrink: 100; min-width: calc(28px + 14px); }
+/* the footer: Settings (the only way to the text size) always shows; the others give way, ending in "…" (round 13 G) */
+.tb-foot .tb-btn, .tb-foot .tb-voice { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tb-foot #tabSetBtn { flex-shrink: 0; }
+/* a nav label wider than its button ends in "…" (review round 13 Y: it ran off its start, "OKMARKS"; Elite's
+   "Bookmarks" was 8 px too wide on a small tablet even at 100 %). It may first use 8 px of the button's padding on the
+   side it grows to, as it did before (the start; a theme that sets labels at the start gives it the end, or nothing) */
+.tb-group > .tb-l, .tb-page > .tb-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: -8px; }
 .tb-railhead > div { min-width: 0; }
 .tb-rbl { overflow: hidden; } .tb-rbl b { overflow: hidden; text-overflow: ellipsis; }   /* a long label never runs under its state */
 /* a server, or this tablet's Show the game controls off: no rail column, the main column takes its width */

@@ -6755,6 +6755,41 @@ const releasePayloads = async () => {
         await page.close();
         return r;
       };
+      // review round 13 F, G, Y: at a larger text size the tablet's frame (head strip, nav, footer) ran off the screen:
+      // the link pill and Unsold left it, Settings (the only way back to the size) went off the footer, the nav's labels
+      // lost their first letters. Elite (the widest face) at 150 % with the app's Ask: all on screen, a label ending in
+      // "…" rather than cut at its start, and the frame's text no larger than 110 %
+      const frame = async (width, height) => {
+        const page = await browser.newPage({viewport: {width, height}, deviceScaleFactor: 1.33});
+        const perr = []; page.on("pageerror", e => perr.push(e.message));
+        await page.addInitScript(() => { localStorage.setItem("textScale", "1.5"); localStorage.setItem("tabletTheme", JSON.stringify("elite")); });
+        await page.goto(base + "tablet");
+        await page.waitForFunction(() => typeof data !== "undefined" && !!data, null, {timeout: 30000});
+        await page.evaluate(() => { const f = window.fetch; window.fetch = (u, o) => /api\/nearby\?since=/.test(String(u)) ? new Promise(() => {}) : f(u, o); });
+        await page.evaluate(nowCaseJs("system"));
+        await page.evaluate(() => document.fonts.ready);
+        const r = await page.evaluate(`(() => { data.position = Object.assign({}, data.position, {name: "Smojooe VW-E c11-11"});
+          data.unsold = Object.assign({}, data.unsold, {total: 1420000000}); tabRender();
+          tabDrawLink({text: "unlinked · retrying", state: "none"});
+          document.getElementById("tabAsk").hidden = false;
+          document.querySelectorAll("#tabNav [data-pages]").forEach(p => p.hidden = false);
+          const box = e => (typeof e === "string" ? document.querySelector(e) : e).getBoundingClientRect(), vw = innerWidth;
+          const full = s => { const e = document.querySelector(s); return e.scrollWidth <= e.clientWidth + 1 && box(e).right <= vw + 0.5; };
+          const link = box("#tabLink"), pad = parseFloat(getComputedStyle(document.getElementById("tabLink")).paddingLeft);
+          const text = b => { const g = document.createRange(); g.selectNodeContents(b); return g.getBoundingClientRect(); };
+          const cut = [...document.querySelectorAll("#tabNav button")].filter(b => { const l = b.querySelector(".tb-l") ? box(b.querySelector(".tb-l")) : text(b), bb = box(b);
+            return l.left < bb.left - 0.5 || l.right > bb.right + 0.5; }).map(b => b.textContent.trim());
+          return {theme: document.documentElement.dataset.theme, scale: getComputedStyle(document.documentElement).getPropertyValue("--text-scale").trim(),
+                  dot: link.left + pad + 12 <= vw, fuel: full("#tabFuelV"), unsold: full("#tabUnsoldV"),
+                  settings: box("#tabSetBtn").right <= vw + 0.5 && document.getElementById("tabSetBtn").scrollWidth <= document.getElementById("tabSetBtn").clientWidth + 1,
+                  cut, navPx: parseFloat(getComputedStyle(document.querySelector("#tabNav .tb-page")).fontSize),
+                  mainPx: parseFloat(getComputedStyle(document.getElementById("tabMain")).fontSize)}; })()`);
+        r.errors = perr;
+        await page.close();
+        return r;
+      };
+      out.frameA9 = await frame(1006, 601);
+      out.frameA11 = await frame(1280, 800);
       out.listA9 = await sysList(1006, 601);
       out.listA11 = await sysList(1280, 800);
       out.a9 = await strip(1006, 601, "Smojooe VW-E c11-11");
@@ -6769,6 +6804,10 @@ const releasePayloads = async () => {
     const listOk = r => r && JSON.stringify(r.texts) === JSON.stringify(listTexts) && r.oneLine && !r.clipped.length && r.names && r.beside
       && r.map > 300 && !r.errors.length;
     want.listA9 = listOk(out.listA9); want.listA11 = listOk(out.listA11);
+    // Elite's page buttons are 12 px: at most 13.2 px (110 %) in the frame, the main column's 17 px at the full 150 %
+    const frameOk = r => r && r.theme === "elite" && r.scale === "1.5" && r.dot && r.fuel && r.unsold && r.settings && !r.cut.length
+      && r.navPx <= 13.2 + 0.01 && Math.abs(r.mainPx - 17 * 1.5) < 0.01 && !r.errors.length;
+    want.frameA9 = frameOk(out.frameA9); want.frameA11 = frameOk(out.frameA11);
     want.shortName = stripOk(out.wideShort, "Sol", 10) && Math.abs(out.wideShort.slack) <= 1;
     const bad = Object.keys(want).filter(k => !want[k]);
     allOk = allOk && !bad.length;

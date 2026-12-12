@@ -9202,20 +9202,29 @@ function drawMap() {
       labels.push([q, pt.name + (id === prevId ? " (previous)" : id === targetId ? " (target)" : "")]);
   }
   if (M.hover) labels.push([M.hover, M.hover.pt.name]);
-  g.font = `${tpx(12)}px system-ui, sans-serif`;
+  const L = mapLabelBox();
+  g.font = `${L.fs}px system-ui, sans-serif`;
   const placed = [];
   for (const [q, text] of labels) {
     const tw = g.measureText(text).width + 6;
-    let x = q.sx + 8, y = q.sy - 16;
-    for (const dy of [0, 16, -16, 32, -32, 48]) {  // nudge until it doesn't sit on another label
-      const yy = q.sy - 16 + dy;
-      if (!placed.some(b => x < b.x + b.w && b.x < x + tw && yy < b.y + 15 && b.y < yy + 15)) { y = yy; break; }
+    let x = q.sx + 8, y = q.sy - L.step;
+    for (const n of [0, 1, -1, 2, -2, 3]) {  // nudge until it doesn't sit on another label
+      const yy = q.sy - L.step + n * L.step;
+      if (!placed.some(b => x < b.x + b.w && b.x < x + tw && yy < b.y + L.ph && b.y < yy + L.ph)) { y = yy; break; }
     }
     placed.push({x, y, w: tw});
-    if (y !== q.sy - 16) { g.strokeStyle = C.muted; g.beginPath(); g.moveTo(q.sx, q.sy); g.lineTo(x, y + 8); g.stroke(); }
-    g.fillStyle = C.bg; g.globalAlpha = .75; g.fillRect(x, y, tw, 15); g.globalAlpha = 1;
-    g.fillStyle = C.text; g.fillText(text, x + 3, y + 11);
+    if (y !== q.sy - L.step) { g.strokeStyle = C.muted; g.beginPath(); g.moveTo(q.sx, q.sy); g.lineTo(x, y + L.mid); g.stroke(); }
+    g.fillStyle = C.bg; g.globalAlpha = .75; g.fillRect(x, y, tw, L.ph); g.globalAlpha = 1;
+    g.fillStyle = C.text; g.fillText(text, x + 3, y + L.base);
   }
+}
+// the Local Map's label geometry at this device's text size (review round 13 X: the font scaled but its plate, baseline
+// and nudge steps kept their 100 % px, so at 150 % the text stuck out of its plate and stacked labels overprinted):
+// font px, plate height, the step between stacked labels, the baseline and the leader's end below the plate's top.
+// At 100 %: 12, 15, 16, 11, 8, as before.
+function mapLabelBox() {
+  const fs = tpx(12), ph = fs + 3;
+  return {fs, ph, step: ph + 1, base: fs - 1, mid: Math.round(ph / 2)};
 }
 
 function mapHit(e) {

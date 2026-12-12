@@ -43,6 +43,7 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
   now said in its own words in every voice and personality, so you know to head on.
 - **Text size** (AivarasAK's question): Settings > Display has a Text size from 80 % to 150 %, for this device only;
   on the tablet it is in the ⚙ sheet. It makes the text bigger and keeps the layout, the maps' labels included.
+  The tablet's frame (top strip, page list, game controls, bottom bar) grows to 110 % at most, so it stays on screen.
   To make everything bigger, the browser's own zoom (Ctrl + and Ctrl −) still works too.
 - **Linux with a Python newer than Piper supports** (Fedora 45's Python 3.15, for one): when your system already has
   Piper from its own packages (Fedora: `sudo dnf install python3-piper-tts`), the launcher now uses it instead of
