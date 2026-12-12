@@ -1299,16 +1299,21 @@ const bioSpeciesMinNow = () => { const v = Number(sharedLevel("bioSpeciesMinCfg"
 // body's, as before it existed
 const speciesLevel = () => bioSpeciesMinNow() || bioMinNow();
 // a leaving summary's bio_pending entry with the species under the species minimum left out (overlay.bio_counting, the
-// same rule): the runs under way always count; potential becomes the counting species' sum (0 with none, null when
-// only unpriced ones count), genera the counting ones and the runs, the codex marks the counting ones'; skipped: how
-// many were left out. Unchanged with the minimum off or without the server's left list.
+// same rule): the runs under way always count; potential becomes the server's less the skipped species' values (so a
+// run under way keeps its share, review round 13 C: the sum of the kept ones dropped it), 0 when nothing priced is
+// left, null when it was or only unpriced ones are left (a body the rules cannot price stays "value unknown", round 13
+// #9); genera the counting ones and the runs, the codex marks the counting ones'; skipped: how many were left out.
+// Unchanged with the minimum off or without the server's left list.
 function bioCounting(b) {
   const min = bioSpeciesMinNow();
   if (!min || !Array.isArray(b.left)) return b;
   const keep = b.left.filter(u => u.value == null || u.value >= min || (codexNewCounts() && (u.codex_new || u.codex_galaxy)));
   const known = keep.filter(u => u.value != null), names = new Set(keep.map(u => u.genus)), partial = b.partial || {};
+  const cut = b.left.filter(u => !keep.includes(u)).reduce((n, u) => n + (u.value || 0), 0);
+  const rest = b.potential == null ? null : b.potential - cut;
   return {...b, left: keep, skipped: b.left.length - keep.length,
-          potential: known.length ? known.reduce((n, u) => n + u.value, 0) : keep.length ? null : 0,
+          potential: rest > 0 ? rest : known.length ? known.reduce((n, u) => n + u.value, 0)
+            : keep.length || (b.potential == null && !cut) ? null : 0,
           genera: b.genera == null ? b.genera : b.genera.filter(g => g in partial || names.has(g)),
           codex_new: keep.some(u => u.codex_new), codex_galaxy: keep.some(u => u.codex_galaxy)};
 }
@@ -4765,7 +4770,7 @@ function leftBodyText(m) {
   const parts = Object.entries(m.partial || {}).map(([g, n]) => `${g} ${n} of 3`);
   if (m.touched) {
     for (const u of m.untouched || [])
-      if (u.value == null || u.value >= speciesLevel()) parts.push(`${u.genus} untouched${u.value ? `, up to ${credits(u.value * (m.factor || 1))}` : ""}`);
+      if (!bioSmall(u)) parts.push(`${u.genus} untouched${u.value ? `, up to ${credits(u.value * (m.factor || 1))}` : ""}`);
     if (m.unidentified) parts.push(`${m.unidentified} signal${m.unidentified === 1 ? "" : "s"} not identified`);
   }
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}` : parts[0] || "";
@@ -4773,12 +4778,23 @@ function leftBodyText(m) {
 // what is still worth sampling on a body after a species is done: "" only when nothing at all is left (with only
 // genera under your bio threshold left: "only 1 small one", so the line never says the body is finished);
 // signals no DSS has named (unidentified) are always left, whatever they turn out to be
+// a species not started that is "small": priced under speciesLevel() and not new to your codex while codex finds count
+// (review round 13 D: bioCounting's rule; the moment's untouched carry codex_new / codex_galaxy)
+const bioSmall = u => !u.started && u.value != null && u.value < speciesLevel() && !(codexNewCounts() && (u.codex_new || u.codex_galaxy));
 function bioLeftParts(m) {
   const all = [...Object.keys(m.partial || {}).map(g => ({genus: g, value: null, started: true})), ...(m.untouched || [])];
-  const big = all.filter(u => u.started || u.value == null || u.value >= speciesLevel()), small = all.length - big.length;
+  const big = all.filter(u => !bioSmall(u)), smalls = all.filter(bioSmall), small = smalls.length;
   const names = big.map(u => u.genus);
   if (m.unidentified > 0) names.push(`${m.unidentified} more signal${m.unidentified === 1 ? "" : "s"} not identified`);
-  return {names, small: small ? `${small} small one${small === 1 ? "" : "s"}` : ""};
+  return {names, small: small ? `${small} small one${small === 1 ? "" : "s"}` : "", smallSum: smalls.reduce((n, u) => n + u.value, 0)};
+}
+// the third sample's line: bio_done_enough ("nothing worth staying for") only when the body is not worth staying for:
+// only small ones left and, with the species minimum off (each judged against the body minimum), together still under
+// it (review round 13 E: 7M + 6M left said "nothing worth staying for" while Now kept the body at 13M); else as before
+function bioDoneKey(m) {
+  const {names, small, smallSum} = bioLeftParts(m);
+  if (!names.length && small && (bioSpeciesMinNow() || smallSum < bioMinNow())) return "bio_done_enough";
+  return names.length || small ? "bio_done_more" : "bio_done_last";
 }
 function bioLeftText(m) {
   const {names, small} = bioLeftParts(m);
@@ -13018,9 +13034,9 @@ function onData() {
         const left = bioLeftText(m), value = m.value ? credits(m.value) : "";
         alertOut("sampling", `${m.species} complete${value ? ` · ${value} cr` : ""}`, left ? `left on ${m.body}: ${left}` : `the last one on ${m.body}`,
                  {sound: "upbeat", say: () => {
-                   const {names, small} = bioLeftParts(m);
+                   const {small} = bioLeftParts(m), key = bioDoneKey(m);
                    // issue #31: only species under your minimum are left, so say there is nothing worth staying for
-                   if (!names.length && small) return line("bio_done_enough", {species: m.species, value, left: small},
+                   if (key === "bio_done_enough") return line("bio_done_enough", {species: m.species, value, left: small},
                                                            `${m.species} complete. Only ${small} left here, nothing worth staying for.`);
                    return left ? line("bio_done_more", {species: m.species, value, left}, `${m.species} complete. Left here: ${left}.`)
                                : line("bio_done_last", {species: m.species, value}, `${m.species} complete. That was the last one here.`);

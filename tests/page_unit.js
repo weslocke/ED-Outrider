@@ -878,6 +878,35 @@ t("issue #31: the per-species minimum skips cheap species before the body minimu
     on: [["C 2", "C 3", "C 4"], ["Stratum"], 19000000, 1, "Tussock, plus 1 small one", "only 1 small one"],
     same: true, leftRow: [["C 2", 19000000, ["Stratum"]]]});
 });
+t("round 13 C, #9, D, E: a run keeps its share, an unpriced body stays unknown, codex-new is not small, small ones that add up", () => {
+  const out = JSON.parse(ev(`(() => { const was = [bioSpeciesMinCfg, bioMinCfg], o = {};
+    // an Osseus run under way (8M of the server's 9M) and a cheap Bacterium
+    const run = {body: "C 3", signals: 2, genera: ["Osseus", "Bacterium"], partial: {Osseus: 1}, potential: 9000000, left: [{genus: "Bacterium", value: 1000000}]};
+    const unpriced = {body: "C 5", signals: 2, genera: null, partial: {}, potential: null, left: []};
+    const mixed = {body: "C 6", signals: 2, genera: ["Stratum", "Bacterium"], partial: {}, potential: 20000000,
+                   left: [{genus: "Stratum", value: 19000000}, {genus: "Bacterium", value: 1000000}]};
+    const done = (untouched, partial = {}) => ({body: "C 7", species: "Tussock Pennata", partial, untouched, unidentified: 0, touched: true});
+    try {
+      bioMinCfg = 10000000; bioSpeciesMinCfg = 5000000;
+      o.run = bioCounting(run).potential;
+      o.unpriced = bioCounting(unpriced).potential;
+      o.mixed = bioCounting(mixed).potential;
+      const cheapNew = {genus: "Bacterium", value: 1000000, codex_new: true};
+      o.smallNew = [bioSmall(cheapNew), bioSmall({...cheapNew, codex_new: false}), bioDoneKey(done([cheapNew])), bioDoneKey(done([{...cheapNew, codex_new: false}]))];
+      o.leftNew = leftBodyText(done([cheapNew]));
+      bioSpeciesMinCfg = null;
+      const two = [{genus: "Bacterium", value: 7000000}, {genus: "Fungoida", value: 6000000}];
+      o.off = [bioDoneKey(done(two)), bioDoneKey(done([two[1]])), bioDoneKey(done([])), bioDoneKey(done([], {Osseus: 1}))];
+      return JSON.stringify(o);
+    } finally { [bioSpeciesMinCfg, bioMinCfg] = was; } })()`));
+  assert.deepStrictEqual(out, {
+    run: 8000000,               // was 0: the kept species' sum dropped the run's share
+    unpriced: null,             // was 0: a body the rules cannot price read as worth nothing and dropped out
+    mixed: 19000000,
+    smallNew: [false, true, "bio_done_more", "bio_done_enough"],   // was "small" and "nothing worth staying for"
+    leftNew: "Bacterium untouched, up to 1.0M",
+    off: ["bio_done_more", "bio_done_enough", "bio_done_last", "bio_done_more"]});   // 7M + 6M = 13M: worth staying for
+});
 t("the system map's stop: the dot only before a figure", () => {
   eq(`[sysWhy({kind: "bio", b: {signals: 3, potential: null}})[0], sysWhy({kind: "bio", b: {signals: 3, potential: 900000, bio_left: 1}})[0]]`, ["bio 3", "bio 3 ·"]);
 });

@@ -2634,6 +2634,23 @@ class BatchBState(unittest.TestCase):
         with unittest.mock.patch.object(outrider.bio, "predict", return_value=cands("Green")):
             self.assertEqual(new_of(), {"A 4": False})
 
+    def test_body_bio_untouched_carry_codex_marks(self):
+        """Review round 13 D: the leaving / species-complete moments' `untouched` had no codex marks, so the page called a
+        cheap species new to your codex "small" and said "nothing worth staying for" while the plan still counted it.
+        They now carry the leaving summary's `left` marks."""
+        region = outrider.bio.region_name(0, 0, 0)
+        if not region:
+            self.skipTest("no bio_rules.json")
+        voice_sampling_body(self)
+        self.db.execute("INSERT INTO codex (ts, entry_id, name, region) VALUES ('t', 1, 'Bacterium Aurasus - Teal', ?)", (region,))
+        self.db.commit()
+        cands = [dict(self.CANDS[0], variants=["Stratum Tectonicas - Teal"]), dict(self.CANDS[1], variants=["Bacterium Aurasus - Teal"])]
+        with unittest.mock.patch.object(outrider.bio, "predict", return_value=cands):
+            marks = {u["genus"]: (u["codex_new"], u["codex_galaxy"]) for u in self.state.body_bio(1, 4)["untouched"]}
+            left = next(p for p in self.state.leaving_summary(1)["bio_pending"] if p["body"] == "A 4")["left"]
+        self.assertEqual(marks, {"Stratum": (True, True), "Bacterium": (False, False)})
+        self.assertEqual(marks, {u["genus"]: (u["codex_new"], u["codex_galaxy"]) for u in left})   # the plan's own marks
+
     def test_codex_marks_before_the_dss(self):
         """The author, 2026-10-24: the leaving line's ✪ counted a possible species new to the codex while the table and the
         hover, listing the possible genera before the DSS, marked none (bio_options carried no codex fields); the line's

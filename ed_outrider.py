@@ -12308,8 +12308,17 @@ class State:
         _, groups = bio_guess(rec, mr["star"], left, mr["ctx"]) if left else (None, [])
         groups = with_codex_species(groups, self.codex_species_seen(id64).get(body_id))   # a composition scan's species
         value = {g["genus"]: g.get("value") for g in groups}
+        # each one's codex marks, as the leaving summary's `left` (review round 13 D: the page called a species new to
+        # your codex "small" and said there was nothing worth staying for, while the plan still counted it)
+        by_genus = {g["genus"]: g for g in groups}
+        where = self.locate(id64) or ("", None, None, None)
+        region = outrider.bio.region_name(where[1], where[2], where[3]) if outrider.bio and where[1] is not None and groups else None
+        known_codex = codex_species(self.db, region) if region else None
+        known_all = codex_species_all(self.db) if groups else None
+        marks = lambda g: {"codex_new": bool(known_codex is not None and g in by_genus and codex_new_group(by_genus[g], known_codex)),
+                           "codex_galaxy": bool(known_all is not None and g in by_genus and codex_new_group(by_genus[g], known_all))}
         f = self.db.execute("SELECT 1 - bio_x5 AS was_footfalled FROM own_firsts WHERE system=? AND body_id=?", (id64, body_id)).fetchone()
-        return {"body": short, "partial": partial, "untouched": [{"genus": g, "value": value.get(g)} for g in left],
+        return {"body": short, "partial": partial, "untouched": [{"genus": g, "value": value.get(g), **marks(g)} for g in left],
                 "unidentified": 0 if genera else max(0, (rec.get("bio") or 0) - len(done | set(partial))),
                 "factor": 5 if f and f["was_footfalled"] == 0 else 1}
 

@@ -1371,15 +1371,21 @@ def bio_counting(b, species_min=0, codex=True):
     your codex (with `codex`); the runs under way (`partial`) always count. `potential` becomes the counting species'
     sum (0 with none: the body drops out unless a run is under way, None when only unpriced ones count), `genera` the
     counting ones and the runs, the codex marks the counting ones', `skipped` how many were left out. Unchanged at 0
-    or without the server's `left` list."""
+    or without the server's `left` list. `potential` is the server's less the skipped species' values, so a run
+    under way keeps its share (review round 13 C), and a body the rules cannot price (None, `left` empty) stays None
+    (round 13 #9)."""
     if not species_min or b.get("left") is None:
         return b
     keep = [u for u in b["left"] if u.get("value") is None or u["value"] >= species_min
             or (codex and (u.get("codex_new") or u.get("codex_galaxy")))]
     known = [u["value"] for u in keep if u.get("value") is not None]
     names, partial = {u["genus"] for u in keep}, b.get("partial") or {}
+    cut = sum(u.get("value") or 0 for u in b["left"] if u not in keep)
+    rest = None if b.get("potential") is None else b["potential"] - cut
+    potential = rest if rest is not None and rest > 0 else sum(known) if known \
+        else None if keep or (b.get("potential") is None and not cut) else 0
     return dict(b, left=keep, skipped=len(b["left"]) - len(keep),
-                potential=sum(known) if known else (None if keep else 0),
+                potential=potential,
                 genera=None if b.get("genera") is None else [g for g in b["genera"] if g in partial or g in names],
                 codex_new=any(u.get("codex_new") for u in keep), codex_galaxy=any(u.get("codex_galaxy") for u in keep))
 
@@ -1741,8 +1747,10 @@ def bio_blocks(detail, bio_min=10_000_000, high_gravity=2.0, codex=True, species
         unpriced = not finished and not left and unknown > 0
         small = lambda x: bool(species_min) and bool(x) and x.get("value") is not None and x["value"] < species_min \
             and not (codex and codex_mark([x]))
-        # the body's worth against bio_min: with a species minimum, the counting species' sum (bonus-free)
-        could = left / factor if not species_min else sum((g.get("value") or 0) for g in unsampled if not small(g))
+        # the body's worth against bio_min (bonus-free): with a species minimum, what it could pay less its small species
+        # (review round 13 B: the counting ones' sum alone was 0 before the DSS, where the guesses for the open signals
+        # are bio_options, not `unsampled`, and every such body read "under")
+        could = left / factor - sum(g["value"] for g in unsampled if small(g))
         worth = not finished and (started or new_codex or unpriced or could >= bio_min)
         state = "done" if finished else "todo" if worth else "under"
         tot["signals"] += n_sig

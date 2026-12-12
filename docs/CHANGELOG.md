@@ -2,6 +2,23 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Fix: the per-species minimum's sums and its "nothing worth staying for" (review round 13 B, C, D, E, #9)
+- B: the overlay's Bio panel judged a body against bio_min by the counting species' sum alone when a species minimum
+  was set. Before the DSS the open signals' guesses are in `bio_options`, not that list, so the body read "under"
+  whatever it could pay. Now it takes what the body could pay (bonus-free) less its small species.
+- C: bioCounting / overlay.bio_counting set a body's potential to the sum of the species it kept, which dropped a run
+  under way (the runs are not in `left`). Now the server's potential less the skipped species' values.
+- #9: the same sum turned a body the rules cannot price (potential null, nothing in `left`) into 0, and it dropped out
+  of the plan. It stays null ("value unknown").
+- D: the leaving and species-complete moments' `untouched` had no codex marks. A cheap species new to your codex was
+  "small" there, and the voice said "nothing worth staying for" while the plan still counted it. body_bio now gives
+  each one codex_new / codex_galaxy (the leaving summary's marks); page.js `bioSmall` is the one rule.
+- E: with the species minimum off, each species is judged against the body minimum. 7M and 6M left read as two
+  small ones and "nothing worth staying for", while Now kept the 13M body. `bioDoneKey` says bio_done_enough only
+  when they add up to less than the body minimum.
+- Tests: page unit "round 13 C, #9, D, E", test_overlay `test_species_minimum_before_the_dss` and two more cases in
+  `test_species_minimum_in_the_plan`, test_state `test_body_bio_untouched_carry_codex_marks`; each failed without its fix.
+
 ## 2026-12-12 · Fix: a reload on Map > Galaxy left the page dead (review round 13 A)
 The author hit it; Fable round 13 found the cause. The load-time `setMapMode(mapMode, false)` drew the map when the
 saved view was Map: in Galaxy mode drawGalaxy read `const RG` (and gxShowSync the carrier markers' consts) before

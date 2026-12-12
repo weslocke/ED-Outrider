@@ -759,6 +759,11 @@ class NowPanel(unittest.TestCase):
         self.assertIs(O.bio_counting(leaving["bio_pending"][0], 0), leaving["bio_pending"][0])
         old = {"body": "x", "potential": 1}                                        # no `left` (an older server): as it is
         self.assertIs(O.bio_counting(old, 5_000_000), old)
+        # review round 13 C: a run under way keeps its share of the server's potential (8M of 9M), was 0
+        run = dict(leaving["bio_pending"][2], potential=9_000_000)
+        self.assertEqual(O.bio_counting(run, 5_000_000)["potential"], 8_000_000)
+        # round 13 #9: a body the rules cannot price (None, nothing in `left`) stays None, was 0 (it dropped out)
+        self.assertIsNone(O.bio_counting({"body": "x", "partial": {}, "genera": None, "potential": None, "left": []}, 5_000_000)["potential"])
 
     def test_plan_as_the_page(self):
         plan = O.plan_items(LEAVING, 500_000, 10_000_000)
@@ -958,6 +963,19 @@ class BioPanel(unittest.TestCase):
         self.assertEqual(state(species_min=2_000_000)["B 1"], "todo")              # a run under way
         rows = next(b for b in O.bio_blocks(BIO_DETAIL, bio_min=500_000, species_min=2_000_000)[0] if b["name"] == "A 4")["rows"]
         self.assertEqual(rows[1]["left"][0], ("   ? Bacterium Acies", "muted"))                 # not DSS'd: a guess
+
+    def test_species_minimum_before_the_dss(self):
+        """Review round 13 B: a body not yet DSS'd has its open signals' guesses in bio_options, none in `unsampled`;
+        with a species minimum it read "under" (worth 0) whatever it could pay. Now: what it could pay less its small ones."""
+        body = {"name": "D 1", "type": "Planet", "bio": 2, "dist_ls": 80, "genera": [],
+                "value_parts": {"bio_left": 12_000_000, "bio_factor": 1},
+                "bio_options": {"genera": [{"genus": "Stratum"}, {"genus": "Bacterium"}], "low": 1_000_000, "high": 19_000_000}}
+        state = lambda **kw: O.bio_blocks({"bodies": [body]}, bio_min=10_000_000, **kw)[0][0]["state"]
+        self.assertEqual(state(), "todo")
+        self.assertEqual(state(species_min=2_000_000), "todo")                   # was "under"
+        self.assertEqual(state(species_min=2_000_000, codex=False), "todo")
+        self.assertEqual(O.bio_blocks({"bodies": [dict(body, value_parts={"bio_left": 8_000_000, "bio_factor": 1})]},
+                                      bio_min=10_000_000, species_min=2_000_000)[0][0]["state"], "under")   # under bio_min anyway
 
     def test_panel(self):
         pal = O.palette()
