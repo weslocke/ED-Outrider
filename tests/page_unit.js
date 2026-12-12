@@ -1083,7 +1083,33 @@ t("sampleValueHtml: a Samples row's value, by code else name, with the first-foo
     txt(`sampleValueHtml({code: "$Other;", species: "Frutexa Acus"}, ${body})`),       // a code is matched by code only
     txt(`sampleValueHtml({species: "Stratum Paleas"}, null)`)],                         // no body data
     [" · 38.9M", " · 6.8M", "", "", ""]);
-  eq(`sampleValueHtml({species: "Stratum Paleas"}, {organics: [{species: "Stratum Paleas", value: 1362000}]})`, ` <span class="unk lg-nw">· 1.4M</span>`);
+  eq(`sampleValueHtml({species: "Stratum Paleas"}, {organics: [{species: "Stratum Paleas", value: 1362000}]})`, ` <span class="unk lg-nw"><span class="lg-sep">· </span>1.4M</span>`);
+});
+t("speciesSmallHtml: \"small\" under the per-species minimum (bonus-free), none when off or new to your codex", () => {
+  const out = JSON.parse(ev(`(() => { const keep = [bioSpeciesMinCfg, data && data.defaults, codexNewCounts];
+    const txt = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };
+    try {
+      bioSpeciesMinCfg = null; if (data) data.defaults = {};
+      const r = {off: speciesSmallHtml(1000000)};
+      bioSpeciesMinCfg = 2000000; codexNewCounts = () => true;
+      r.under = speciesSmallHtml(1362000); r.at = speciesSmallHtml(2000000); r.unknown = speciesSmallHtml(null);
+      r.codex = speciesSmallHtml(1362000, true);
+      codexNewCounts = () => false; r.codexOff = txt(speciesSmallHtml(1362000, true));
+      // on a Samples row: the value with the ×5 shown, judged bonus-free (1.4M ×5 = 6.8M is still under 2M as 1.4M)
+      r.row = txt(sampleValueHtml({species: "Stratum Paleas"}, {value_parts: {bio_factor: 5}, organics: [{species: "Stratum Paleas", value: 1362000}]}));
+      r.big = txt(sampleValueHtml({species: "Frutexa Acus"}, {organics: [{species: "Frutexa Acus", value: 7774700}]}));
+      return JSON.stringify(r);
+    } finally { [bioSpeciesMinCfg] = keep; if (data) data.defaults = keep[1]; codexNewCounts = keep[2]; } })()`));
+  assert.strictEqual(out.off, "");
+  assert.ok(/>small<\/span>/.test(out.under) && /under your 2.0M per-species minimum/.test(out.under), out.under);
+  assert.deepStrictEqual([out.at, out.unknown, out.codex, out.codexOff], ["", "", "", " small"]);
+  assert.deepStrictEqual([out.row, out.big], [" · 6.8M small", " · 7.8M"]);
+});
+t("lgDt: a legend row's details in their own span (the tablet's second line); `lead` marks a leading \"· \" to drop", () => {
+  const out = JSON.parse(ev(`JSON.stringify([lgDt(""), lgDt(" 1/3"), lgDt(" x", true),
+    sampleValueHtml({species: "A"}, {organics: [{species: "A", value: 1000000}]})])`));
+  assert.deepStrictEqual(out.slice(0, 3), ["", '<span class="lg-dt"> 1/3</span>', '<span class="lg-dt lead"> x</span>']);
+  assert.ok(/^ <span class="unk lg-nw"><span class="lg-sep">· <\/span>1\.0M<\/span>/.test(out[3]), out[3]);
 });
 later.push(["the strip's reference system: found first, the game's spelling saved; blank is Sol; a miss says why", async () => {
   const out = JSON.parse(await ev(`(async () => { const api = apiJson, rend = renderOverlay, posts = []; renderOverlay = () => {};

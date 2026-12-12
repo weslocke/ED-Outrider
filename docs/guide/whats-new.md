@@ -15,6 +15,8 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 - **Sample values on the surface map:** the legend's Samples rows now show what each species pays (with first
   footfall's ×5), while you sample it and once it is done.
+  With a per-species minimum set, a species worth less says **small**; on a tablet each row puts its count, value and
+  distances on a second line under the name instead of wrapping.
 - **A carrier jump's stages:** the Carrier tile now shows where a booked jump is: departs in 12:30 (it can still be
   cancelled), **locked in** (the last 10 minutes), **lockdown** (the last 3:20), jumping, then the 5-minute
   **cooldown** before it can jump again, a trip or not. The Quartermaster says when it is locked in, when lockdown

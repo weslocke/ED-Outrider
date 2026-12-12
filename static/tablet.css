@@ -187,6 +187,10 @@ body.tablet #nowView .now-cap { padding: 5px 0; }
 /* Now with the surface map: compact text, so the map and its legend have the room (the newest caption is in the footer) */
 body.tablet #nowView.mapon { --nt: 34px; --nw: 22px; --nv: 17px; --nd: 15px; --nk: 11px; --ns: 13px; --nc: 19px; --npad: 14px; }
 body.tablet #nowView.mapon #nowMap { margin-top: 8px; padding-top: 10px; }
+/* the legend's species rows: the name and colour on one line, the count, value, distance ... on the next (the author,
+   2026-12-12: "two lines over wrapping"; page.js lgDt) */
+body.tablet .smap-legend .lg-dt { display: block; }
+body.tablet .smap-legend .lg-dt.lead > :first-child > .lg-sep { display: none; }
 /* Now's 🪐 Map (the system map, 2026-11-08): the title and the headline on one line, the map and its list the rest */
 body.tablet #nowView.sysflip { height: auto; }
 body.tablet #nowView.sysflip #nowBody { flex: 0 0 auto; }

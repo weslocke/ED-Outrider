@@ -2,6 +2,17 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · The surface legend: "small" species, two lines on the tablet
+The author asked to mark species under the per-species minimum, and on the tablet for a row's details to go under the
+name rather than wrap.
+- `speciesSmallHtml(value, codexNew)`: a muted "small" (the level in its hover) when `bioSpeciesMinNow()` is set and
+  the bonus-free value is under it, never for one new to the codex while `codexNewCounts()` (bioCounting's rule); on
+  the Samples rows (through `sampleValueHtml`) and the Unscanned rows (lost, likely).
+- `lgDt(h, lead)`: a species or genus row's details after its name in `.lg-dt` (Samples, Tagged, Unscanned); tablet.css makes
+  it a block, so the tablet shows two lines; the desktop's row is unchanged (same text). A line that would start with
+  "· " (a done row's value, "could be") drops it there (`lead`, `.lg-sep`).
+- Tests: page unit "speciesSmallHtml…", "lgDt…"; smoke "M2 surface map" (`split`). Docs: now.md, whats-new.md.
+
 ## 2026-12-12 · The surface map's Samples rows show their value
 The author asked why the legend's Samples rows had no values: they never had. The surface payload carries none; the
 body's organics (obData) do, which the Unscanned rows already used.

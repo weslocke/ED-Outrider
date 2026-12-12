@@ -3902,6 +3902,8 @@ const releasePayloads = async () => {
       o.ring = {px: b.ringPx, want: 500 * L.scale, bar: L.bar.px / L.bar.m, scale: L.scale, spacing: sp.ringPx / 50};
       const lg = document.getElementById("nowMapLegend");
       o.species = [...lg.querySelectorAll(".lg-bio")].map(e => e.textContent);
+      // the tablet puts a row's details on a line under the name (the author, 2026-12-12): they sit in their own span
+      o.split = [...lg.querySelectorAll(".lg-bio .lg-tx")].map(e => [e.firstElementChild && e.firstElementChild.className, (e.querySelector(":scope > .lg-dt") || {}).textContent]);
       o.slot2 = lg.querySelector('[data-rig="2"]').textContent; o.slot3 = lg.querySelector('[data-rig="3"]').className;
       o.slot5 = lg.querySelector('[data-rig="5"]').className;
       o.ship = lg.querySelector(".lg-ship").textContent; o.site = (lg.querySelector('[data-tag="U1"]') || {}).textContent;
@@ -3940,6 +3942,7 @@ const releasePayloads = async () => {
       chevron: got.rig3.off && Math.abs(got.rig3.r - (got.rig3.rimR - 3)) < 0.5 && got.rig3.far === true,
       species: got.species.length === 2 && /^Bacterium Aurasus 1\/3 · 500 m · 36\d of 500 m$/.test(got.species[0]) &&   // nearest first
         /^Stratum Tectonicas 2\/3 · 500 m · ✓ clear$/.test(got.species[1]),
+      split: got.split.length === 2 && got.split.every(([c, dt]) => c === "sppic" && /^ \d\/3 · 500 m · /.test(dt || "")),
       slots: /Methanol Monohydrate Crystals 14 t/.test(got.slot2) && /probably full/.test(got.slot2) && /far/.test(got.slot3) && /empty/.test(got.slot5),
       ship: /Ship 409 m · 158°/.test(got.ship), site: /U1 Gold 11 t unmarked · L3/.test(got.site || ""), loc: /L3 242 m/.test(got.loc || ""),
       strip: /1 Water 10 t/.test(got.strip || "") && /ship 409 m 158°/.test(got.strip || "") && got.nowMapOffNow,

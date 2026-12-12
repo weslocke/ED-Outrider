@@ -294,6 +294,10 @@ mark in a column on the left (the species' colour, U1, L3, H) and its details mu
   random, else Canonn's.
 - **Values:** each sampled species shows what it pays, with first footfall's ×5 when it applies, both while you are
   sampling it and once it is done, as the Unscanned rows do.
+- **Small:** with a per-species minimum set (⚙ Settings → Worth stopping for → "skip a species worth under"), a
+  species under it says **small** after its value, on the Samples and Unscanned rows. As the minimum itself, it goes by
+  the value before first footfall's ×5, and a species new to your codex is never small while codex finds count.
+- **On a tablet** each species row takes two lines: the name and colour, then its count, value and distances under it.
 - **Rig slots:** six, mirroring the game's HUD: mineral (or "placed"), tons so far, distance and bearing.
 - **Probably full:** a solid rig is **probably full**: 8 minutes since it was placed or last collected from.
 
