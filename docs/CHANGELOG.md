@@ -2,6 +2,17 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Here: one line per genus, A to Z
+The author asked, after a DSS, for the species one per line in the manner of the finished ones, alphabetically.
+- rowHtml collects each genus' item (`lines`), sorts them by genus and writes each in a `.bl` block; what follows (the
+  reported, the signals not identified) needs no `<br>` then (`lined`).
+- Not started: "Genus Species? 0/3 ✪ Colour value" (`.sp.guess`, the species muted, the guess list in its title); under
+  way: the species with its codex entry from this body merged ("📖 Stratum Paleas - Green 2/3 6.8M", as a finished
+  one), no longer the codex line apart.
+- Tests: smoke "batch_3_page" (`dssLines`, `runOne`; failed without the change); `hereWrap`'s codex line is one with
+  no run now; "S20" finds each species by name (A to Z now); "own runs, find nearby" reads the guess title on its
+  item, the colony distance on its first line. Docs: views.md, whats-new.md.
+
 ## 2026-12-12 · Here: a finished species' ✓ after its name
 The author asked for a ✓ where the "#/3" goes on a fully sampled species.
 - A finished species' item: "📖 Name ✓ ✦ 36.3M" (📖 leads when the body's codex has it, else nothing; the ✓ that led

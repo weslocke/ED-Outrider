@@ -383,6 +383,9 @@ made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-
 - **👥** beside a genus is a species other commanders reported to Spansh on that body, with the colour they reported
   ("👥 Bacterium Vesicula - Mulberry 1.0M"): a fact, not a guess. It is asked once a day for the system you are in
   when its bodies have life. A genus you have analysed shows yours instead.
+- **One line per genus**, A to Z, each written the same way: the name, its samples (✓ when finished), its marks, what
+  it pays. Not started: the genus and its likeliest species, the guess muted ("Bacterium Aurasus? 0/3 5.0M"); under
+  way: your species with its codex entry from this body ("📖 Stratum Paleas - Green 2/3 6.8M").
 - **A finished species** is one line, its codex entry with ✓ where the samples count was, and what it pays
   ("📖 Bacterium Alcyoneum - Red ✓ ✦ 8.3M"). The
   colour's word shows in that colour (Settings → Display can turn that off).

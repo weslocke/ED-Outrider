@@ -1356,14 +1356,18 @@ const releasePayloads = async () => {
         const fake = Object.assign({}, b0, {name: "Fake 1", type: "Planet", subtype: "Rocky body", gravity: 1.8, bio: 1, genera: ["Stratum"],
           organics: [{genus: "Stratum", species: "Stratum Paleas", samples: 1, done: false, lost: false, value: 1362000}],
           bio_guess: [{genus: "Stratum", best: "Stratum Tectonicas", species: ["Stratum Tectonicas"], value: 19010800}],
-          value_parts: {bio_factor: 1}, codex: [{name: "Stratum Paleas - Teal", new: true}], curiosities: [], geo: 0});
+          value_parts: {bio_factor: 1}, codex: [{name: "Stratum Paleas - Teal", new: true}, {name: "Osseus Discus - Teal", new: true}], curiosities: [], geo: 0});
         hereData = Object.assign({}, hd, {bodies: [fake], tree: null}); renderHere();
         const row = document.querySelector('#hereRows tr[data-body="Fake 1"]');
         // a bio item never breaks inside itself; the codex name has a short form of just 📖 ✦ for a compact table
-        const sps = row ? [...row.querySelectorAll("td.bio .sp")] : [], cx = sps.find(e => /^codex/.test(e.title));
+        const sps = row ? [...row.querySelectorAll("td.bio .sp")] : [], cx = sps.find(e => /^codex/.test(e.title) && !e.classList.contains("part"));
         o.hereWrap = sps.length >= 2 && sps.every(e => getComputedStyle(e).whiteSpace === "nowrap") && !!cx
-          && cx.title === "codex: Stratum Paleas - Teal" && cx.querySelector(".lf").textContent === "Stratum Paleas - Teal"
+          && cx.title === "codex: Osseus Discus - Teal" && cx.querySelector(".lf").textContent === "Osseus Discus - Teal"
           && cx.querySelector(".sf").textContent === "" && /✦/.test(cx.textContent);
+        // a run under way is one item with its codex entry from this body, as a finished one (the author, 2026-12-12):
+        // "📖 Stratum Paleas - Teal 1/3 ✦ 1.4M", not "Stratum 1/3 1.4M" and the codex line apart
+        const runSp = sps.find(e => e.classList.contains("part")), noSf = e => { const c = e.cloneNode(true); c.querySelectorAll(".sf").forEach(x => x.remove()); return c.textContent.replace(/ +/g, " ").trim(); };
+        o.runOne = [runSp ? noSf(runSp) : null, sps.filter(e => /Paleas/.test(e.textContent)).length];
         o.here = !!row && row.textContent.includes("1.4M") && !row.textContent.includes("Tectonicas?") && !row.textContent.includes("19.0M")
           && row.querySelectorAll("td")[3].classList.contains("noscoop");
         // a species a composition scan named (no sample yet): its codex line merged into the row keeps its ✦ (review
@@ -1378,6 +1382,17 @@ const releasePayloads = async () => {
                       !!seenSp && !!seenSp.querySelector(".clcam")];   // its 📷 too (2026-10-26)
         // one item, its samples in it ("📖 Bacterium Vesicula - Red 0/3 ✦ 1.0M"), not "Bacterium 0/3" beside it: the two
         // wrapped apart and read as Bacterium twice (the author, 2026-12-12)
+        // after a DSS, one line per genus, A to Z, each as a finished one is written: the genus and its likeliest
+        // species ("Bacterium Aurasus? 0/3 5.0M", the guess muted), its marks, its value (the author, 2026-12-12)
+        const dssB = Object.assign({}, fake, {name: "Fake 5", genera: ["Tussock", "Bacterium", "Stratum", "Frutexa"], organics: [], codex: [],
+          value_parts: {bio_factor: 5}, bio_guess: [
+            {genus: "Tussock", best: "Tussock Ignis", species: ["Tussock Ignis"], value: 1849000},
+            {genus: "Bacterium", best: "Bacterium Aurasus", species: ["Bacterium Aurasus"], value: 1000000},
+            {genus: "Stratum", best: "Stratum Excutitus", species: ["Stratum Excutitus"], value: 2448900, codex_galaxy_new: true, variants: ["Stratum Excutitus - Green"]},
+            {genus: "Frutexa", best: "Frutexa Acus", species: ["Frutexa Acus"], value: 7774700}]});
+        hereData = Object.assign({}, hd, {bodies: [dssB], tree: null}); renderHere();
+        const dcell = document.querySelector('#hereRows tr[data-body="Fake 5"] td.bio');
+        o.dssLines = dcell ? [...dcell.querySelectorAll(":scope > .bl")].map(noSf) : null;
         o.seenOne = srow ? [srow.querySelectorAll("td.bio .sp").length, !!seenSp && seenSp.textContent.includes(" 0/3 "), srow.textContent.includes("Bacterium 0/3")] : null;
         // 📷 beside a species whose colour your codex folders have a picture of (the author, 2026-10-26): a finished
         // one, a run under way and a composition scan's codex line; none without
@@ -1540,7 +1555,7 @@ const releasePayloads = async () => {
     fast(); w.fetch = realFetch;
     w.eval("search = null; searchWant = 0; searchRefused = false; render()");
     w.speak = realSpeak; w.play = realPlay;
-    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, here: true, seenMark: [true, 1, true], seenOne: [1, true, false], ownPic: [true, false, true], doneTick: ["📖 Bacterium Aurasus - Green ✓ 💰 📷 1.0M", "Bacterium Aurasus - Green ✓ 📷 1.0M"], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
+    const want = {unwarned: null, kept: true, outage: true, spacing: true, spacing2: true, region: true, simFresh: true, hereWrap: true, runOne: ["📖 Stratum Paleas - Teal 1/3 ✦ 1.4M", 1], here: true, seenMark: [true, 1, true], dssLines: ["Bacterium Aurasus? 0/3 5.0M", "Frutexa Acus? 0/3 38.9M", "Stratum Excutitus? 0/3 ✪ Green 12.2M", "Tussock Ignis? 0/3 9.2M"], seenOne: [1, true, false], ownPic: [true, false, true], doneTick: ["📖 Bacterium Aurasus - Green ✓ 💰 📷 1.0M", "Bacterium Aurasus - Green ✓ 📷 1.0M"], orbit: ["↳ 15 ls · B", "orbits B at 15 ls (12 ls to 18 ls): the orbit's size (its semi-major axis), not today's distance"], orbitHide: [["Hide orbital distance", false, ["inline", "block"]], ["Show orbital distance", "true", true, ["none", "none"], false], false], ownPicLegend: true, orbitNoBtn: true, legend: true, noDss: true, finished: true, mat: true,
                   streak: 2, nulls: ["{}", "ts"], impNull: "bioSort", saved: true, dock: "2026-01-01T01:00:00Z", hlRender: true, more: true};
     const want2 = {onbody: true, here: true, logError: null};
     const goodH = JSON.stringify(out) === JSON.stringify(want) && JSON.stringify(out2) === JSON.stringify(want2)
@@ -3732,24 +3747,26 @@ const releasePayloads = async () => {
     const attrs = el => [el.dataset.sppic, el.dataset.spvar, el.dataset.spname];
     const here = [...d.querySelectorAll("#hereRows [data-sppic]")];
     got.here = here.map(attrs);
+    // Here's genera run A to Z (the author, 2026-12-12): each species found by its name
+    const hTub = here.find(e => /^Tubus/.test(e.dataset.spname)), hBac = here.find(e => /^Bacterium/.test(e.dataset.spname));
     ev(d.querySelector('#hereRows tr[data-body="H 1"] td.name'), "mousemove"); got.popFirst = pop.style.display;
-    ev(here[0], "mousemove"); got.popGone = pop.style.display;   // over the species: the body's card gives way
-    ev(here[0], "mouseover"); await sleep(60);
+    ev(hTub, "mousemove"); got.popGone = pop.style.display;   // over the species: the body's card gives way
+    ev(hTub, "mouseover"); await sleep(60);
     got.tip = [tip.hidden, tip.querySelector("img") && tip.querySelector("img").getAttribute("src")];
-    ev(here[0], "mouseout"); got.out = tip.hidden;
+    ev(hTub, "mouseout"); got.out = tip.hidden;
     w.eval(`renderBodyInto(document.getElementById("bodyPanel"), {full_name: "Hover Test H 1", row: hereData.bodies[0], own: null, spansh: null, rings: []}, "H 1", "closeBody()")`);
     const panel = [...d.querySelectorAll("#bodyPanel [data-sppic]")];
     got.panel = panel.map(el => el.dataset.spname);
     ev(panel[1], "mouseover"); await sleep(60); got.panelTip = tip.hidden; ev(panel[1], "mouseout");
     // a touch screen (no hover): no picture
     w.eval(`window.matchMedia = q => ({matches: q === "(hover: none)"})`);
-    ev(here[1], "mouseover"); await sleep(30); got.touch = tip.hidden;
+    ev(hBac, "mouseover"); await sleep(30); got.touch = tip.hidden;
     got.asked = w.eval("__s20.asked.map(u => decodeURIComponent(u.split('?')[1]))");
     w.eval(`(() => { window.matchMedia = __s20.mm; apiJson = __s20.api; hereData = __s20.hd; hereKey = __s20.hk; if (hereData) renderHere();
       document.getElementById("bodyPanel").innerHTML = __s20.panel; hidePop(); spPicHide(); })()`);
     await releasePayloads();
-    const want = {here: [["$Codex_Ent_Tubus_04_Name;", "$Codex_Ent_Tubus_04_F_Name;", "Tubus Compagibus - Green"],
-                         ["$Codex_Ent_Bacterial_01_Name;", "", "Bacterium Aurasus"]],
+    const want = {here: [["$Codex_Ent_Bacterial_01_Name;", "", "Bacterium Aurasus"],
+                         ["$Codex_Ent_Tubus_04_Name;", "$Codex_Ent_Tubus_04_F_Name;", "Tubus Compagibus - Green"]],
                   popFirst: "block", popGone: "none", tip: [false, "https://c/tubus.jpg"], out: true,
                   panel: ["Tubus Compagibus - Green", "Bacterium Aurasus", "Tubus Compagibus - Green"], panelTip: false, touch: true,
                   asked: ["species=$Codex_Ent_Tubus_04_Name;&variant=$Codex_Ent_Tubus_04_F_Name;&name=Tubus Compagibus - Green&avoid=",
@@ -8423,7 +8440,7 @@ const releasePayloads = async () => {
         bodies: [{name: "A 1", body_id: 1, type: "Planet", subtype: "Icy body", genera: ["Bacterium"], bio: 1, geo: 0, organics: [],
                   codex: [], curiosities: [], bio_guess: [guess], value_parts: {bio_factor: 1}, mining: 0, codex_type: null, codex_geo: null}]};
       renderHere();
-      o.here = (document.querySelector('#hereRows span.unk[title^="likeliest by value"]') || {}).title;
+      o.here = (document.querySelector('#hereRows span[title^="likeliest by value"]') || {}).title;
       hereData = hd0; view = v0; render();
       let copied = null, opened = null, asked = [];
       copyText = t => { copied = t; }; openBookmark = (id, name) => { opened = [id, name]; };
@@ -8478,7 +8495,7 @@ const releasePayloads = async () => {
         apiJson = real; copyText = c0; openBookmark = b0; Object.assign(CL, cl0); CL.key = null;
       }
       return JSON.stringify(o); })()`));
-    const want = {here: "likeliest by value: Acies / Informem\nyours on bodies like this (Icy body, thin N2, 75–100 K, Inner Orion Spur): Informem 11 of 14, Acies 3 of 14",
+    const want = {here: "likeliest by value: Acies / Informem · samples 500 m apart\nyours on bodies like this (Icy body, thin N2, 75–100 K, Inner Orion Spur): Informem 11 of 14, Acies 3 of 14",
                   grid: ["🔍", false], open: "ves",
                   rows: [["", "Eol Prou LW-L c8-324", "4 b", "7.2 ly", "0.34 g", "Mulberry", "✓", "☆", "Copy [destination]"]],   // S29's target button (S31); #12's tick first
                   head: "Nearest reported: Bacterium Vesicula", foot: "143 more further away · reported to Spansh by commanders' uploads; distances from Colonia",

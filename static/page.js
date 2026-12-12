@@ -6245,8 +6245,12 @@ function renderHere() {
     // "Bacterium 3/3 ✓ 8.3M" and the codex line again (the author, 2026-10-11)
     const codexOf = o => b.codex.find(c => c.name === o.variant) || (o.species ? b.codex.find(c => c.name.startsWith(o.species + " - ")) : null);
     const merged = new Set();
+    // one line per genus, A to Z, each written as a finished one is: name, its samples (✓ when done), marks, value
+    // (the author, 2026-12-12: the genera ran together, wrapping anywhere); `line` collects them, sorted below
+    const lines = [], lineOut = h => lines.push(h);
+    const colonyTxt = g => colonyM(g) ? ` · samples ${colonyM(g)} m apart` : "";
     for (const g of hb.minSig && b.bio && b.bio < hb.minSig ? [] : bioGenera(b)) {
-      const o = b.organics.find(o => o.genus === g);
+      const o = b.organics.find(o => o.genus === g), bio = {push: html => lineOut({g, html})};
       if (o && o.done && !o.lost) rep.forEach(x => { if (x.genus === g) repShown.add(x); });   // analysed: yours says it
       if (hb.hideDone && o && o.done && !o.lost) continue;
       if (o && o.done && !o.lost) {
@@ -6259,17 +6263,29 @@ function renderHere() {
                  `${o.value ? ` <span class="unk">${credits(o.value * f)}</span>` : ""}</span>`);
         continue;
       }
-      bio.push(o ? `<span class="sp ${o.lost ? "lost" : o.done ? "done" : "part"}" title="${esc(o.species || "")}${o.variant ? " · " + esc(o.variant) : ""}${o.lost ? " · lost with the ship, sample again" : ""}${colonyM(g) ? ` · samples ${colonyM(g)} m apart` : ""}"${spPicData(o.code, o.variant_code, o.variant || o.species)}>${esc(g)} ${o.lost ? "lost ✗" : `${o.samples}/3${o.done ? " ✓" : ""}`}${!o.lost && o.value ? ` <span class="unk">${credits(o.value * f)}</span>` : ""}${clCam(o.own_pic)}</span>` +
+      // a run under way: its species (its codex entry from this body merged in, as a finished one's: the author,
+      // 2026-12-12), its samples, what it pays
+      const c = o && !o.lost ? codexOf(o) : null, name = c ? c.name : o && (o.variant || o.species) || g;
+      if (c) merged.add(c);
+      bio.push(o ? `<span class="sp ${o.lost ? "lost" : "part"}" title="${c ? `codex: ${esc(name)} · ` : ""}${esc(o.species || "")}${!c && o.variant ? " · " + esc(o.variant) : ""}${o.lost ? " · lost with the ship, sample again" : ""}${colonyTxt(g)}"${spPicData(o.code, o.variant_code || (c && c.code), o.variant || o.species)}>` +
+                   `${c ? "📖 " : ""}${o.lost ? esc(g) : dual(colourName(name), esc(g), {title: false})} ${o.lost ? "lost ✗" : `${o.samples}/3`}${c ? (c.voucher ? " 💰" : c.new ? " ✦" : "") : ""}${!o.lost && o.value ? ` <span class="unk">${credits(o.value * f)}</span>` : ""}${clCam(o.own_pic || (c && c.own_pic))}</span>` +
                    // a run under way prices the species you logged (known from its first sample), like the pop-up and
                    // the panel; the predictor's guess is only for a lost run or one whose species has no price
                    (o.lost || (!o.done && !o.value) ? guessTxt(guessOf(g)) : "") + repTxt(g)
-                 : (x => x && x.best && x.seen ? guessTxt(x, "0/3").trimStart() : `<span class="sp"${ct(g)}>${esc(g)} 0/3</span>` + guessTxt(x))(guessOf(g)) + repTxt(g));
+                 : (x => x && x.best && x.seen ? guessTxt(x, "0/3").trimStart()
+                   // not started: the genus and the likeliest species ("Bacterium Aurasus? 0/3 ✪ Green 5.0M"), the guess muted
+                   : x && x.best ? `<span class="sp guess" title="likeliest by value: ${esc(x.species.join(" / ") + colonyTxt(g) + historyTip(x))}"${spPicData("", "", x.best)}>` +
+                     `${dual(`${esc(g)} <span class="unk">${esc(x.best.split(" ").slice(1).join(" "))}?</span>`, esc(g), {title: false})} 0/3${codexMark(x, h.region)} <span class="unk">${credits(x.value * f)}</span></span>`
+                   : `<span class="sp"${ct(g)}>${esc(g)} 0/3</span>`)(guessOf(g)) + repTxt(g));
       { const x = !o && guessOf(g), c = x && x.seen && b.codex.find(c => c.name === x.variant);
         if (c) merged.add(c); }   // its codex line is the row's already
     }
+    lines.sort((x, y) => x.g.localeCompare(y.g));
+    for (const l of lines) bio.push(`<div class="bl">${l.html}</div>`);
+    const lined = lines.length > 0;   // a line of their own already: what follows needs no <br>
     // reported species of a genus not named here yet (before the DSS): a line of their own
     const repRest = hb.minSig && b.bio && b.bio < hb.minSig ? "" : repTxt(null);
-    if (repRest) bio.push((bio.length ? "<br>" : "") + repRest.trim());
+    if (repRest) bio.push((bio.length && !lined ? "<br>" : "") + repRest.trim());
     // signals no genus accounts for: before a DSS, and after a sample taken without one (that genus is listed above)
     const unk = hb.minSig && b.bio && b.bio < hb.minSig ? null : bioUnknown(b);
     if (unk) {
@@ -6278,7 +6294,7 @@ function renderHere() {
       // what they could be, without "or" between each: the count already says how many of them are there
       const range = opt ? ` · ${credits(opt.low * f)}–${credits(opt.high * f)}` : "", colon = gl.length ? ":" : "";
       const unkShort = (bioGenera(b).length ? `+${unk.n} sig` : `${unk.n} sig, no DSS`) + range + colon;
-      bio.push((bio.length ? "<br>" : "") + `<span class="unk">${dual(unk.label + range + colon, unkShort)}</span>` + (gl.length
+      bio.push((bio.length && !lined ? "<br>" : "") + `<span class="unk">${dual(unk.label + range + colon, unkShort)}</span>` + (gl.length
         ? `<br>${opt ? "" : `<span class="unk">${dual("likely: ", "", {title: false})}</span>`}${gl.map(x => `<span class="sp" title="${esc(x.species.join(" / ") + historyTip(x))}">${esc(x.genus)} <span class="unk">≤${credits((x.value || 0) * f)}</span>${codexMark(x, h.region)}</span>`).join("")}` : ""));
     }
     // the codex name ("Bacterium Volu - Gold") repeats the run's species: a compact table shows only 📖 and its mark
