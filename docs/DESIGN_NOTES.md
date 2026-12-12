@@ -2249,6 +2249,10 @@ default (the `tints` box leaves the outlines), it opens on the whole galaxy tilt
 These were built and tested with synthetic events, recorded files, fakes or headless browsers, but not
 confirmed while playing. Treat reports about them as likely real.
 
+- Carrier jump stages (2026-12-12): the tile's locked in / lockdown / jumping / cooldown and the Quartermaster's
+  lines (row `carrierjump`), timed from the booked jump's departure; tested with synthetic events only. (The galaxy
+  map, the per-species minimum and the species legend / Here changes of the same release were tried by the author,
+  2026-12-12.)
 - The Ship page (2026-11-09): Pips, LegalState and the journal's UnderAttack and CockpitBreached are from Frontier's manual;
   the oxygen countdown takes a life support's emergency oxygen by class (D = 7.5 min fits the author's death).
 - Modules left off, said out loud (2026-11-09): the flags and events were read in a live game, the alert itself is tested

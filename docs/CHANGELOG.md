@@ -2,6 +2,10 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-12 · Not yet tried: the carrier jump stages
+- **DESIGN_NOTES:** "Not yet tried in a live game" lists the carrier jump stages (tile and row `carrierjump`, synthetic
+  events only); the galaxy map, the per-species minimum and the species legend / Here changes were tried by the author.
+
 ## 2026-12-12 · Version 2026.12.12: The Galaxy Map Release
 - **Release:** `__version__` 2026.12.12; whats-new.md's coming-release section named "2026.12.12 · 12 December 2026 ·
   The Galaxy Map Release" and grouped under headings (galaxy, carrier, exobiology, selling, the page, fixes). No
