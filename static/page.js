@@ -2300,7 +2300,8 @@ const surfColours = () => { const cs = getComputedStyle(document.documentElement
           warn: v("--warn") || "#e3b341"}; };
 // the map's grid (the author, 2026-10-25, after a HUD's tracker): faint quarter rings, a crosshair along your heading and
 // across it, compass ticks on the rim every 15° (longer every 45°, longest at N E S W) and E S W inside it, all turned
-// with the heading-up map; N keeps its own chevron (drawSurface). outrider.overlay.radar_grid is the overlay's twin
+// with the heading-up map, and on a wide map the degrees every 30° between them; N keeps its own chevron (drawSurface).
+// outrider.overlay.radar_grid is the overlay's twin, without the degrees (the game's HUD shows them right there)
 function surfaceGrid(g, L, C, small) {
   const c = L.c, R = L.rimR;
   g.save(); g.strokeStyle = C.line; g.lineWidth = 1; g.globalAlpha = 0.6;
@@ -2320,9 +2321,19 @@ function surfaceGrid(g, L, C, small) {
     for (const [deg, t] of [[90, "E"], [180, "S"], [270, "W"]]) {
       const a = L.north + deg * Math.PI / 180; g.fillText(t, c + Math.sin(a) * (R - 22), c - Math.cos(a) * (R - 22));
     }
+    // the degrees between them every 30° (the author, 2026-12-13): the HUD's compass figures, 0 north and clockwise
+    // (Status.json's Heading), so a bearing on the HUD reads straight off the rim; fainter and smaller than the
+    // letters, and only on a map wide enough for eight more labels (SURF_DEG_MIN_R)
+    if (R >= SURF_DEG_MIN_R) {
+      g.globalAlpha = 0.7; g.font = `${Math.max(9, font - 2)}px system-ui, sans-serif`;
+      for (let deg = 30; deg < 360; deg += 30) if (deg % 90) {
+        const a = L.north + deg * Math.PI / 180; g.fillText(String(deg), c + Math.sin(a) * (R - 22), c - Math.cos(a) * (R - 22));
+      }
+    }
   }
   g.restore();
 }
+const SURF_DEG_MIN_R = 100;   // px: the rim's radius from which the compass shows its degree figures
 function drawSurface(canvas, L, small) {
   const dpr = window.devicePixelRatio || 1, S = L.S;
   canvas.style.width = canvas.style.height = S + "px";

@@ -2,6 +2,15 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-13 · Degrees on the surface map's compass
+- **The ask (the author):** the HUD's 0 looks like the map's north and 270 its west: does that hold, and can the map
+  show degrees? It holds: Status.json's `Heading` is the HUD's figure, clockwise from the body's north, and the map
+  already turns by it, which is why the HUD's 0 and 270 sat at the map's N and W. `surfaceGrid` now writes
+  30, 60, 120 ... 330 between the letters, fainter and smaller, on a rim of `SURF_DEG_MIN_R` (100 px) or more; the
+  small maps and the overlay's radar keep the letters only (the HUD's compass is right beside the overlay).
+- **Tests:** page_smoke explorer ideas `grid` (the eight figures turned with the heading, none on a narrow map).
+- **Docs:** now.md (Heading, compass and zoom); What's new's lines wait in a draft until the release.
+
 ## 2026-12-12 · The security words for Law & Disorder's levels
 - **The ask (the author):** do the security levels still work with 4.5? The strip shows the game's own
   `SystemSecurity_Localised`, so yes; `SECURITY_WORDS` (only for a line without it) gains the three criminal symbols
