@@ -2,6 +2,17 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-13 · A body's geology says when every kind is in your codex
+- **The ask (the author):** show potential new codex entries for a body's geology, region and overall, in its details.
+  The 🪨 section already marked them (✪ / ✦); Smojooe DJ-B c13-21 B 2 showed none because all four kinds are logged in
+  Inner Orion Spur (checked on a scratch database from the author's journals), and an empty mark set read as missing.
+- **The change:** `geoCandidatesHtml(b, region, allNote)`: the details panel passes `allNote`, and with no kind new it
+  ends the list with "(all in your codex in this region)" ("already" for one kind; without a region, outside your own
+  system, "somewhere; the region is checked only in your own system"). Nothing when your codex has no body types to
+  compare with; the body's hover card is unchanged.
+- **Tests:** page_smoke `geology_kinds` (region, no region, one kind, the hover card, an empty codex).
+- **Docs:** exploration.md, AGENT_GUIDE.
+
 ## 2026-12-13 · Fix: a possible codex find before the DSS keeps the body
 - **The bug (the author):** "nothing worth staying for", while Here marked ✪ Mauve on C 5 and C 6: each had one signal,
   Bacterium Vesicula (logged) or Fonticulua Campestris - Mauve (never logged) at the same value, and the leaving check

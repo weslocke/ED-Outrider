@@ -12292,10 +12292,25 @@ const releasePayloads = async () => {
       const sec = [...card.querySelectorAll(".sec")].find(x => /geological signals/.test(x.textContent));
       const out = [sec ? [...sec.childNodes].map(n => n.textContent).join(" ").replace(/\\s+/g, " ").trim() : null, geoCandidatesHtml({...b, geo: 0}, "Inner Orion Spur"),
                    geoCandidatesHtml({...b, codex_geo: null}, "Inner Orion Spur")];
+      // the details panel's note when none is new (the author, 2026-12-13): this region, no region, one kind, none
+      // on the body card, and nothing claimed when your codex has no body types to compare with
+      const txt = h => { const e = document.createElement("div"); e.innerHTML = h; return e.textContent.replace(/\\s+/g, " ").trim(); };
+      const old = {...b, codex_geo: [b.codex_geo[0], b.codex_geo[2]]};
+      data.codex_types = {"Inner Orion Spur": [1400102, 1400402]};
+      out.push(txt(geoCandidatesHtml(old, "Inner Orion Spur", true)), txt(geoCandidatesHtml(old, null, true)),
+               txt(geoCandidatesHtml({...b, codex_geo: [b.codex_geo[0]]}, "Inner Orion Spur", true)),
+               txt(geoCandidatesHtml(old, "Inner Orion Spur")), txt(geoCandidatesHtml(b, "Inner Orion Spur", true)).includes("in your codex in"));
+      data.codex_types = {};
+      out.push(txt(geoCandidatesHtml(old, "Inner Orion Spur", true)));
       data.codex_types = saved;
       return JSON.stringify(out); })()`));
     const want = ["3 geological signals from its major rocky magma, one of: Sulphur Dioxide Fumarole · Silicate Magma Lava Spout ✪ · Sulphur Dioxide Gas Vent ✦ " +
-                  "✪ new to your codex anywhere, ✦ new in this region: logged when you scan one on the surface. The DSS map shows where the signals are.", "", ""];
+                  "✪ new to your codex anywhere, ✦ new in this region: logged when you scan one on the surface. The DSS map shows where the signals are.", "", "",
+                  "from its major rocky magma, one of: Sulphur Dioxide Fumarole · Sulphur Dioxide Gas Vent (all in your codex in this region)",
+                  "from its major rocky magma, one of: Sulphur Dioxide Fumarole · Sulphur Dioxide Gas Vent (all in your codex somewhere; the region is checked only in your own system)",
+                  "from its major rocky magma: Sulphur Dioxide Fumarole (already in your codex in this region)",
+                  "from its major rocky magma, one of: Sulphur Dioxide Fumarole · Sulphur Dioxide Gas Vent", false,
+                  "from its major rocky magma, one of: Sulphur Dioxide Fumarole · Sulphur Dioxide Gas Vent"];
     const okG = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && okG;
     console.log(okG ? "OK" : "FAIL", "| geology kinds |", okG ? "the body card names the kinds its volcanism allows, new ones marked, how to log one" : JSON.stringify(got), errors.slice(before));

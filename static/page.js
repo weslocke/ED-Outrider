@@ -273,15 +273,19 @@ function codexSignalsText(m) {
 }
 // the geology a body with geological signals could show (S22, from its volcanism), each marked ✪ / ✦ when new to your
 // codex, and how such an entry is logged: the body card and the details panel (the author, 2026-10-19: the ✪ beside
-// the name said nothing of the signals themselves). "" with no signals, or a volcanism that tells nothing
-function geoCandidatesHtml(b, region) {
+// the name said nothing of the signals themselves). "" with no signals, or a volcanism that tells nothing. allNote (the
+// details panel, the author 2026-12-13): with none new, say so, so no marks reads as checked rather than missing; only
+// when your journals' codex has body types to compare with (codexTypeState), and without a region it says so
+function geoCandidatesHtml(b, region, allNote) {
   const list = (b && b.codex_geo) || [];
   if (!b || !b.geo || !list.length) return "";
   const v = String(b.volcanism || "").replace(/ volcanism$/i, "").toLowerCase();
   const states = list.map(t => codexTypeState(t, region));
   const items = list.map((t, i) => esc(t.name) + (states[i] === "galaxy" ? ` <span class="cxnew cxgal" title="new to your codex anywhere">✪</span>`
     : states[i] === "region" ? ` <span class="cxnew" title="new to your codex in this region">✦</span>` : ""));
-  return `<div class="unk">from its ${esc(v)}${list.length > 1 ? ", one of" : ""}: ${items.join(" · ")}</div>` +
+  const all = allNote && !states.some(Boolean) && Object.keys((data && data.codex_types) || {}).length
+    ? ` <span class="cxall">(${list.length > 1 ? "all" : "already"} in your codex ${region ? "in this region" : "somewhere; the region is checked only in your own system"})</span>` : "";
+  return `<div class="unk">from its ${esc(v)}${list.length > 1 ? ", one of" : ""}: ${items.join(" · ")}${all}</div>` +
     (states.some(Boolean) ? `<div class="unk">✪ new to your codex anywhere, ✦ new in this region: logged when you scan one on the surface. The DSS map shows where the signals are.</div>` : "");
 }
 // Nearby: the types here new to your codex, one tag ("✦2"), each named in its title
@@ -6971,7 +6975,7 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
   // the geology its signals could be, new to your codex marked (geoCandidatesHtml); the region only for Here's own system
   const geoRegion = hereData && String(hereData.id64) === String(d.id64) ? hereData.region : null;
   const geoSec = row.geo ? sec("geo", `🪨 ${row.geo} geological signal${row.geo === 1 ? "" : "s"}`,
-    geoCandidatesHtml(row, geoRegion) || `<span class="unk">its volcanism does not tell which kinds</span>`) : "";
+    geoCandidatesHtml(row, geoRegion, true) || `<span class="unk">its volcanism does not tell which kinds</span>`) : "";
   const curSec = (row.curiosities || []).length ? sec("curiosities", "🔭 Curiosities", row.curiosities.map(c => `<div><b>${esc(c.tag)}</b> · ${esc(c.why)}</div>`).join("")) : "";
   const mineSec = row.mining || (row.mined || []).length ? sec("mining", row.mining ? `⛏ ${mineCount(row.mining)}` : "⛏ Mining",
     (row.mining ? row.mining_odds ? mineOddsHtml(row.mining_odds) : `<span class="unk">no survey odds for this ground</span>` : "") + minedHtml(row)) : "";

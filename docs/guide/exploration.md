@@ -191,7 +191,8 @@ beacon's data does not count.
   show a sulphur dioxide fumarole or gas vent, a silicate magma lava spout, and now and then a silicate vapour gas
   vent. The approach card says them too.
 - **Every kind:** the body's hover card and its details panel (a 🪨 section) list every kind its volcanism allows, the
-  new ones marked ✪ or ✦.
+  new ones marked ✪ or ✦. With none new, the details panel says "(all in your codex in this region)", so no marks
+  reads as checked; for a body outside the system you are in, only ✪ is judged and it says "somewhere".
 - **Your codex's geology** is its lines in your journals (a scan logs none). The kinds come from what players' scans
   logged on EDDN on bodies of the same volcanism and type (about 20,000 bodies); a combination never seen there (water
   geysers or CO2 on a rocky body, silicate magma or helium volcanism) gets no mark.
