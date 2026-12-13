@@ -2,6 +2,24 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-13 · The geology table rebuilt from 40,330 EDDN entries
+- **The ask (the author):** can geology be predicted as species are, then: update the table with the EDDN scan, and
+  check GeoPredictor for more, not taking it as gospel. The EDDN Validator's scan: every sender's geology codex entries
+  2026-06-13 to 2026-12-13, 40,330 distinct (body, entry) on 19,862 bodies, joined to 18,962 scans (the first table had
+  284 on 81). `outrider/codex_geo.py` is now one `TABLE` keyed on (volcanism, class), each set's shares in a comment:
+  metal-rich bodies lose the lava spouts (Iron Magma under metallic magma, Silicate Magma under rocky magma and
+  silicate vapour: none on 733, 272 and 418 bodies), rocky ice bodies get their own sets (the Sulphur Dioxide and
+  Silicate Vapour Ice Fumaroles, the Water and Carbon Dioxide Gas Vents), water magma on a rocky body the Water
+  Fumarole, Geyser and Gas Vent; `material` keeps water magma and water geysers apart. Six new entries named, all 22
+  EDDN carried. The size (minor, major) never changed a set. GeoPredictor (MIT, no code taken) agrees on every set; its
+  size-only rules for rocky ice bodies are contradicted (a plain Sulphur Dioxide Fumarole on minor metallic magma: none
+  of 43 bodies; minor or no-size water magma with the Ice Fumarole alone: the Ice Geyser on 30 of 36, 24 major) or
+  rest on 2 bodies (minor rocky magma without the lava spout): not taken. The author's own 15 bodies with geology all
+  fit the new table. Computed live (Here's card, the FSS's codex line): no re-read, no cache bump.
+- **Tests:** test_codex_geo `test_the_rebuilt_table` (metal-rich without lava spouts, rocky ice, water magma on rocky,
+  Spansh's class names, the size changing nothing), the left-out list updated, all 22 entries named.
+- **Docs:** DESIGN_NOTES (Geology ✦), exploration.md, AGENT_GUIDE.
+
 ## 2026-12-13 · Fix: a boxel row's 🎯 stuck on "targeting…" after the run
 - **The bug (the author):** 🎯 on a boxel row targeted the system, but the row kept saying "targeting…", and still did
   after a co-pilot run targeted another. The countdown's ticks redrew every 🎯 (the boxel's list among them), but the

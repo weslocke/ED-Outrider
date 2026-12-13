@@ -192,8 +192,9 @@ beacon's data does not count.
   vent. The approach card says them too.
 - **Every kind:** the body's hover card and its details panel (a 🪨 section) list every kind its volcanism allows, the
   new ones marked ✪ or ✦.
-- **Your codex's geology** is its lines in your journals (a scan logs none). Combinations never seen on EDDN (water or
-  CO2 features on a rocky body, anything on a rocky ice body) get no mark.
+- **Your codex's geology** is its lines in your journals (a scan logs none). The kinds come from what players' scans
+  logged on EDDN on bodies of the same volcanism and type (about 20,000 bodies); a combination never seen there (water
+  geysers or CO2 on a rocky body, silicate magma or helium volcanism) gets no mark.
 
 ### Good to know
 

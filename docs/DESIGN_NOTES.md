@@ -182,12 +182,16 @@ upstream project's choices, not rules of the game.
   judges it against your codex as it is then (`State.systems_marked`, on the codex's count and newest rowid, as
   `codex_en`), since rows are rebuilt only for dirty systems: a species you log clears the mark at the next payload.
   Shown on the page, never spoken.
-- **Geology ✦ marks a set, and only what EDDN showed** (S22, 2026-10-12, `outrider/codex_geo.py`). A volcanism does not
-  name one feature: of 284 geology entries EDDN carried on 81 scanned bodies, each volcanism logged one of two to four
-  (rocky magma: the sulphur dioxide fumarole or gas vent, the silicate magma lava spout, on 2 of 6 bodies the silicate
-  vapour gas vent). So a body's candidates are a set and ✦ means "any of them would be new here". Combinations never
-  seen (non-Ice water and CO2 entries, the Ice forms of SO2 and silicate vapour, rocky ice bodies) get no mark rather
-  than a wrong one. Your codex's geology is its journal lines only (a scan logs none), so geology logged before your
+- **Geology ✦ marks a set, and only what EDDN showed** (S22, 2026-10-12, `outrider/codex_geo.py`; the table rebuilt
+  2026-12-13). A volcanism does not name one feature: of 40,330 geology entries EDDN carried from every sender on 19,862
+  scanned bodies (2026-06-13 to 2026-12-13; the first table had 284 on 81), each volcanism and class logged two to four
+  kinds, each on 42% to 96% of its bodies. So a body's candidates are a set, not a likeliest one, and ✦ means "any of
+  them would be new here". The class matters (a metal-rich body shows no lava spout; a rocky ice body has sets of its
+  own; water magma on a rocky body logs the plain water forms), the volcanism's size never did. Combinations never seen
+  (water geysers or CO2 on a rocky body, silicate magma and helium volcanism) get no mark rather than a wrong one.
+  GeoPredictor's table (MIT, no code taken) was compared: its sets agree, its size-only rules for rocky ice bodies are
+  not borne out by the data (the module docstring has the counts). The signal count is no cap: a rocky magma body
+  logged 4 kinds against 3 signals (202 high metal content bodies) and 3 against 2 (47 metal-rich). Your codex's geology is its journal lines only (a scan logs none), so geology logged before your
   journals can show ✦: a known limit, as for biology. The codex range is 1400000-1400499: the anomalies share 14xxxxx.
 - **Species reported on a body cost one Spansh search per system a day** (S23, 2026-10-12). The plan hoped Spansh's
   dumps carried each body's `landmarks`: the probe (`scripts/landmarks_probe.py`) found they do not, while its body
