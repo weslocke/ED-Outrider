@@ -20283,8 +20283,8 @@ class State:
         """The recommended boxels near you (outrider.boxel.nearby, sectors you have systems in), each with how many of its
         systems you have been to; and per mass code what it tends to hold and your own figures."""
         pos = self.journals.pos
-        if not pos or pos.get("x") is None:
-            return {"boxels": [], "finished": [], "codes": {}}
+        if not pos or pos.get("x") is None:   # the table still (the author, 2026-12-13: shown without nearby boxels)
+            return {"boxels": [], "finished": [], "codes": {}, "table": outrider.boxel_codes.table()}
         boxels, finished, per = [], [], {}
         cands = outrider.boxel.nearby(pos, self.boxel_sectors(), per_code=BOXEL_NEAR_LOOK)
         seen = self.boxel_visited_many([b["prefix"] for b in cands])   # one pass per sector, not per boxel (S3-S2)

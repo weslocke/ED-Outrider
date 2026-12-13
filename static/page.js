@@ -5751,8 +5751,8 @@ const boxelCodeLine = (mc, c) => { const y = c && c.yours;
   return `<b>${mc}</b> · ${c ? c.size : ""} ly cubes · ${esc(c ? c.kind : "")}` + (y && y.systems ? ` <span class="bxyours">· from your ${y.systems} ${mc} system${y.systems === 1 ? "" : "s"}: ` +
     `${Math.round(100 * y.bio / y.systems)}% with biology${y.elw ? `, ${y.elw} Earth-like` : ""}${y.ww ? `, ${y.ww} water world${y.ww === 1 ? "" : "s"}` : ""}` +
     `${y.hmc ? `, ${y.hmc} high metal content` : ""}${y.terraformable ? `, ${y.terraformable} terraformable` : ""}</span>` : ""); };
-// What each mass code holds (the author, 2026-12-13): players' scans per code as a folded table, items down, codes
-// across (it fits a narrow pane), each cell the share of systems with at least one (a mean for the "a system" rows);
+// What each mass code holds (the author, 2026-12-13): players' scans per code as a folded table, each code's line
+// (what it is good for) above it, then items down, codes across (it fits a narrow pane), each cell the share of systems with at least one (a mean for the "a system" rows);
 // .bxhi at the line's lift or more over the average, .bxlo at half or less; its title sets your own share beside it
 // (State.boxel_code_stats' `has`). t: outrider.boxel_codes.table(); codes: boxel_nearby's codes (yours)
 const bxTabNum = (v, mean) => !v ? "·" : v < 0.1 ? "<0.1" : mean || v < 10 ? v.toFixed(1) : String(Math.round(v));
@@ -5767,7 +5767,7 @@ function boxelTableHtml(t, codes) {
     return `<td class="num${cls ? " " + cls : ""}" title="${esc(c)}: ${esc(label)} ${mean ? `${bxTabNum(v, true)} a system` : `in ${v}% of systems`}` +
       `${lift != null ? `, ${lift.toFixed(1)}× the average (${bxTabNum(a, mean)}${mean ? "" : "%"})` : ""}${mine}">${bxTabNum(v, mean)}</td>`; };
   return `<details class="bxtab"${store.get("bxTabOpen", false) ? " open" : ""}><summary>What each mass code holds <span class="sum-note">players' fully scanned systems, ${esc(t.period)}</span></summary>` +
-    `<div class="bxtabwrap"><table class="bxtable"><thead><tr><th class="bxcorner">% of systems</th>${cs.map(c => `<th class="num">${c}</th>`).join("")}<th class="num">all</th></tr></thead><tbody>` +
+    `<ul class="bxlines">${cs.map(c => `<li><b>${c}</b> · ${esc(t.codes[c].line)}</li>`).join("")}</ul>` + `<div class="bxtabwrap"><table class="bxtable"><thead><tr><th class="bxcorner">% of systems</th>${cs.map(c => `<th class="num">${c}</th>`).join("")}<th class="num">all</th></tr></thead><tbody>` +
     `<tr class="bxmain"><td>Main star</td>${cs.map(c => `<td class="num" title="${esc(c)}: ${t.codes[c].main.map(([k, p]) => `${esc(k)} ${p}%`).join(", ")}">` +
       `${t.codes[c].main.map(([k, p]) => `${esc(BX_TAB_SHORT[k] || k)} ${p}%`).join("<br>")}</td>`).join("")}<td></td></tr>` +
     t.items.map(([k, label, mean]) => `<tr><td>${esc(label)}</td>${cs.map(c => cell(c, k, label, mean)).join("")}<td class="num">${bxTabNum(avg[k], mean)}</td></tr>`).join("") +
@@ -5836,7 +5836,7 @@ function drawBoxel() {
       ((nb.finished || []).length ? `<div class="hint bxdone">done or complete nearby (left out above): ` + nb.finished.map(x =>
         `${esc(x.label)} ${x.state === "complete" ? "✓ complete" : "✓ done"}`).join(" · ") + `</div>` : "") +
       boxelTableHtml(nb.table, nb.codes) + `</details>`;
-  }
+  } else if (nb && nb.table) html += boxelTableHtml(nb.table, nb.codes);   // no boxel nearby to list: the table still
   html += boxelGridHtml(boxelGrid);
   if (el.innerHTML !== html) el.innerHTML = html;
 }

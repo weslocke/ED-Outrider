@@ -23,7 +23,7 @@ TRY_ABOVE = 5        # numbers offered above the highest known one, until a name
 
 # What each mass code tends to hold, measured from players' scans (outrider.boxel_codes, 2026-12-13): before, a line
 # of community lore per code that the measurement contradicted (Wolf-Rayets are h only, f's main stars are black holes)
-KINDS = {c: boxel_codes.kind_line(c) for c in CODES}
+KINDS = {c: boxel_codes.main_line(c) for c in CODES}   # the heading's: the full lines are in the table's fold
 
 
 def size(mc):

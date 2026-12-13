@@ -2,6 +2,17 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-13 · Boxels nearby: each code's line in the table's fold, the table on its own
+- **The ask (the author):** move each mass code's line into the foldable table, the headings back to short; and show
+  the table even when no nearby boxels are listed.
+- **The change:** `outrider.boxel_codes.main_line` (main stars, few systems said) is the heading's `KINDS`;
+  `kind_line` drops the stars and goes in the table's `line`, listed above the table in the fold (`.bxlines`).
+  `boxel_nearby` sends the `table` without a position too, and the page draws the fold on its own when no boxel is
+  listed.
+- **Tests:** test_boxel_codes `test_lines`/`test_table`, test_boxel (no position: the table), page_smoke
+  `boxel_table` (the lines, the table alone).
+- **Docs:** exploration.md, AGENT_GUIDE, DESIGN_NOTES.
+
 ## 2026-12-13 · Boxels nearby: what each mass code holds, measured
 - **The ask (the author):** which boxel to explore when looking for certain things: biology, high metal content,
   Earth-likes, water worlds, terraformables, metallic rings, geology, phenomena, black holes, "pretty much anything and

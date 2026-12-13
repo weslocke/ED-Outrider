@@ -83,28 +83,30 @@ def _times(x):
     return f"{x:.0f}×" if x >= 10 else f"{x:.1f}×"
 
 
-def kind_line(code):
-    """One line for mass code `code`: its main stars, its biology, what it has more often than the average (LIFT
-    times or more, in MIN_SHARE % of its systems at least, BEST's order, at most BEST_MAX), and how few systems when
-    under THIN."""
+def main_line(code):
+    """The heading's short line for mass code `code` (outrider.boxel.KINDS): its main stars, and how few systems when
+    under THIN (the author, 2026-12-13: the full line went into the table's fold, the headings back to short)."""
     n, main, _ = DATA[code]
+    line = "main star " + ", ".join(f"{STAR_WORDS.get(k, k)} {p}%" for k, p in main)
+    return line + (f" · only {n:,} systems measured" if n < THIN else "")
+
+
+def kind_line(code):
+    """What mass code `code` is good for, the fold's line above the table: its biology and what it has more often than
+    the average (LIFT times or more, in MIN_SHARE % of its systems at least, BEST's order, at most BEST_MAX)."""
     v = values(code)
-    parts = ["main star " + ", ".join(f"{STAR_WORDS.get(k, k)} {p}%" for k, p in main)]
     bio = f"biology in {v['bio']:.0f}% of systems ({_times(lift(code, 'bio'))})"
     rich = signals_where_life(code) / signals_where_life("all")
     if rich >= LIFT:
         bio += f", {signals_where_life(code):.1f} signals where there is life"
-    parts.append(bio)
     more = [f"{word} {_times(lift(code, k))}" for k, word in BEST if v[k] >= MIN_SHARE and (lift(code, k) or 0) >= LIFT]
-    parts.append("more " + ", ".join(more[:BEST_MAX]) if more else "nothing above average")
-    if n < THIN:
-        parts.append(f"only {n:,} systems measured")
-    return " · ".join(parts)
+    return bio + " · " + ("more " + ", ".join(more[:BEST_MAX]) if more else "nothing above average")
 
 
 def table():
-    """The page's table: {items [[key, label, mean]], codes {code: {systems, main, values}}, all {...}, period}."""
+    """The page's table: {items [[key, label, mean]], codes {code: {systems, main, line (kind_line), values}}, all
+    {...}, period}."""
     return {"items": [list(i) for i in ITEMS], "period": PERIOD, "lift": LIFT,
-            "codes": {c: {"systems": n, "main": [[STAR_WORDS.get(k, k), p] for k, p in main], "values": values(c)}
+            "codes": {c: {"systems": n, "main": [[STAR_WORDS.get(k, k), p] for k, p in main], "line": kind_line(c), "values": values(c)}
                       for c, (n, main, _) in DATA.items() if c != "all"},
             "all": {"systems": DATA["all"][0], "values": values("all")}}

@@ -318,9 +318,10 @@ upstream project's choices, not rules of the game.
   was community lore, and the EDDN Validator's boxel report (3,151,597 procedurally named systems whose scans reached
   the honk's body count, June to December 2026) contradicted parts of it: Wolf-Rayets are h only, f's main stars are
   black holes and B, a quarter of a systems have biology. The figures ship inline (no download, works offline); they
-  are visited systems, not the galaxy, and the biology, geology and anemone shares are lower bounds. One line per
-  code (main stars, biology, what is 1.3× the average or more in at least 1 % of its systems, in an explorer's order,
-  at most five) plus the folded table; per region figures are left out (the order of the codes holds everywhere, only
+  are visited systems, not the galaxy, and the biology, geology and anemone shares are lower bounds. The headings
+  stay short (main stars); the fold holds a line per code (biology, what is 1.3× the average or more in at least 1 %
+  of its systems, in an explorer's order, at most five) above the table, and shows with no boxel nearby too (the
+  author's two asks); per region figures are left out (the order of the codes holds everywhere, only
   remnants move: rarer far from the core, commoner off the plane, said once under the table). f's phenomena, space
   crystals and Lagrange clouds come from one sector (Wepaa), a place and not a mass code, so they are left out. Your
   own share sits in a cell's title rather than a second table, to keep the panel small.

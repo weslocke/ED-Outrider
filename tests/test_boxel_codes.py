@@ -33,21 +33,23 @@ class Data(unittest.TestCase):
 class Line(unittest.TestCase):
 
     def test_lines(self):
-        """Main stars, biology, what is above average in the explorer's order, few systems said."""
-        self.assertEqual(C.kind_line("d"), "main star F 38%, neutron stars 22%, A 18% · biology in 26% of systems (0.9×), "
-                         "6.6 signals where there is life · more Earth-likes 1.8×, terraformables 1.7×, water worlds 1.6×, "
-                         "high metal content 1.3×, metallic rings 1.8×")
-        self.assertEqual(C.kind_line("a"), "main star brown dwarfs 90% · biology in 25% of systems (0.9×) · nothing above average")
-        self.assertEqual(C.kind_line("e"), "main star B 46%, neutron stars 33% · biology in 12% of systems (0.4×) · more metallic "
-                         "rings 2.5×, metal-rich bodies 2.4×, white dwarfs 3.5×, anemones 26×")
-        self.assertTrue(C.kind_line("h").endswith(" · only 6,240 systems measured"))
-        self.assertNotIn("measured", C.kind_line("f"))   # 20,302: enough
-        self.assertEqual(B.KINDS, {c: C.kind_line(c) for c in B.CODES})
+        """The heading's short line (main stars, few systems said) and the fold's line (biology, what is above average
+        in the explorer's order)."""
+        self.assertEqual(C.main_line("d"), "main star F 38%, neutron stars 22%, A 18%")
+        self.assertEqual(C.main_line("h"), "main star Wolf-Rayets 38%, black holes 25%, O 13% · only 6,240 systems measured")
+        self.assertNotIn("measured", C.main_line("f"))   # 20,302: enough
+        self.assertEqual(C.kind_line("d"), "biology in 26% of systems (0.9×), 6.6 signals where there is life · more Earth-likes "
+                         "1.8×, terraformables 1.7×, water worlds 1.6×, high metal content 1.3×, metallic rings 1.8×")
+        self.assertEqual(C.kind_line("a"), "biology in 25% of systems (0.9×) · nothing above average")
+        self.assertEqual(C.kind_line("e"), "biology in 12% of systems (0.4×) · more metallic rings 2.5×, metal-rich bodies 2.4×, "
+                         "white dwarfs 3.5×, anemones 26×")
+        self.assertEqual(B.KINDS, {c: C.main_line(c) for c in B.CODES})
 
     def test_table(self):
         t = C.table()
         self.assertEqual([i[0] for i in t["items"]], list(C.KEYS))
         self.assertEqual(t["codes"]["h"]["main"][0], ["Wolf-Rayets", 38])
+        self.assertEqual(t["codes"]["c"]["line"], C.kind_line("c"))
         self.assertEqual((t["all"]["systems"], t["lift"]), (3151597, C.LIFT))
 
 

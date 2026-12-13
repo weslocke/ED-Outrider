@@ -317,6 +317,7 @@ class Server(unittest.TestCase):
     def test_your_figures_per_code(self):
         """Boxels nearby's own figures (2026-12-13): per mass code, body counts for the line and, in the table's keys,
         how many of your systems hold at least one, so a cell sets yours beside everyone's; and the table itself."""
+        self.assertEqual(self.state.boxel_nearby()["table"]["lift"], outrider.boxel_codes.LIFT)   # no position yet: the table still
         self.jump(0, REAL[0])   # Drojau TF-H c13-0: a c system with an HMC (terraformable, metallic ring) and an ELW
         sa, ts = REAL[0][0], ed_outrider.iso_ts(self.now - 500)
         scan = lambda bid, name, **kw: self.j.handle({"event": "Scan", "timestamp": ts, "ScanType": "Detailed", "SystemAddress": sa,

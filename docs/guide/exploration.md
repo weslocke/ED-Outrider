@@ -294,14 +294,14 @@ on the Nearby tab; one choice for both.
 - **Boxels nearby** lists the nearest boxels of each mass code in sectors you have been to, with each one's highest
   known number, what each kind tends to hold, and your own figures for it ("from your 852 d systems: 41% with
   biology…"). **Explore this boxel** keeps one.
-  - **What each kind tends to hold** is measured: about 3.15 million systems players fully scanned and reported on
-    EDDN, June to December 2026. Each line gives the main stars, the share of systems with biology, and what the kind
-    has 1.3× as often as the average or more ("d: … more Earth-likes 1.8×, terraformables 1.7×, water worlds
-    1.6×…").
-  - **What each mass code holds** (folded, at the end) is the whole table: biology, geology, Earth-likes, water and
-    ammonia worlds, high metal content, terraformables, metal-rich bodies, gas giants with life, ring types, black
-    holes, neutron stars, white dwarfs, Wolf-Rayets and anemones, per mass code. Bold is 1.3× the average or more,
-    dim half or less; hover a figure for your own share.
+  - **Each kind's heading** names its main stars, measured from about 3.15 million systems players fully scanned and
+    reported on EDDN, June to December 2026.
+  - **What each mass code holds** (folded, at the end; shown even with no boxel nearby to list) says what each kind
+    is good for: the share of systems with biology and what it has 1.3× as often as the average or more ("d: … more
+    Earth-likes 1.8×, terraformables 1.7×, water worlds 1.6×…"). Below, the whole table: biology, geology,
+    Earth-likes, water and ammonia worlds, high metal content, terraformables, metal-rich bodies, gas giants with
+    life, ring types, black holes, neutron stars, white dwarfs, Wolf-Rayets and anemones, per mass code. Bold is 1.3×
+    the average or more, dim half or less; hover a figure for your own share.
   - **In short:** c has the most systems with biology, d the most planets worth scanning (Earth-likes, water worlds,
     terraformables, high metal content) and the most species where there is life, e the most metallic rings, f and
     g the black holes, h the Wolf-Rayets. These are systems players visited, not the galaxy; black holes and
