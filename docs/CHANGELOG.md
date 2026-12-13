@@ -2,6 +2,14 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-13 · Spokes on the surface map's compass
+- **The ask (the author):** dim lines from the centre to the 0/90/180/270 marks, dimmer ones to the 45° marks.
+  `surfaceGrid` draws them turned with the map, each ending at its tick's inner end, in place of the crosshair fixed to
+  the screen (along your heading and across it: both together were twelve lines from the centre; the arrow still
+  shows your heading). Every map size; the overlay's radar keeps its crosshair.
+- **Tests:** page_smoke explorer ideas `grid` (the eight spokes, their dimness and ends with the heading east).
+- **Docs:** now.md (Heading, compass and zoom); the What's new draft.
+
 ## 2026-12-13 · Degrees on the surface map's compass
 - **The ask (the author):** the HUD's 0 looks like the map's north and 270 its west: does that hold, and can the map
   show degrees? It holds: Status.json's `Heading` is the HUD's figure, clockwise from the body's north, and the map

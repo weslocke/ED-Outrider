@@ -12052,17 +12052,22 @@ const releasePayloads = async () => {
               sightNearHtml(null), notable({sights: ["Lyceum"], notable: {}}).includes("📜")]; })()`);
     want.sights = ["📜 Lyceum", "https://edastro.com/gec/view/1", "Sights and Scenery", true, true, "", true];
     // the surface map's grid (2026-10-25): 24 rim ticks, the crosshair, quarter rings; E S W turned with the heading
-    got.grid = w.eval(`(() => { const calls = {lineTo: 0, arc: 0, text: []};
-      const g = {save() {}, restore() {}, setLineDash() {}, beginPath() {}, stroke() {}, moveTo() {},
-                 lineTo() { calls.lineTo++; }, arc() { calls.arc++; }, fillText(t, x, y) { calls.text.push([t, Math.round(x), Math.round(y)]); }};
+    got.grid = w.eval(`(() => { const calls = {lineTo: 0, arc: 0, text: [], spokes: []}; let from = null;
+      const g = {save() {}, restore() {}, setLineDash() {}, beginPath() {}, stroke() {}, moveTo(x, y) { from = [x, y]; },
+                 lineTo(x, y) { calls.lineTo++; if (from[0] === 200 && from[1] === 200) calls.spokes.push([g.globalAlpha, Math.round(x), Math.round(y)]); },
+                 arc() { calls.arc++; }, fillText(t, x, y) { calls.text.push([t, Math.round(x), Math.round(y)]); }};
       surfaceGrid(g, {c: 200, rimR: 186, north: -Math.PI / 2, S: 400}, surfColours(), false);   // heading east: north on the left
-      const wide = calls.text; calls.text = [];
+      const wide = calls.text, spokes = calls.spokes; calls.text = [];
       surfaceGrid(g, {c: 94, rimR: SURF_DEG_MIN_R - 1, north: 0, S: 188}, surfColours(), false);   // too narrow for the degrees
-      return [calls.lineTo, calls.arc, wide, calls.text.map(t => t[0])]; })()`);
+      return [calls.lineTo, calls.arc, wide, calls.text.map(t => t[0]), spokes]; })()`);
     // heading east: east is up, west down; the degrees every 30° between the letters (2026-12-13), 30 up and left of the
     // top as on the HUD's compass
-    want.grid = [52, 4, [["E", 200, 36], ["S", 364, 200], ["W", 200, 364], ["30", 58, 118], ["60", 118, 58], ["120", 282, 58],
-                         ["150", 342, 118], ["210", 342, 282], ["240", 282, 342], ["300", 118, 342], ["330", 58, 282]], ["E", "S", "W"]];
+    want.grid = [64, 4, [["E", 200, 36], ["S", 364, 200], ["W", 200, 364], ["30", 58, 118], ["60", 118, 58], ["120", 282, 58],
+                         ["150", 342, 118], ["210", 342, 282], ["240", 282, 342], ["300", 118, 342], ["330", 58, 282]], ["E", "S", "W"],
+                 // the spokes from you (2026-12-13), turned with the map: fainter to the 45° marks (NE up left, SE up right
+                 // ...), then N E S W (N left, E up), each to its tick's inner end
+                 [[0.18, 73, 73], [0.18, 327, 73], [0.18, 327, 327], [0.18, 73, 327],
+                  [0.4, 25, 200], [0.4, 200, 25], [0.4, 375, 200], [0.4, 200, 375]]];
     // Screenshots (2026-10-25): the section's status line, the medium/small ticks filling their sizes, Here's 📷
     got.shots = w.eval(`(() => { const k = data.screenshots;
       data.screenshots = {on: false, why: "off (Settings -> Screenshots)", pictures: "/p", folder: "/p/Converted", queued: 0,

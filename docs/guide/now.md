@@ -241,9 +241,9 @@ A faint line under the markers is **your trail** on this body this visit: drivin
 - **Heading-up:** the way you face is the top, you are the arrow in the middle, N on the rim is north. It zooms to fit
   everything within 3 km, never narrower than 500 m, with a scale bar.
 - **The compass grid** turns with you: ticks on the rim every 15° (longest at N, E, S and W, with their letters), the
-  degrees every 30° between the letters on a map wide enough for them, a crosshair along your heading and quarter
-  rings, to read a bearing at a glance. The degrees are the game's own: 0 is north and they go clockwise, as on the
-  HUD's compass, so the figure at the top of the map is the heading the HUD shows.
+  degrees every 30° between the letters on a map wide enough for them, dim lines from you to N, E, S and W (dimmer to
+  the 45° marks) and quarter rings, to read a bearing at a glance. The degrees are the game's own: 0 is north and they
+  go clockwise, as on the HUD's compass, so the figure at the top of the map is the heading the HUD shows.
 - **Zoom:** the slider on top of the legend zooms by hand, from 100 m across (right) out to everything on this body
   (left: every site, rig, sample, pin and the path you have flown and walked here, plus 10 km; at most 500 km). It
   switches **Auto** off; the map then stays at that zoom, showing whatever fits in it (past the 3 km too).

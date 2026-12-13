@@ -2298,17 +2298,27 @@ const surfColours = () => { const cs = getComputedStyle(document.documentElement
   return {line: v("--line") || "#262c35", muted: v("--muted") || "#7d8794", text: v("--text") || "#d8dde4", accent: v("--accent") || "#ff8c1a",
           info: v("--info") || "#6aa8ff", bad: v("--bad") || "#e05d5d", good: v("--good") || "#5cc98a", panel: v("--panel") || "#161a20",
           warn: v("--warn") || "#e3b341"}; };
-// the map's grid (the author, 2026-10-25, after a HUD's tracker): faint quarter rings, a crosshair along your heading and
-// across it, compass ticks on the rim every 15° (longer every 45°, longest at N E S W) and E S W inside it, all turned
-// with the heading-up map, and on a wide map the degrees every 30° between them; N keeps its own chevron (drawSurface).
-// outrider.overlay.radar_grid is the overlay's twin, without the degrees (the game's HUD shows them right there)
+// the map's grid (the author, 2026-10-25, after a HUD's tracker): faint quarter rings, spokes from you to N E S W and
+// fainter to the 45° marks (2026-12-13: they replaced a crosshair along your heading and across it), compass ticks on
+// the rim every 15° (longer every 45°, longest at N E S W) and E S W inside it, all turned with the heading-up map, and
+// on a wide map the degrees every 30° between them; N keeps its own chevron (drawSurface). outrider.overlay.radar_grid
+// is the overlay's twin, with its crosshair still and without the degrees (the game's HUD shows them right there)
 function surfaceGrid(g, L, C, small) {
   const c = L.c, R = L.rimR;
   g.save(); g.strokeStyle = C.line; g.lineWidth = 1; g.globalAlpha = 0.6;
   g.setLineDash([1, 5]);
   for (const k of [0.25, 0.75]) { g.beginPath(); g.arc(c, c, R * k, 0, 2 * Math.PI); g.stroke(); }
-  g.setLineDash([]); g.globalAlpha = 0.35;
-  g.beginPath(); g.moveTo(c - R, c); g.lineTo(c + R, c); g.moveTo(c, c - R); g.lineTo(c, c + R); g.stroke();
+  g.setLineDash([]);
+  // spokes from you to the rim's ticks, turned with the map (the author, 2026-12-13, in place of a crosshair fixed to the
+  // screen): dim to N E S W, dimmer to the 45° marks; each ends at its tick's inner end
+  for (const [degs, alpha] of [[[45, 135, 225, 315], 0.18], [[0, 90, 180, 270], 0.4]]) {
+    g.globalAlpha = alpha; g.beginPath();
+    for (const deg of degs) {
+      const a = L.north + deg * Math.PI / 180, r = R - (deg % 90 === 0 ? (small ? 7 : 11) : (small ? 5 : 7));
+      g.moveTo(c, c); g.lineTo(c + Math.sin(a) * r, c - Math.cos(a) * r);
+    }
+    g.stroke();
+  }
   g.globalAlpha = 0.9; g.strokeStyle = C.muted;
   for (let deg = 0; deg < 360; deg += 15) {
     const a = L.north + deg * Math.PI / 180, len = deg % 90 === 0 ? (small ? 7 : 11) : deg % 45 === 0 ? (small ? 5 : 7) : (small ? 2 : 4);
