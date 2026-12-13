@@ -14451,6 +14451,21 @@ class State:
         check.knows = knows
         return check
 
+    def geo_pic_check(self):
+        """A test (a codex entry id) -> whether your codex folders hold a picture of that geology formation (Here's 📷
+        beside a "Water Ice Geyser" logged on the body, the author 2026-12-13: own_pic_check covers plants only), filed
+        as a shot of it is (Geology/<group>/<name>: geo_codex.json's); always False without the folders, for an entry
+        the list does not have, or for one off the surface (the Phenomena list's: never filed under Geology)."""
+        S, root = outrider.screenshots, self.shots_folders()[1]
+        have = self.codex_folders()
+        geo = {e["id"]: e for e in self.geo_codex() if (e.get("list") or ("geo" if e.get("kind") == "Geology" else "phen")) == "geo"}
+
+        def check(entry_id):
+            e = geo.get(entry_id) if have else None
+            folder = e and S.codex_dir(root, {"kind": "geo", "group": e.get("group"), "entry": e.get("name")})
+            return bool(folder) and os.path.normcase(folder) in have
+        return check
+
     @staticmethod
     def bio_species_lookup(R):
         """(species id or None, variant codex code or None, the name logged) -> (the rules' species (merged) or None,
@@ -14893,6 +14908,7 @@ class State:
                WHERE f.system = ?""", (id64,))}
         organics = {}
         own_pic = self.own_pic_check()   # Here's 📷: a picture of that species' colour in your codex folders
+        geo_pic = self.geo_pic_check()   # and of a geology formation
         codes = {(r["body_id"], r["species"]): r["variant"] for r in self.db.execute(
             "SELECT body_id, species, variant FROM bio_spots WHERE system=? AND variant IS NOT NULL ORDER BY ts", (id64,))}
         logged_en = {}   # {body_id: {genus: the variant in English}}: what the codex marks compare (round 10 B3)
@@ -14938,6 +14954,8 @@ class State:
             if row["entry_id"]:   # a plant's entry ("Stratum Paleas - Lime"): 📷 when your codex folders have it
                 row["own_pic"] = own_pic(None, r["code"], r["name"])
                 row["code"] = r["code"]   # S20: the picture on hover asks by it
+            elif geo_pic(r["entry_id"]):   # a formation's ("Water Ice Geyser"): 📷 too (the author, 2026-12-13)
+                row["own_pic"] = True
             codex.setdefault(r["body_id"], []).append(row)
         odyssey = True
         star_row = self.db.execute("SELECT star_class FROM jumps WHERE id64=? ORDER BY ts DESC LIMIT 1", (id64,)).fetchone()

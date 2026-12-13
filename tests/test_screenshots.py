@@ -837,6 +837,25 @@ class Server(unittest.TestCase):
         self.assertEqual(([o["own_pic"] for o in b["organics"]], [c.get("own_pic") for c in b["codex"] if c["entry_id"]]), ([True], [True]))
         self.assertEqual([c.get("own_pic") for c in b["codex"] if not c["entry_id"]], [None] * len([c for c in b["codex"] if not c["entry_id"]]))
 
+    def test_here_marks_a_geology_formation_you_have_a_picture_of(self):
+        """The author, 2026-12-13: shots of a Water Ice Geyser and a Water Ice Fumarole were filed under Geology, the
+        checklist showed them, and Here's codex lines on the body had no 📷 (only a plant's entry was checked). By the
+        entry id, so the game's language does not matter; another formation's folder does not count. (The sample
+        journals log the Water Ice Geyser on this body already.)"""
+        self.j.handle({"event": "CodexEntry", "timestamp": self.at(5), "EntryID": 1400158, "Name": "$Codex_Ent_IceFumarole_WaterGeysers_Name;",
+                       "Name_Localised": "Wassereisfumarole", "Category": "$Codex_Category_Biology;",
+                       "SubCategory": "$Codex_SubCategory_Geology_and_Anomalies;", "SubCategory_Localised": "Geologie und Anomalien",
+                       "System": "Sys", "SystemAddress": 9, "BodyID": 6, "Latitude": 0.0, "Longitude": 0.003})
+        marks = lambda: {c["name"]: c.get("own_pic") for c in next(b for b in self.st.system_detail(9)["bodies"] if b["name"] == "2 a")["codex"]
+                         if c["name"] in ("Water Ice Geyser", "Wassereisfumarole")}
+        self.assertEqual(marks(), {"Water Ice Geyser": None, "Wassereisfumarole": None})
+        for n, (group, name) in enumerate((("Geyser", "Water Ice Geyser"), ("Fumarole", "Water Ice Fumarole"))):
+            folder = os.path.join(self.out, "Geology", group, name)
+            os.makedirs(folder)
+            Image.new("RGB", (10, 10)).save(os.path.join(folder, "a.png"))
+            self.st._codex_folders = None   # the walk is kept a few seconds
+            self.assertEqual(marks(), {"Water Ice Geyser": True, "Wassereisfumarole": True if n else None})
+
     def test_here_marks_a_composition_scan_in_any_language(self):
         """Review 2026-10-26: a composition scan's codex line got its 📷 only in an English game (its name and subcategory
         were matched); the entry's own code (codex.code) says the species and colour in any language."""

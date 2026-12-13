@@ -2,6 +2,14 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-13 · Fix: Here's 📷 beside a geology formation
+- **The bug (the author):** shots of a Water Ice Geyser and a Water Ice Fumarole were filed under Geology and the
+  checklist showed them, but Here's codex lines on the body had no 📷: `system_detail` asked `own_pic_check` for a
+  plant's entry only. `State.geo_pic_check` (by the entry id, so any game language: geo_codex.json's group and name,
+  the folder a shot of it is filed in; the surface list only) marks a formation's row; the page already draws its 📷.
+- **Tests:** test_screenshots `test_here_marks_a_geology_formation_you_have_a_picture_of`.
+- **Docs:** views.md (Here's 📷), AGENT_GUIDE, the page's legend line.
+
 ## 2026-12-13 · Spokes on the surface map's compass
 - **The ask (the author):** dim lines from the centre to the 0/90/180/270 marks, dimmer ones to the 45° marks.
   `surfaceGrid` draws them turned with the map, each ending at its tick's inner end, in place of the crosshair fixed to

@@ -6419,7 +6419,7 @@ const HERE_LEGEND = [
   [q => q(".ggg.sure"), gggIcon(true, ""), "green gas giant"],
   [q => q(".rec"), "🏆", "holds one of Your records (My firsts)"],
   [q => q(".shotmark"), "📷", "your screenshots of it (open the body)"],
-  [q => q(".sp .clcam"), "📷", "beside a species: a picture of that colour in your codex folders"],
+  [q => q(".sp .clcam"), "📷", "beside a species or a geology formation: a picture of it (that colour) in your codex folders"],
   [q => q(".nb.ELW"), `<span class="nb ELW">ELW</span>`, "Earth-like world"],
   [q => q(".nb.WW"), `<span class="nb WW">WW</span>`, "water world"],
   [q => q(".nb.AW"), `<span class="nb AW">AW</span>`, "ammonia world"],

@@ -398,7 +398,7 @@ made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-
   colour's word shows in that colour (Settings → Display can turn that off).
 - **📷** beside a species (sampled, being sampled, or logged with the composition scanner) says your codex folders
   already hold a picture of that colour (Settings → Screenshots, see [Screenshots](automation.md#-screenshots)), so
-  another shot is not needed.
+  another shot is not needed. A geology formation logged on the body ("Water Ice Geyser 📷 📖") gets it the same way.
 - **Pictures:** on a PC, a mouse over a species' name (one you sample, one finished, the likeliest guess) shows a
   picture of it, as in the [surface map](now.md#-the-surface-map)'s legend: one of your own at random, else Canonn's.
   The body's hover card gives way meanwhile. The body panel's Bio rows do the same.
