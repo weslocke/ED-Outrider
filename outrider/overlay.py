@@ -1387,7 +1387,9 @@ def bio_counting(b, species_min=0, codex=True):
     return dict(b, left=keep, skipped=len(b["left"]) - len(keep),
                 potential=potential,
                 genera=None if b.get("genera") is None else [g for g in b["genera"] if g in partial or g in names],
-                codex_new=any(u.get("codex_new") for u in keep), codex_galaxy=any(u.get("codex_galaxy") for u in keep))
+                # a genus the signals could be besides the guessed ones, new to your codex (maybe_*, 2026-12-13)
+                codex_new=any(u.get("codex_new") for u in keep) or bool(b.get("maybe_new")),
+                codex_galaxy=any(u.get("codex_galaxy") for u in keep) or bool(b.get("maybe_galaxy")))
 
 
 def plan_items(leaving, highlight, bio_min, codex=True, first=None, memo=PLAN_MEMO, skip=(), species_min=0):

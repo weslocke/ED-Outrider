@@ -2094,7 +2094,11 @@ Zafford asked to skip cheap species. `bio_min` judges a body by the sum of its s
 (`bio_species_min`, browser `bioSpeciesMinCfg`, 0 = off) leaves the species under it out first, so the body minimum
 judges what is left (page.js `bioCounting`, overlay.py `bio_counting`, the same rule; the server sends each species'
 value in `bio_pending[].left`, Left behind's `left`). Never skipped: a run under way, an unpriced species (unknown is
-not worthless), one new to your codex while codex finds count. A species not DSS'd yet is judged by its genus's guess
+not worthless), one new to your codex while codex finds count. Before the DSS, the genera the signals could be besides
+the guessed ones (`maybe_groups`: Here's options) mark the body too (`maybe_new` / `maybe_galaxy`, beside `left`, which
+keeps the guesses' values): one new to your codex keeps the body while codex finds count, whatever the minimums
+(the author, 2026-12-13: a one-signal body that could be a never-logged Fonticulua was "nothing worth staying for";
+the codex line still waits for a sure one). A species not DSS'd yet is judged by its genus's guess
 ("up to"). The sampling alerts ("only 2 small ones") already judged each species by itself against `bio_min`; with a
 species minimum they use it instead (`speciesLevel`), and off they stay as they were. Not per species: the arrival
 brief's "biology on A 1, up to …" and the approach card keep the body's whole guess. The species-complete line has

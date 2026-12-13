@@ -915,6 +915,29 @@ t("Left behind keeps codex finds (2026-12-12): under the per-species minimum and
     on: [[["1", 10500000, ["Fonticulua", "Tussock"]], ["2", 1000000, ["Bacterium"]]], 11500000],   // body 3: 1M, nothing new
     marks: ["✦", "✪"], off: [], offMark: "", shared: true});
 });
+t("a possible codex find before the DSS (2026-12-13): the leaving check and Left behind keep the body while codex finds count", () => {
+  // C 5's one signal: the likeliest Bacterium logged and cheap, the other genus it could be (Fonticulua) never logged:
+  // the server's maybe_new / maybe_galaxy, which the species minimum cannot drop
+  const out = JSON.parse(ev(`(() => { const keep = [bioSpeciesMinCfg, bioMinCfg, codexNewCounts], o = {};
+    try {
+      bioMinCfg = 10000000; bioSpeciesMinCfg = 2000000;
+      const pend = {body: "C 5", signals: 1, genera: null, partial: {}, potential: 1000000, codex_new: true, codex_galaxy: true,
+                    maybe_new: true, maybe_galaxy: true, codex_names: ["Fonticulua Campestris - Mauve"],
+                    left: [{genus: "Bacterium", value: 1000000, codex_new: false, codex_galaxy: false}]};
+      const leaving = {bio_pending: [pend], unmapped: []};
+      codexNewCounts = () => true;
+      const c = bioCounting(pend);
+      o.counted = [c.left.length, c.codex_new, c.codex_galaxy];
+      o.worth = worthLeavingFor(leaving).bio_pending.map(b => b.body);
+      const row = {maps: [], bio: [{body: "C 5", genera: null, value: 1000000, codex_new: true, codex_galaxy: true, maybe_new: true,
+                                    maybe_galaxy: true, left: [{genus: "Bacterium", value: 1000000}]}]};
+      o.left = leftWorth(row).bio.map(b => [b.body, b.codex_galaxy]);
+      codexNewCounts = () => false;
+      o.off = [worthLeavingFor(leaving).bio_pending.length, leftWorth(row).bio.length];
+      return JSON.stringify(o);
+    } finally { [bioSpeciesMinCfg, bioMinCfg, codexNewCounts] = keep; } })()`));
+  assert.deepStrictEqual(out, {counted: [0, true, true], worth: ["C 5"], left: [["C 5", true]], off: [0, 0]});
+});
 t("round 13 C, #9, D, E: a run keeps its share, an unpriced body stays unknown, codex-new is not small, small ones that add up", () => {
   const out = JSON.parse(ev(`(() => { const was = [bioSpeciesMinCfg, bioMinCfg], o = {};
     // an Osseus run under way (8M of the server's 9M) and a cheap Bacterium

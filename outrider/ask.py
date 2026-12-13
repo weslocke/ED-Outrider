@@ -470,7 +470,7 @@ def species_worth(b, species_min, codex=True):
         return b
     keep = [s for s in b["species"] if s.get("up_to") is None or s["up_to"] >= species_min or (codex and s.get("new_to_codex"))]
     return dict(b, species=keep, up_to=sum(s.get("up_to") or 0 for s in keep),
-                new_to_codex=any(s.get("new_to_codex") for s in keep))
+                new_to_codex=any(s.get("new_to_codex") for s in keep) or bool(b.get("maybe_new_to_codex")))
 
 
 async def fixed_answer(command, get, rows=10, text="", limits=None):

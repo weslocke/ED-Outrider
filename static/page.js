@@ -1316,7 +1316,8 @@ function bioCounting(b) {
           potential: rest > 0 ? rest : known.length ? known.reduce((n, u) => n + u.value, 0)
             : keep.length || (b.potential == null && !cut) ? null : 0,
           genera: b.genera == null ? b.genera : b.genera.filter(g => g in partial || names.has(g)),
-          codex_new: keep.some(u => u.codex_new), codex_galaxy: keep.some(u => u.codex_galaxy)};
+          // a genus the signals could be besides the guessed ones, new to your codex (the server's maybe_*, 2026-12-13)
+          codex_new: keep.some(u => u.codex_new) || !!b.maybe_new, codex_galaxy: keep.some(u => u.codex_galaxy) || !!b.maybe_galaxy};
 }
 function worthLeavingFor(l) {
   // The server lists everything unfinished; the page applies your exobiology threshold:
@@ -7375,7 +7376,7 @@ function leftWorth(r) {
   // the leaving warnings judge it (the author, 2026-12-12: the list dropped them; /api/left's codex_new, codex_galaxy)
   const min = bioSpeciesMinNow(), cx = codexNewCounts(), isNew = u => cx && !!(u.codex_new || u.codex_galaxy);
   const counted = r.bio.map(b => !min || !Array.isArray(b.left) ? b : (k => ({...b, left: k, value: k.reduce((n, u) => n + (u.value || 0), 0),
-    codex_new: k.some(u => u.codex_new), codex_galaxy: k.some(u => u.codex_galaxy),
+    codex_new: k.some(u => u.codex_new) || !!b.maybe_new, codex_galaxy: k.some(u => u.codex_galaxy) || !!b.maybe_galaxy,
     genera: b.genera == null || (b.started || []).length ? b.genera : b.genera.filter(g => k.some(u => u.genus === g))}))(b.left.filter(u => u.value == null || u.value >= min || isNew(u))));
   const maps = r.maps.filter(m => m.increment >= hlLevel("body")),
     bio = counted.filter(b => (min && (b.started || []).length) || b.value >= bioMinNow() || isNew(b));

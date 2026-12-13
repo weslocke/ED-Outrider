@@ -8322,6 +8322,14 @@ def bio_guess_seen(r, star, genera, ctx, seen):
     return (sum(g.get("value") or 0 for g in groups) or None), groups
 
 
+def maybe_groups(groups, possible):
+    """The genera a body without a DSS could have besides the guessed ones (`groups`, as many as its signals): the rest
+    of `possible` (every genus the rules allow, as Here's options list them), the guesses being no likelier when values
+    tie. For the codex marks a DSS would settle (the leaving summary's and Left behind's maybe_new / maybe_galaxy)."""
+    guessed = {g["genus"] for g in groups}
+    return [g for g in possible if g["genus"] not in guessed]
+
+
 def bio_options(r, star=None, ctx=None, known=(), mark=None, fix=None):
     """Before the DSS, when a body has fewer signals than genera the rules allow, which genus it is cannot
     be told: {low, high, genera} -- every possible genus (most valuable first) and the range the signals
@@ -13708,11 +13716,18 @@ class State:
                 # the runs under way at their species (as the leaving summary prices them), named
                 runs = with_codex_species(bio_guess(rec, stars.get(id64), sorted(part), ctx)[1], part) if part else []
                 more = [f"{n_left} more signal{'' if n_left == 1 else 's'}"] if part and n_left else []
+                # the other genera the signals could be, as the leaving summary's maybe_new / maybe_galaxy (2026-12-13)
+                maybe = maybe_groups(groups, with_codex_species(
+                    [g for g in bio_guess(dict(rec, bio=None), stars.get(id64), None, ctx)[1] if g["genus"] not in done_set | set(part)],
+                    seen.get(bid))) if n_left else []
+                mb = body_cx([cx(g) for g in maybe])
                 bio.append({"body": short_name(c["name"], bs[bid]["name"]), "genera": (sorted(part) + more) if part else None,
                             "signals": n_left, "value": sum((g.get("value") or 0) for g in groups + runs),
                             # per species, for the per-species minimum (issue #31): the runs under way always count
                             "left": (items := [{"genus": g.get("genus"), "value": g.get("value"), **cx(g)} for g in groups]),
-                            **body_cx(items), "started": sorted(part)})
+                            "codex_new": body_cx(items)["codex_new"] or mb["codex_new"],
+                            "codex_galaxy": body_cx(items)["codex_galaxy"] or mb["codex_galaxy"],
+                            "maybe_new": mb["codex_new"], "maybe_galaxy": mb["codex_galaxy"], "started": sorted(part)})
             judge = None
             for bid, r in bs.items():
                 rec = recs[bid]
@@ -14764,10 +14779,17 @@ class State:
                 groups = with_codex_species(groups, seen_codex.get(bid))   # a composition scan's species, exactly
                 possible = with_codex_species(possible, seen_codex.get(bid))
                 val = sum((g.get("value") or 0) for g in groups) or None
+                # the genera the signals could be besides the guessed ones (Here lists them as options): one new to your
+                # codex keeps the body while codex finds count, a DSS settling it (the author, 2026-12-13: C 5's one
+                # signal was Bacterium or a never-logged Fonticulua Campestris - Mauve, and "nothing worth staying for")
+                maybe = maybe_groups(groups, possible) if n_left else []
+                mb_new, mb_gal = codex_new(bid, maybe), codex_galaxy(bid, maybe)
+                gal = codex_galaxy(bid, groups) or mb_gal
                 bio_pending.append({"body": name_of(bid), "signals": n_left, "genera": None, "partial": partial, "potential": val,
                                     "left": left_of(bid, groups, partial),
-                                    "codex_new": codex_new(bid, groups), "codex_galaxy": codex_galaxy(bid, groups),
-                                    "codex_names": codex_names(bid, groups, known_all if codex_galaxy(bid, groups) else known_codex),
+                                    "codex_new": codex_new(bid, groups) or mb_new, "codex_galaxy": gal,
+                                    "maybe_new": mb_new, "maybe_galaxy": mb_gal,
+                                    "codex_names": codex_names(bid, groups + maybe, known_all if gal else known_codex),
                                     **codex_said(bid, groups, possible), "dist_ls": rec.get("dist_ls"), **place(bid), **extra(bid, rec)})
             elif left or partial:
                 left_val, left_groups = bio_guess(rec, star, sorted(left), ctx) if left else (None, [])

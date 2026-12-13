@@ -2,6 +2,20 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-13 · Fix: a possible codex find before the DSS keeps the body
+- **The bug (the author):** "nothing worth staying for", while Here marked ✪ Mauve on C 5 and C 6: each had one signal,
+  Bacterium Vesicula (logged) or Fonticulua Campestris - Mauve (never logged) at the same value, and the leaving check
+  judged the guessed genus alone. Checked on a scratch database from the author's journals. `maybe_groups` gives the
+  other genera the rules allow (Here's options); the leaving summary and Left behind add `maybe_new` / `maybe_galaxy`
+  to a body without a DSS and count them in its `codex_new` / `codex_galaxy` and `codex_names` ("(if it is there)").
+  `left` and the potential keep the guesses alone, so values are unchanged; the four rules that recount the marks from
+  `left` (page.js `bioCounting`, `leftWorth`, overlay `bio_counting`, ask `species_worth` through tools'
+  `maybe_new_to_codex`) keep them. Region-new (✦) and never-logged (✪) both count (the author's choice), and only while
+  Codex finds count is on (its Settings line says so). The FSS's codex line still waits for a sure one.
+- **Tests:** test_state `test_a_possible_codex_find_before_the_dss_keeps_the_body` (the leaving summary, the overlay's
+  order on and off, Left behind, the voice's species_worth), page_unit (bioCounting, worthLeavingFor, leftWorth).
+- **Docs:** voice-and-alerts.md (Codex finds count), DESIGN_NOTES, the Settings line.
+
 ## 2026-12-13 · The geology table rebuilt from 40,330 EDDN entries
 - **The ask (the author):** can geology be predicted as species are, then: update the table with the EDDN scan, and
   check GeoPredictor for more, not taking it as gospel. The EDDN Validator's scan: every sender's geology codex entries

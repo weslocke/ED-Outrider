@@ -2691,6 +2691,45 @@ class BatchBState(unittest.TestCase):
         self.assertEqual(marks, {"Stratum": (True, True), "Bacterium": (False, False)})
         self.assertEqual(marks, {u["genus"]: (u["codex_new"], u["codex_galaxy"]) for u in left})   # the plan's own marks
 
+    def test_a_possible_codex_find_before_the_dss_keeps_the_body(self):
+        """The author, 2026-12-13: C 5's one signal was Bacterium Vesicula (logged) or Fonticulua Campestris - Mauve (never
+        logged), Here marked the Fonticulua ✪, and the leaving check said "nothing worth staying for": it judged the
+        likeliest genus alone. The other genera the signals could be now mark the body (maybe_new / maybe_galaxy), so
+        while codex finds count it stays worth a DSS: the leaving summary, the overlay's order, Left behind, the voice."""
+        region = outrider.bio.region_name(0, 0, 0)
+        if not region:
+            self.skipTest("no bio_rules.json")
+        self.planet("2026-01-01T00:01:00Z", 1, 4, "A 4", Landable=True, PlanetClass="Rocky body", MassEM=0.2)
+        self.j.handle({"event": "FSSBodySignals", "timestamp": "2026-01-01T00:02:00Z", "SystemAddress": 1, "BodyName": "S1 A 4",
+                       "BodyID": 4, "Signals": [{"Type": ed_outrider.BIO, "Count": 1}]})
+        self.db.execute("INSERT INTO codex (ts, entry_id, name, region) VALUES ('t', 1, 'Stratum Tectonicas - Teal', ?)", (region,))
+        self.db.execute("INSERT OR REPLACE INTO own_systems (id64, name, body_count, all_found) VALUES (1, 'S1', 1, 1)")
+        self.db.commit()
+        # the likeliest (Stratum) logged in its colour; the other genus the one signal could be (Concha) never logged
+        cands = [dict(self.CANDS[0], variants=["Stratum Tectonicas - Teal"]), dict(self.CANDS[1], variants=["Concha Biconcavis - Red"])]
+        with unittest.mock.patch.object(outrider.bio, "predict", return_value=cands):
+            [pend] = self.state.leaving_summary(1)["bio_pending"]
+            self.assertEqual([u["genus"] for u in pend["left"]], ["Stratum"])   # the guess and its value: unchanged
+            self.assertEqual((pend["codex_new"], pend["codex_galaxy"], pend["maybe_new"], pend["maybe_galaxy"], pend["codex_names"]),
+                             (True, True, True, True, ["Concha Biconcavis - Red"]))
+            leaving = self.state.leaving_summary(1)
+        # the overlay's order (page.js worthLeavingFor's twin): kept over a bio minimum it does not reach, with the
+        # species minimum leaving the logged Stratum out; dropped once codex finds do not count
+        plan = lambda codex: [i["body"] for i in outrider.overlay.plan_items(leaving, 10**9, 10**9, codex=codex, species_min=10**9)]  # noqa: E731
+        self.assertEqual((plan(True), plan(False)), (["A 4"], []))
+        counted = outrider.overlay.bio_counting(pend, 10**9)
+        self.assertEqual((counted["left"], counted["codex_new"], counted["codex_galaxy"]), ([], True, True))
+        # Left behind (from another system) and the voice's answer
+        self.jump("2026-01-01T00:04:00Z", 2, 5)
+        self.db.commit()
+        with unittest.mock.patch.object(outrider.bio, "predict", return_value=cands):
+            [b] = self.state.left_behind(100)["systems"][0]["bio"]
+        self.assertEqual((b["maybe_new"], b["maybe_galaxy"], b["codex_new"], b["codex_galaxy"]), (True, True, True, True))
+        import outrider.ask as ask
+        kept = ask.species_worth({"body": "A 4", "up_to": 1, "species": [{"genus": "Stratum", "up_to": 1}],
+                                           "maybe_new_to_codex": True}, 10**9)
+        self.assertEqual((kept["species"], kept["new_to_codex"]), ([], True))
+
     def test_codex_marks_before_the_dss(self):
         """The author, 2026-10-24: the leaving line's ✪ counted a possible species new to the codex while the table and the
         hover, listing the possible genera before the DSS, marked none (bio_options carried no codex fields); the line's
