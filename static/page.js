@@ -11203,6 +11203,17 @@ function drawHwyAuto() {
   hEl("hwyAutoTestMsg").textContent = hwyRun ? hwyRun.msg : "";
   drawAtSet();   // Settings -> Auto-target's steps and its test follow the same run
 }
+// every place a 🎯 of this page's run shows its countdown: the line, the carrier's, the tiles' line, the boxel's, Plot
+// Route's list and S31's (a bookmark, the next stop, Nearby, Nearest, a find)
+function hwyRunRedraw(r) {
+  drawHwyAuto(); renderHwyLine(); renderCarrier(); renderTilesLine(); drawBoxel();
+  if (view === "hwy") renderHwy();
+  if (r && String(r.key || "").startsWith("system:")) renderSysAims();
+}
+// the run's end: those places drawn again, once this render is over (the author, 2026-12-13: the boxel's row said
+// "targeting…" after the run was done, and after a co-pilot run superseded it, as render redraws the boxel's list only
+// for a new pin or records)
+const hwyRunEnded = r => setTimeout(() => hwyRunRedraw(r), 0);
 // the outcome of this page's run comes back in the payload (every render: the line's button follows it too)
 function hwyRunTrack() {
   const r = hwyRun, t = data && data.autotarget && data.autotarget.test;
@@ -11212,7 +11223,7 @@ function hwyRunTrack() {
   // a restart (another run_id) too: its seq starts at 1 again (complete review 2026-10-30)
   if ((t && typeof r.seq === "number" && t.seq > r.seq) || (r.run && data && data.run_id && data.run_id !== r.run) ||
       (!t && r.at && Date.now() - r.at > ((r.n || 0) + 120) * 1000)) {
-    r.done = true; r.msg = `${w0}: no result (Outrider restarted, or another device started a run)`; return;
+    r.done = true; r.msg = `${w0}: no result (Outrider restarted, or another device started a run)`; hwyRunEnded(r); return;
   }
   // the game did not come to the front (S74): the server counts down after all, saying why; the page follows it
   if (t && t.seq === r.seq && t.state === "counting" && t.note && !r.note && r.tick) {
@@ -11223,6 +11234,7 @@ function hwyRunTrack() {
   const w = r.kind === "test" ? "test" : "target next";
   r.msg = t.state === "done" ? `${w} done: ${t.why === "already the target" ? `${t.system} was already the target` : `targeted ${t.system}`}`
     : `${w} failed: ${t.why || "?"}`;
+  hwyRunEnded(r);
 }
 // start a run: "test now" (kind test) or Target next / Retry (kind next), then count down to it on the page; a test
 // with `aim` (Settings -> Auto-target's typed system) runs as a 🎯 on it, reported as the test
@@ -11242,9 +11254,7 @@ async function hwyAutoStart(kind, aim = null) {
     if (mine.done || mine !== hwyRun) return;
     mine.msg = mine.n > 0 ? `${mine.note ? `${mine.note} ·` : "click into the game:"} targeting ${j.system} in ${mine.n} s${j.dry_run ? " (dry run)" : ""}`
       : mine.front && !mine.note ? `bringing the game to the front: targeting ${j.system}…` : `targeting ${j.system}…`;
-    drawHwyAuto(); renderHwyLine(); renderCarrier(); renderTilesLine(); drawBoxel();   // the carrier's and the boxel's 🎯 count down too
-    if (view === "hwy") renderHwy();   // the list's 🎯 counts down too
-    if (mine.key.startsWith("system:")) renderSysAims();   // S31's 🎯 (a bookmark, the next stop, Nearby, Nearest, a find)
+    hwyRunRedraw(mine);
     if (mine.n > 0) { mine.n--; mine.timer = setTimeout(tick, 1000); }
   };
   tick();

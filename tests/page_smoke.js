@@ -8661,6 +8661,44 @@ const releasePayloads = async () => {
     console.log(good ? "OK" : "FAIL", "| nearby 🎯 |", good ? "🎯 by the row's id64, none on your own row or where auto-target cannot work; it targets without opening or copying, the tablet's sheet offers it" : JSON.stringify({got, want}), errors.slice(before));
     await releasePayloads();
   }
+  // a run's end redraws every 🎯 it counted down on (the author, 2026-12-13: the boxel's row said "targeting…" after the
+  // run was done, and after a co-pilot run superseded it: render redraws the boxel's list only for a new pin or records)
+  aim_end: { if (skip("aim_end")) break aim_end;
+    holdPayloads();
+    const w = dom.window, before = errors.length, realFetch = w.fetch;
+    w.fetch = (u, o) => /api\/highway\/target/.test(String(u))
+      ? Promise.resolve({ok: true, status: 200, json: async () => ({seq: 7, in: 0, system: "X", dry_run: false, kind: "next"})}) : realFetch(u, o);
+    w.eval(`(() => { window.__k = {pc: data.game_pc, at: data.autotarget, view, db: drawBoxel};
+      data.game_pc = true; data.autotarget = Object.assign({}, data.autotarget, {available: true, missing: [], test: {seq: 6, state: "done"}}); hwyRun = null;
+      view = "near"; render();
+      const other = data.systems.find(s => sysId(s) !== posId()); window.__id = other.id;
+      document.querySelector('#rows tr[data-id="' + other.id + '"] [data-aim]').click(); })()`);
+    await settle(300);
+    const lab = () => w.eval(`(() => { const b = document.querySelector('#rows tr[data-id="' + window.__id + '"] [data-aim]'); return b ? b.textContent + "|" + b.disabled : "none"; })()`);
+    const got = {};
+    // the boxel's list counted: drawn on each tick of the countdown, and again once the run is done (or superseded)
+    const ends = [];
+    for (const [k, test] of [["done", {seq: 7, state: "done", system: "X"}], ["superseded", {seq: 8, state: "counting"}]]) {
+      if (k === "superseded") { w.fetch = (u, o) => /api\/highway\/target/.test(String(u))
+        ? Promise.resolve({ok: true, status: 200, json: async () => ({seq: 7, in: 0, system: "X", dry_run: false, kind: "next"})}) : realFetch(u, o);
+        w.eval(`data.autotarget = Object.assign({}, data.autotarget, {test: {seq: 6, state: "done"}}); render();
+          document.querySelector('#rows tr[data-id="' + window.__id + '"] [data-aim]').click()`); await settle(300); }
+      got[k + "Before"] = lab();
+      w.eval(`window.__boxels = 0; drawBoxel = () => { window.__boxels++; }`);
+      w.eval(`data.autotarget = Object.assign({}, data.autotarget, {test: ${JSON.stringify(test)}}); render()`);
+      await settle(100);
+      ends.push([k, w.eval("window.__boxels") > 0, lab().endsWith("|false")]);
+      w.eval(`drawBoxel = window.__k.db`);
+    }
+    got.ends = ends;
+    w.fetch = realFetch;
+    w.eval(`(() => { const k = window.__k; drawBoxel = k.db; data.game_pc = k.pc; data.autotarget = k.at; hwyRun = null; view = k.view; render(); })()`);
+    const want = {doneBefore: "targeting…|true", supersededBefore: "targeting…|true", ends: [["done", true, true], ["superseded", true, true]]};
+    const good = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
+    allOk = allOk && good;
+    console.log(good ? "OK" : "FAIL", "| 🎯 run's end |", good ? "a done or superseded run redraws the boxel's 🎯 and the rest" : JSON.stringify({got, want}), errors.slice(before));
+    await releasePayloads();
+  }
   // Nearby's Around and filters (2026-10-14, the ideas of Rainmangames' PR #8): the Around select (saved on the server:
   // its POSTs stubbed here), the strip naming the centre (its name copies; ↻ refresh, ✕ back to you), Dist from there with
   // a From you column and Jumps from you, the Where tile's "around"; a centre that names nothing says why; Spansh's cut

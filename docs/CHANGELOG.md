@@ -2,6 +2,14 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-13 · Fix: a boxel row's 🎯 stuck on "targeting…" after the run
+- **The bug (the author):** 🎯 on a boxel row targeted the system, but the row kept saying "targeting…", and still did
+  after a co-pilot run targeted another. The countdown's ticks redrew every 🎯 (the boxel's list among them), but the
+  run's end, seen in a render, did not, and render redraws the boxel's list only for a new pin or records.
+  `hwyRunRedraw` is the one list of places, used by the ticks and, through `hwyRunEnded` after the render, by a run
+  that ends (done, failed, or superseded by another run).
+- **Tests:** page_smoke `aim_end` (the boxel's list redrawn when the run is done, and when a newer run supersedes it).
+
 ## 2026-12-13 · Fix: Here's 📷 beside a geology formation
 - **The bug (the author):** shots of a Water Ice Geyser and a Water Ice Fumarole were filed under Geology and the
   checklist showed them, but Here's codex lines on the body had no 📷: `system_detail` asked `own_pic_check` for a
