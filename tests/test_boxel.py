@@ -8,7 +8,8 @@ import types
 import unittest
 
 from support import ed_outrider  # noqa: F401  (puts the repository root on sys.path)
-import outrider.boxel as B  # noqa: E402
+import outrider.boxel as B
+import outrider.boxel_codes  # noqa: E402
 
 # (id64, name, x, y, z) as the journals have them
 REAL = [(76873176434, "Drojau TF-H c13-0", -4179.0625, -64.25, 3339.21875),
@@ -312,6 +313,33 @@ class Server(unittest.TestCase):
                 return [(await c.get(u)).status for u in ("/api/boxel/sector?mc=a", "/api/boxel/sector?layer=-1",
                                                           "/api/boxel/sector?mc=d&layer=5", "/api/boxel/sector")]
         self.assertEqual(asyncio.run(go()), [400, 400, 200, 200])
+
+    def test_your_figures_per_code(self):
+        """Boxels nearby's own figures (2026-12-13): per mass code, body counts for the line and, in the table's keys,
+        how many of your systems hold at least one, so a cell sets yours beside everyone's; and the table itself."""
+        self.jump(0, REAL[0])   # Drojau TF-H c13-0: a c system with an HMC (terraformable, metallic ring) and an ELW
+        sa, ts = REAL[0][0], ed_outrider.iso_ts(self.now - 500)
+        scan = lambda bid, name, **kw: self.j.handle({"event": "Scan", "timestamp": ts, "ScanType": "Detailed", "SystemAddress": sa,
+                                                     "StarSystem": REAL[0][1], "BodyID": bid, "BodyName": f"{REAL[0][1]} {name}",
+                                                     "DistanceFromArrivalLS": 100.0 + bid, **kw})
+        scan(1, "A", StarType="DA", DistanceFromArrivalLS=0.0)
+        scan(2, "1", PlanetClass="High metal content body", TerraformState="Terraformable",
+             Rings=[{"Name": f"{REAL[0][1]} 1 A Ring", "RingClass": "eRingClass_Metalic", "MassMT": 1, "InnerRad": 1, "OuterRad": 2}])
+        scan(3, "2", PlanetClass="Earthlike body", TerraformState="")
+        scan(4, "3", PlanetClass="High metal content body")
+        self.j.handle({"event": "FSSBodySignals", "timestamp": ts, "SystemAddress": sa, "BodyID": 4, "BodyName": f"{REAL[0][1]} 3",
+                       "Signals": [{"Type": "$SAA_SignalType_Geological;", "Count": 2}]})
+        self.jump(10, REAL[1])  # Drojau TF-H c13-5: a second c system, nothing scanned
+        self.jump(20, REAL[2])  # Drojau AB-U d4-3: a d system
+        st = self.state.boxel_code_stats()
+        c = st["c"]
+        self.assertEqual((c["systems"], c["elw"], c["hmc"], c["terraformable"], c["ww"]), (2, 1, 2, 1, 0))
+        self.assertEqual({k: v for k, v in c["has"].items() if v}, {"elw": 1, "hmc": 1, "tf": 1, "ring_met": 1, "wd": 1, "geo": 1})
+        self.assertEqual(st["d"]["systems"], 1)
+        self.assertEqual(set(c["has"]) - set(outrider.boxel_codes.KEYS), set())   # every one a table row
+        t = self.state.boxel_nearby()["table"]
+        self.assertEqual(list(t["codes"]), list("abcdefgh"))
+        self.assertEqual(t["codes"]["d"]["values"]["elw"], 1.38)
 
     def test_pick_nearby_and_api(self):
         import asyncio

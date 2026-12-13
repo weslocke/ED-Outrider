@@ -13,23 +13,17 @@ Sector names are not generated here: a sector's name is known from a system seen
 import math
 import re
 
+from outrider import boxel_codes
+
 NAME = re.compile(r"^(?P<sector>.+) (?P<l0>[A-Z])(?P<l1>[A-Z])-(?P<l2>[A-Z]) (?P<mc>[a-h])(?:(?P<n1>\d+)-)?(?P<n2>\d+)$")
 ORIGIN = (-49985.0, -40985.0, -24105.0)   # the sector grid's corner (ly)
 SECTOR = 1280                             # a sector's side (ly)
 CODES = "abcdefgh"
 TRY_ABOVE = 5        # numbers offered above the highest known one, until a name is not found
 
-# What each mass code tends to hold: community observations of how boxels' stars come out, not rules of the game.
-KINDS = {
-    "a": "brown dwarfs and dim red dwarfs: few bodies, little value",
-    "b": "mostly M red dwarfs, some K: icy and rocky bodies, biology possible",
-    "c": "K and M stars, some G: more planets, fair odds of biology",
-    "d": "F, G and K stars, some A: the best odds of Earth-likes, water worlds, terraformables and varied biology",
-    "e": "A and B stars: hot, younger systems, fewer Earth-likes",
-    "f": "B and O stars and white dwarfs: rare and spread out",
-    "g": "giants and supergiants, neutron stars, Wolf-Rayets: few per sector",
-    "h": "the most massive: supergiants and black holes, one boxel the size of the sector",
-}
+# What each mass code tends to hold, measured from players' scans (outrider.boxel_codes, 2026-12-13): before, a line
+# of community lore per code that the measurement contradicted (Wolf-Rayets are h only, f's main stars are black holes)
+KINDS = {c: boxel_codes.kind_line(c) for c in CODES}
 
 
 def size(mc):

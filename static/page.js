@@ -5750,7 +5750,34 @@ const BOXEL_WARNING = "Outrider cannot know how many systems a boxel holds: expl
 const boxelCodeLine = (mc, c) => { const y = c && c.yours;
   return `<b>${mc}</b> · ${c ? c.size : ""} ly cubes · ${esc(c ? c.kind : "")}` + (y && y.systems ? ` <span class="bxyours">· from your ${y.systems} ${mc} system${y.systems === 1 ? "" : "s"}: ` +
     `${Math.round(100 * y.bio / y.systems)}% with biology${y.elw ? `, ${y.elw} Earth-like` : ""}${y.ww ? `, ${y.ww} water world${y.ww === 1 ? "" : "s"}` : ""}` +
-    `${y.terraformable ? `, ${y.terraformable} terraformable` : ""}</span>` : ""); };
+    `${y.hmc ? `, ${y.hmc} high metal content` : ""}${y.terraformable ? `, ${y.terraformable} terraformable` : ""}</span>` : ""); };
+// What each mass code holds (the author, 2026-12-13): players' scans per code as a folded table, items down, codes
+// across (it fits a narrow pane), each cell the share of systems with at least one (a mean for the "a system" rows);
+// .bxhi at the line's lift or more over the average, .bxlo at half or less; its title sets your own share beside it
+// (State.boxel_code_stats' `has`). t: outrider.boxel_codes.table(); codes: boxel_nearby's codes (yours)
+const bxTabNum = (v, mean) => !v ? "·" : v < 0.1 ? "<0.1" : mean || v < 10 ? v.toFixed(1) : String(Math.round(v));
+const BX_TAB_SHORT = {"brown dwarfs": "BD", "neutron stars": "NS", "black holes": "BH", "Wolf-Rayets": "WR"};
+function boxelTableHtml(t, codes) {
+  if (!t || !t.codes) return "";
+  const cs = Object.keys(t.codes), avg = t.all.values;
+  const cell = (c, k, label, mean) => {
+    const v = t.codes[c].values[k], a = avg[k], lift = a ? v / a : null, y = codes && codes[c] && codes[c].yours;
+    const mine = !mean && y && y.systems && y.has && y.has[k] != null ? `; yours: ${Math.round(100 * y.has[k] / y.systems)}% of your ${y.systems}` : "";
+    const cls = lift == null ? "" : lift >= t.lift ? "bxhi" : lift <= 0.5 ? "bxlo" : "";
+    return `<td class="num${cls ? " " + cls : ""}" title="${esc(c)}: ${esc(label)} ${mean ? `${bxTabNum(v, true)} a system` : `in ${v}% of systems`}` +
+      `${lift != null ? `, ${lift.toFixed(1)}× the average (${bxTabNum(a, mean)}${mean ? "" : "%"})` : ""}${mine}">${bxTabNum(v, mean)}</td>`; };
+  return `<details class="bxtab"${store.get("bxTabOpen", false) ? " open" : ""}><summary>What each mass code holds <span class="sum-note">players' fully scanned systems, ${esc(t.period)}</span></summary>` +
+    `<div class="bxtabwrap"><table class="bxtable"><thead><tr><th class="bxcorner">% of systems</th>${cs.map(c => `<th class="num">${c}</th>`).join("")}<th class="num">all</th></tr></thead><tbody>` +
+    `<tr class="bxmain"><td>Main star</td>${cs.map(c => `<td class="num" title="${esc(c)}: ${t.codes[c].main.map(([k, p]) => `${esc(k)} ${p}%`).join(", ")}">` +
+      `${t.codes[c].main.map(([k, p]) => `${esc(BX_TAB_SHORT[k] || k)} ${p}%`).join("<br>")}</td>`).join("")}<td></td></tr>` +
+    t.items.map(([k, label, mean]) => `<tr><td>${esc(label)}</td>${cs.map(c => cell(c, k, label, mean)).join("")}<td class="num">${bxTabNum(avg[k], mean)}</td></tr>`).join("") +
+    `<tr class="bxn"><td>Systems measured</td>${[...cs.map(c => t.codes[c].systems), t.all.systems].map(n =>
+      `<td class="num" title="${n.toLocaleString()}">${n >= 1000 ? Math.round(n / 1000).toLocaleString() + "k" : n}</td>`).join("")}</tr>` +
+    `</tbody></table></div><div class="hint">The share of fully scanned systems with at least one; <span class="bxhi">bold</span>: ${t.lift}× the average or more, ` +
+    `<span class="bxlo">dim</span>: half or less; hover a figure for yours. Main stars: BD brown dwarfs, NS neutron stars, BH black holes, WR Wolf-Rayets. Systems players visited, not the galaxy; biology and geology need the FSS ` +
+    `and anemones a codex scan, so those are at least these. Black holes and neutron stars are much rarer beyond about 15,000 ly from the galactic ` +
+    `centre and commoner over 1,000 ly above or below the plane.</div></details>`;
+}
 var boxelPinDrawn = null, boxelRecDrawn;   // (var: render may run before this line) the pin the boxel table was last drawn with (render redraws it when that changes)
 function drawBoxel() {
   const el = document.getElementById("boxelPane");
@@ -5808,7 +5835,7 @@ function drawBoxel() {
         `<button type="button" class="try" data-bxpick="${esc(x.prefix)}" data-bxsec="${esc(JSON.stringify(x.sector_index))}">Explore this boxel</button></div>`).join("") + `</div>`).join("") +
       ((nb.finished || []).length ? `<div class="hint bxdone">done or complete nearby (left out above): ` + nb.finished.map(x =>
         `${esc(x.label)} ${x.state === "complete" ? "✓ complete" : "✓ done"}`).join(" · ") + `</div>` : "") +
-      `</details>`;
+      boxelTableHtml(nb.table, nb.codes) + `</details>`;
   }
   html += boxelGridHtml(boxelGrid);
   if (el.innerHTML !== html) el.innerHTML = html;
@@ -5843,6 +5870,7 @@ document.getElementById("boxelPane").addEventListener("mouseover", e => {
 document.getElementById("boxelPane").addEventListener("toggle", e => {
   if (e.target.classList && e.target.classList.contains("bxgrid")) store.set("bxGridOpen", e.target.open);
   if (e.target.classList && e.target.classList.contains("bxnear")) store.set("bxNearOpen", e.target.open);
+  if (e.target.classList && e.target.classList.contains("bxtab")) store.set("bxTabOpen", e.target.open);
 }, true);
 document.getElementById("boxelPane").addEventListener("change", e => {
   if (e.target.id === "bxAuto") boxelPost({auto: e.target.checked});

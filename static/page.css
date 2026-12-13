@@ -338,6 +338,10 @@ body.rtdrag { user-select: none; cursor: row-resize; }
 #boxelTable tr.skipped td { opacity: .45; }   /* someone has been there, and Next passes over them (skip on) */
 .bxnear { margin-top: 10px; } .bxnear h4 { margin: 8px 0 2px; font-size: calc(13px * var(--text-scale)); } .bxnear .bxcode { margin: 0 0 6px; font-size: calc(12px * var(--text-scale)); }
 .bxnear .bxyours { color: var(--muted); }
+.bxtab { margin-top: 8px; } .bxtabwrap { overflow-x: auto; max-width: 100%; } .bxtable th { text-transform: none; } .bxtable { border-collapse: collapse; font-size: calc(12px * var(--text-scale)); margin: 4px 0; }
+.bxtable th, .bxtable td { padding: 1px 5px; } .bxtable .bxcorner { text-align: left; font-weight: 400; color: var(--muted); } .bxtable tbody tr:nth-child(even) { background: rgba(127,127,127,.06); }
+.bxtable .bxmain td { font-size: calc(11px * var(--text-scale)); color: var(--muted); vertical-align: top; } .bxtable .bxn td { color: var(--muted); }
+.bxhi { font-weight: 700; } .bxlo { color: var(--muted); opacity: .7; }
 .bxgrid { margin-top: 10px; } .bxgctl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; font-size: calc(12px * var(--text-scale)); }
 .bxgctl .mini.on { background: var(--accent); color: var(--bg); }
 .bxg { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); }

@@ -229,6 +229,7 @@ import outrider.notices    # the notices banner: start-up problems shown on ever
 import outrider.chatter    # space chatter (#15): its keys and topics, where you are for it (pure; the page talks)
 import outrider.pads       # where your landing pad is: starport and carrier layouts, the words, the diagrams (#12; pure)
 import outrider.boxel      # boxel exploration: the cube a procedural name places a system in, its systems, its id64s (pure)
+import outrider.boxel_codes  # what each mass code tends to hold, measured from players' scans (pure)
 import outrider.codex_bodies  # star and planet types as codex entries: what a body would log (pure)
 import outrider.codex_geo  # geology as codex entries: what a body's volcanism could log (pure)
 import outrider.service    # Install as a service (S70): a systemd user unit on Linux, a Startup .cmd on Windows
@@ -374,6 +375,11 @@ BOXEL_SPANSH_MAX = 3000    # names asked about at most for one boxel
 BOXEL_SPANSH_MAX_AGE = 86400   # s: Spansh's list of a boxel is asked again after a day
 BOXEL_SPANSH_RETRY_S = 120     # s: after a failed ask, the wait before the next (review 2026-10-23 S3-B1: it looped)
 BOXEL_NEAR_SHOW = 3        # recommended boxels per mass code
+# Your bodies counted for the boxel table (State.boxel_code_stats): outrider.boxel_codes' key, the record's subtype
+# ("*": a prefix, the white dwarf and Wolf-Rayet classes)
+BOXEL_OWN_KINDS = (("elw", "Earth-like world"), ("ww", "Water world"), ("aw", "Ammonia world"), ("hmc", "High metal content world"),
+                   ("mr", "Metal-rich body"), ("gg_wl", "Gas giant with water-based life"), ("gg_al", "Gas giant with ammonia-based life"),
+                   ("bh", "Black Hole"), ("bh", "Supermassive Black Hole"), ("ns", "Neutron Star"), ("wd", "White Dwarf*"), ("wr", "Wolf-Rayet*"))
 BOXEL_NEAR_LOOK = 12       # ...looked through for them (done and complete ones are passed over)
 BOXEL_GRID_CODES = "bcdefgh"  # the sector grid's mass codes (a: 128 x 128 boxels a layer, too many to show)
 BOXEL_SPANSH_KEEP = 60     # boxels whose Spansh list is kept (meta boxel_spansh: the one explored and those recommended)
@@ -20234,16 +20240,32 @@ class State:
 
     def boxel_code_stats(self):
         """Your own figures per mass code (the recommendations' "from your scans"): {code: {systems, bio (systems with a
-        biological signal), elw, ww, aw, terraformable}}."""
+        biological signal), elw, ww, aw, hmc, terraformable (bodies), has {key: systems with at least one}}}, `has` in
+        outrider.boxel_codes' keys so the table's cells can set yours beside everyone's."""
         bio = {r[0] for r in self.db.execute("SELECT DISTINCT system FROM own_signals WHERE bio > 0")}
-        kinds = {}
-        for system, sub, terra in self.db.execute("SELECT system, json_extract(record, '$.subtype'), json_extract(record, '$.terraformable') FROM own_bodies"):
-            k = kinds.setdefault(system, {"elw": 0, "ww": 0, "aw": 0, "terraformable": 0})
-            k["elw"] += sub == "Earth-like world"
-            k["ww"] += sub == "Water world"
-            k["aw"] += sub == "Ammonia world"
-            k["terraformable"] += bool(terra)
-        out = {c: {"systems": 0, "bio": 0, "elw": 0, "ww": 0, "aw": 0, "terraformable": 0} for c in outrider.boxel.CODES}
+        geo = {r[0] for r in self.db.execute("SELECT DISTINCT system FROM own_signals WHERE geo > 0")}
+        counts, has = {}, {}
+        for system, sub, terra, rings in self.db.execute(
+                "SELECT system, json_extract(record, '$.subtype'), json_extract(record, '$.terraformable'), "
+                "json_extract(record, '$.rings') FROM own_bodies"):
+            k = counts.setdefault(system, {"elw": 0, "ww": 0, "aw": 0, "hmc": 0, "terraformable": 0})
+            got = has.setdefault(system, set())
+            for key, word in BOXEL_OWN_KINDS:
+                if sub == word or (word.endswith("*") and str(sub or "").startswith(word[:-1])):
+                    got.add(key)
+                    if key in k:
+                        k[key] += 1
+            if terra:
+                k["terraformable"] += 1
+                got.add("tf")
+            try:
+                types = {r.get("type") for r in json.loads(rings or "[]") if isinstance(r, dict)}
+            except ValueError:
+                types = set()
+            got.update(key for key, ring in (("ring_met", "Metallic"), ("ring_mr", "Metal Rich"), ("ring_icy", "Icy")) if ring in types)
+        keys = sorted({key for key, _ in BOXEL_OWN_KINDS} | {"tf", "bio", "geo", "ring_met", "ring_mr", "ring_icy"})
+        out = {c: {"systems": 0, "bio": 0, "elw": 0, "ww": 0, "aw": 0, "hmc": 0, "terraformable": 0, "has": dict.fromkeys(keys, 0)}
+               for c in outrider.boxel.CODES}
         for id64, name in self.db.execute("SELECT id64, name FROM visits"):
             p = outrider.boxel.parse(name)
             if not p:
@@ -20251,8 +20273,10 @@ class State:
             o = out[p["mc"]]
             o["systems"] += 1
             o["bio"] += id64 in bio
-            for k, v in (kinds.get(id64) or {}).items():
+            for k, v in (counts.get(id64) or {}).items():
                 o[k] += v
+            for key in (has.get(id64) or set()) | ({"bio"} if id64 in bio else set()) | ({"geo"} if id64 in geo else set()):
+                o["has"][key] += 1
         return out
 
     def boxel_nearby(self):
@@ -20280,7 +20304,8 @@ class State:
                      kind=outrider.boxel.KINDS[b["mc"]], size=outrider.boxel.size(b["mc"]))
         stats = self.boxel_code_stats()
         return {"boxels": boxels, "finished": finished, "codes": {c: {"kind": outrider.boxel.KINDS[c], "size": outrider.boxel.size(c), "yours": stats[c]}
-                                            for c in outrider.boxel.CODES}}
+                                            for c in outrider.boxel.CODES},
+                "table": outrider.boxel_codes.table()}
 
     def boxel_sector(self, mc=None, layer=None):
         """The sector you are in as a grid of mass code `mc`'s boxels (b..h; a's 128 x 128 per layer is left out), one Y

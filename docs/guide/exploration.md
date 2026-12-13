@@ -241,7 +241,7 @@ journal's own figures for: your scans, and Spansh's records of other people's.
 ## 📦 Boxel exploration
 
 A procedural system name says which cube of space (a **boxel**) it is in and what kind of stars that cube makes: in
-`Drojau TF-H c13-5` the **c** is the mass code (a 40 ly cube of K and M stars, some G) and **5** the system's number.
+`Drojau TF-H c13-5` the **c** is the mass code (a 40 ly cube whose main stars are mostly K, some G) and **5** the system's number.
 A boxel's systems are numbered 0, 1, 2… without gaps, so you can visit them in order.
 
 ### The Boxel list
@@ -294,6 +294,18 @@ on the Nearby tab; one choice for both.
 - **Boxels nearby** lists the nearest boxels of each mass code in sectors you have been to, with each one's highest
   known number, what each kind tends to hold, and your own figures for it ("from your 852 d systems: 41% with
   biology…"). **Explore this boxel** keeps one.
+  - **What each kind tends to hold** is measured: about 3.15 million systems players fully scanned and reported on
+    EDDN, June to December 2026. Each line gives the main stars, the share of systems with biology, and what the kind
+    has 1.3× as often as the average or more ("d: … more Earth-likes 1.8×, terraformables 1.7×, water worlds
+    1.6×…").
+  - **What each mass code holds** (folded, at the end) is the whole table: biology, geology, Earth-likes, water and
+    ammonia worlds, high metal content, terraformables, metal-rich bodies, gas giants with life, ring types, black
+    holes, neutron stars, white dwarfs, Wolf-Rayets and anemones, per mass code. Bold is 1.3× the average or more,
+    dim half or less; hover a figure for your own share.
+  - **In short:** c has the most systems with biology, d the most planets worth scanning (Earth-likes, water worlds,
+    terraformables, high metal content) and the most species where there is life, e the most metallic rings, f and
+    g the black holes, h the Wolf-Rayets. These are systems players visited, not the galaxy; black holes and
+    neutron stars are much rarer far from the galactic centre.
 - **Sector map** draws the sector you are in as a grid of one mass code's boxels (b to h: a's 128 × 128 a layer is
   too many), one Y layer at a time.
   - **Layers:** yours first, ▲ ▼ for the others, the layers holding your visits listed beside them.

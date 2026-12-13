@@ -12315,6 +12315,43 @@ const releasePayloads = async () => {
     allOk = allOk && okG;
     console.log(okG ? "OK" : "FAIL", "| geology kinds |", okG ? "the body card names the kinds its volcanism allows, new ones marked, how to log one" : JSON.stringify(got), errors.slice(before));
   }
+  // What each mass code holds (the author, 2026-12-13): Boxels nearby's folded table of players' scans, items down and
+  // codes across, bold at the lift or more, dim at half or less, your own share in a cell's title; folded by default,
+  // kept folded or open over a redraw; your line counts high metal content
+  boxel_table: { if (skip("boxel_table")) break boxel_table;
+    const w = dom.window, before = errors.length;
+    const got = JSON.parse(w.eval(`(() => {
+      const saved = [boxelData, boxelNear, store.get("bxTabOpen", null)], pane = document.getElementById("boxelPane"), hid = pane.hidden;
+      store.set("bxTabOpen", false);
+      const vals = (elw, hmc, bs) => ({bio: 30, bio_signals: bs, elw, hmc});
+      const table = {items: [["elw", "Earth-like world", false], ["hmc", "High metal content", false], ["bio_signals", "Bio signals a system", true]],
+                     period: "June to December 2026", lift: 1.3, all: {systems: 300, values: vals(0.77, 40.61, 1.31)},
+                     codes: {c: {systems: 100, main: [["K", 74]], values: vals(0.88, 46.82, 1.48)},
+                             d: {systems: 200, main: [["F", 38], ["neutron stars", 22]], values: vals(1.38, 53.98, 1.69)},
+                             h: {systems: 6, main: [["Wolf-Rayets", 38]], values: vals(0, 8, 0.31)}}};
+      boxelData = null;
+      boxelNear = {boxels: [{mc: "d", label: "Bx AB-C d1", prefix: "Bx AB-C d1-", distance: 5, visited: 0}], table,
+                   codes: {d: {size: 160, kind: "main star F 38%", yours: {systems: 4, bio: 2, elw: 1, ww: 0, hmc: 3, terraformable: 0, has: {elw: 1, hmc: 2}}}}};
+      pane.hidden = false; drawBoxel();
+      const det = pane.querySelector(".bxtab"), folded = !det.open;
+      const rows = [...det.querySelectorAll("tbody tr")].map(tr => [...tr.children].map(td => td.textContent));
+      const cell = (r, i) => det.querySelectorAll("tbody tr")[r].children[i];
+      const marks = [cell(1, 2).className, cell(1, 3).className, cell(2, 2).className, cell(1, 1).className];
+      const title = cell(1, 2).title, head = pane.querySelector(".bxnear h4").textContent;
+      det.open = true; det.dispatchEvent(new Event("toggle")); drawBoxel();
+      const open = pane.querySelector(".bxtab").open;
+      [boxelData, boxelNear] = saved; store.set("bxTabOpen", saved[2]); drawBoxel(); pane.hidden = hid;
+      return JSON.stringify([folded, rows, marks, title, head, open]); })()`));
+    const want = [true,
+      [["Main star", "K 74%", "F 38%NS 22%", "WR 38%", ""], ["Earth-like world", "0.9", "1.4", "·", "0.8"],
+       ["High metal content", "47", "54", "8.0", "41"], ["Bio signals a system", "1.5", "1.7", "0.3", "1.3"], ["Systems measured", "100", "200", "6", "300"]],
+      ["num bxhi", "num bxlo", "num bxhi", "num"],
+      "d: Earth-like world in 1.38% of systems, 1.8× the average (0.8%); yours: 25% of your 4",
+      "d · 160 ly cubes · main star F 38% · from your 4 d systems: 50% with biology, 1 Earth-like, 3 high metal content", true];
+    const okT = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
+    allOk = allOk && okT;
+    console.log(okT ? "OK" : "FAIL", "| boxel table |", okT ? "folded table of each mass code, marks, your share, HMC in your line, open kept" : JSON.stringify(got), errors.slice(before));
+  }
   // 🎯 on a Search result (the author, 2026-10-19): where auto-target can work, never on the system you are in
   search_target: { if (skip("search_target")) break search_target;
     const w = dom.window, d = w.document, before = errors.length;

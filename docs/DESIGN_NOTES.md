@@ -314,6 +314,16 @@ upstream project's choices, not rules of the game.
   opt-in (meta `boxel_skip_known`): a system Spansh knows was often only honked in passing and keeps its bodies'
   first discoveries, so only one with every body reported is passed over. The head shows the highest known number,
   yours or Spansh's.
+- **What each mass code holds is measured, not lore** (2026-12-13, `outrider/boxel_codes.py`). The old line per code
+  was community lore, and the EDDN Validator's boxel report (3,151,597 procedurally named systems whose scans reached
+  the honk's body count, June to December 2026) contradicted parts of it: Wolf-Rayets are h only, f's main stars are
+  black holes and B, a quarter of a systems have biology. The figures ship inline (no download, works offline); they
+  are visited systems, not the galaxy, and the biology, geology and anemone shares are lower bounds. One line per
+  code (main stars, biology, what is 1.3× the average or more in at least 1 % of its systems, in an explorer's order,
+  at most five) plus the folded table; per region figures are left out (the order of the codes holds everywhere, only
+  remnants move: rarer far from the core, commoner off the plane, said once under the table). f's phenomena, space
+  crystals and Lagrange clouds come from one sector (Wepaa), a place and not a mass code, so they are left out. Your
+  own share sits in a cell's title rather than a second table, to keep the panel small.
 - **Nothing is uploaded unless the player switches it on.** EDDN, EDSM and Inara (Settings → Uploads, off by default)
   are the only uploads. Every other outside call is a read-only lookup: Spansh, EDSM, GitHub (the bio rules, ExploData's
   colour tables and the update check), Hugging Face for voices (Piper's repository, and a community voice's own pinned

@@ -2,6 +2,24 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-13 · Boxels nearby: what each mass code holds, measured
+- **The ask (the author):** which boxel to explore when looking for certain things: biology, high metal content,
+  Earth-likes, water worlds, terraformables, metallic rings, geology, phenomena, black holes, "pretty much anything and
+  everything that an explorer might be interested in", from EDDN rather than the author's journals alone.
+- **The data:** the EDDN Validator's boxel report, 2026-06-10 to 2026-12-13 UTC: 3,151,597 procedurally named systems
+  whose star and planet scans reached the honk's body count, counted per system. Inline in the new pure
+  `outrider/boxel_codes.py` (`DATA`, `ITEMS`, `lift`, `kind_line`, `table`). f's phenomena come from one sector
+  (Wepaa) and are left out.
+- **The change:** `outrider.boxel.KINDS` is now `kind_line` per code (main stars, biology, what is 1.3× the average or
+  more in at least 1 % of systems, in an explorer's order, few systems said) instead of the lore it replaced, which the
+  data contradicted (Wolf-Rayets are h only, f's main stars are black holes). Boxels nearby gains a folded table, What
+  each mass code holds (page `boxelTableHtml`, store `bxTabOpen`): items down, codes across, bold at 1.3× or more, dim
+  at half or less, your own share in a cell's title. `State.boxel_code_stats` adds high metal content to your line and
+  `has` (your systems with at least one, in the table's keys, `BOXEL_OWN_KINDS`); `boxel_nearby` sends the `table`.
+- **Tests:** test_boxel_codes (the data's shape and headline, the lines, the table), test_boxel
+  `test_your_figures_per_code`, page_smoke `boxel_table`.
+- **Docs:** exploration.md, AGENT_GUIDE, DESIGN_NOTES.
+
 ## 2026-12-13 · A body's geology says when every kind is in your codex
 - **The ask (the author):** show potential new codex entries for a body's geology, region and overall, in its details.
   The 🪨 section already marked them (✪ / ✦); Smojooe DJ-B c13-21 B 2 showed none because all four kinds are logged in
