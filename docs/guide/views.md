@@ -370,8 +370,10 @@ The to-do line ticks itself off as you honk, map and sample, in a suggested orde
 
 ### Bio and the body panel
 
-Here's bio column shows each body's bio signals and, before the DSS, the genera each could be. How the guesses are
-made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-guesses-work).
+Here's bio column shows each body's bio signals and, before the DSS, the genera each could be, each with the species it
+could be there, the likeliest first ("Concha Renibus/Labiata ≤4.6M"; past three, "+2" and the rest in the hover), so
+a ✦ or ✪ beside it names the species that would be new rather than a genus you may have just logged on another body.
+How the guesses are made is in [How the exobiology guesses work](exploration.md#-how-the-exobiology-guesses-work).
 
 - **"bio possible: check the FSS"** (🧬? in a narrow pane) marks a landable body you have only from an AutoScan or a nav
   beacon, whose signals nobody counted, where life is possible.

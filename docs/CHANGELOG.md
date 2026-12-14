@@ -2,6 +2,16 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-14 · Here: a body not DSS'd names the species each genus could be
+- **The ask (the author):** on Smojooe OR-N d6-18, every species on 6 was logged, yet 7 and 7 a showed the same
+  names as possible codex entries. 6 has thin ammonia, 7 and 7 a thin CO2: Aleoida Coronamus, Osseus Fractus,
+  Cactoida Cortexum... not the Laminiae, Spiralis, Lapis just logged, and their predicted colours were never logged
+  (the ✪ was right). The not-DSS'd list showed the genus alone: "show the species name instead of just the genus".
+- **The change:** page.js `optionName`: each option is the genus and its species' epithets, muted, the likeliest
+  first, past three "+N" (the hover keeps the full list); a species named whole ("Roseum Brain Tree") stays whole.
+- **Tests:** page_smoke `batch_3_page` noDss (real-shaped options: epithets, best, five species, a brain tree).
+- **Docs:** views.md (Bio and the body panel).
+
 ## 2026-12-13 · Boxels nearby: each code's line in the table's fold, the table on its own
 - **The ask (the author):** move each mass code's line into the foldable table, the headings back to short; and show
   the table even when no nearby boxels are listed.

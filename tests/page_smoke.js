@@ -1464,14 +1464,18 @@ const releasePayloads = async () => {
         renderHere();
         o.legend = shown && used === "1/3 ✦ 📖" && lg.hidden && icons().length === 0 ? true : [shown, used, lg.hidden, icons()];
         // a body not DSS'd: the count and range on one line, then the genera, no " or " between each (the author, 2026-10-11)
-        const gen = (genus, value) => ({genus, value, species: [genus + " One"]});
+        // each with the species it could be, the likeliest first, past three "+N"; a species named whole stays whole (the
+        // author, 2026-12-14: the genus alone read as the species just logged on another body)
+        const gen = (genus, value, species, best) => ({genus, value, species, best: best || genus + " " + species[0]});
         hereData = Object.assign({}, hd, {bodies: [Object.assign({}, fake, plain, {bio: 3, genera: [], organics: [], bio_guess: [], codex: [],
-          bio_options: {low: 24800000, high: 64600000, genera: [gen("Concha", 38900000), gen("Aleoida", 16900000), gen("Tussock", 8800000)]}})], tree: null});
+          bio_options: {low: 24800000, high: 64600000, genera: [gen("Concha", 38900000, ["Labiata", "Renibus"], "Concha Renibus"),
+            gen("Aleoida", 16900000, ["Coronamus"]), gen("Bacterium", 8800000, ["Aurasus", "Cerbrus", "Tela", "Vesicula", "Acies"]),
+            gen("Brain Trees", 1500000, ["Roseum Brain Tree"], "Roseum Brain Tree")]}})], tree: null});
         renderHere();
         const nd = document.querySelector('#hereRows tr[data-body="Fake 1"] td.bio');
         const ndLf = nd ? [...nd.querySelectorAll(".lf")].map(e => e.textContent).join("|") : "";
         o.noDss = !!nd && ndLf === "3 signals, not DSS'd · 24.8M–64.6M:" && !/ or |of these/.test(nd.textContent)
-          && [...nd.querySelectorAll(".sp")].map(e => e.textContent).join("|") === "Concha ≤38.9M|Aleoida ≤16.9M|Tussock ≤8.8M"
+          && [...nd.querySelectorAll(".sp")].map(e => e.textContent).join("|") === "Concha Renibus/Labiata ≤38.9M|Aleoida Coronamus ≤16.9M|Bacterium Aurasus/Cerbrus/Tela +2 ≤8.8M|Roseum Brain Tree ≤1.5M"
           ? true : [ndLf, nd && nd.textContent];
         // a finished species is its codex line with the value, not a second "3/3 ✓" line; coloured as its name says
         // (switchable); the Rings cell stacks its lines to stay about its heading's width (the author, 2026-10-11)

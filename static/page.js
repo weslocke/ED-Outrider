@@ -2480,6 +2480,17 @@ function guessName(genus, best) {
   const ep = shortSpecies(best, genus);
   return ep !== String(best || "") ? `${esc(genus)} <span class="unk">${esc(ep)}?</span>` : `<span class="unk">${esc(ep)}?</span>`;
 }
+// a not-DSS'd option's name: the genus and the epithets of the species it could be, muted, the likeliest first
+// ("Concha Renibus/Labiata"; past three "Bacterium Aurasus/Cerbrus/Tela +2", the rest in the hover), or the species whole
+// when their names do not start with the genus ("Roseum Brain Tree"). The author, 2026-12-14: the genus alone, marked new
+// to the codex, read as the species just logged on the next body (Aleoida Laminiae there, Aleoida Coronamus here)
+function optionName(x) {
+  const best = x.best ? shortSpecies(x.best, x.genus) : null, sp = x.species || [];
+  const list = best && sp.includes(best) ? [best, ...sp.filter(s => s !== best)] : sp;
+  if (!list.length) return esc(x.genus);
+  const shown = esc(list.slice(0, 3).join("/")) + (list.length > 3 ? ` +${list.length - 3}` : "");
+  return !x.best || best !== x.best ? `${esc(x.genus)} <span class="unk">${shown}</span>` : `<span class="unk">${shown}</span>`;
+}
 // a species worth less than your per-species minimum (issue #31's Settings → Worth stopping for, when set): "small"
 // after its value (the author, 2026-12-12), the level in its hover. By bioCounting's rule: its bonus-free value, and
 // never one new to your codex while codex finds count (`codexNew`). Its row is "small" too: the name dimmed and in
@@ -6393,7 +6404,7 @@ function renderHere() {
       const unkShort = (bioGenera(b).length ? `+${unk.n} sig` : `${unk.n} sig, no DSS`) + range + colon;
       // after the lines a <br> only when reported species follow them inline (review round 13 #33: they ran together)
       bio.push((bio.length && (!lined || repRest) ? "<br>" : "") + `<span class="unk">${dual(unk.label + range + colon, unkShort)}</span>` + (gl.length
-        ? `<br>${opt ? "" : `<span class="unk">${dual("likely: ", "", {title: false})}</span>`}${gl.map(x => `<span class="sp" title="${esc(x.species.join(" / ") + historyTip(x))}">${esc(x.genus)} <span class="unk">≤${credits((x.value || 0) * f)}</span>${codexMark(x, h.region)}</span>`).join("")}` : ""));
+        ? `<br>${opt ? "" : `<span class="unk">${dual("likely: ", "", {title: false})}</span>`}${gl.map(x => `<span class="sp" title="${esc(x.species.join(" / ") + historyTip(x))}">${optionName(x)} <span class="unk">≤${credits((x.value || 0) * f)}</span>${codexMark(x, h.region)}</span>`).join("")}` : ""));
     }
     // the codex name ("Bacterium Volu - Gold") repeats the run's species: a compact table shows only 📖 and its mark
     const codex = b.codex.filter(c => !merged.has(c)).map(c =>
