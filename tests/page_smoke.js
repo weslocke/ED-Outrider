@@ -12409,6 +12409,10 @@ const releasePayloads = async () => {
     ow.__answer = {same: true, version: "v1"};
     await ow.eval("obsPoll()");
     const sameKept = ow.eval(`document.getElementById("ov").getAttribute("data-mark") === "1" && document.querySelectorAll("#ov g").length === 4`);
+    // a browser tab's note (the author, 2026-12-17): hidden while panels are drawn, its words by why nothing is drawn,
+    // never inside OBS (window.obsstudio)
+    const hint = () => ow.eval(`(h => h.hidden ? null : h.textContent.replace(/^.*shows it white\\./, ""))(document.getElementById("hint"))`);
+    const hints = [hint()];
     const since = asked[asked.length - 1];
     ow.__answer = new Error("down");
     await ow.eval("obsPoll()");
@@ -12416,11 +12420,16 @@ const releasePayloads = async () => {
     ow.eval("obsFailedAt = Date.now() - 6000; window.__reloads = 0; obsReload = () => { window.__reloads++; }");
     await ow.eval("obsPoll()");
     const cleared = ow.eval(`document.getElementById("ov").innerHTML`);
+    hints.push(hint());
     ow.__answer = data;
     await ow.eval("obsPoll()");
     const reloaded = ow.eval("window.__reloads");
+    ow.eval(`obsFailedAt = null; obsData = {enabled: false, panels: []}; obsDraw()`); hints.push(hint());
+    ow.eval(`obsData = {enabled: true, panels: []}; obsDraw()`); hints.push(hint());
+    ow.eval(`window.obsstudio = {pluginVersion: "2.24"}; obsDraw()`); hints.push(hint());
     ow.close();
     got.after = [sameKept, since, keptBriefly, cleared, reloaded];
+    got.hints = hints;
     const want = {
       tf: [["system", "translate(853.52,616.2) scale(0.75)", "0.9"], ["radar", "translate(492,3.84) scale(0.4)", "1"],
            ["strip", "translate(20.48,76.8) scale(0.4)", "1"], ["alerts", "translate(20.48,122.88) scale(0.4)", "1"]],
@@ -12429,10 +12438,14 @@ const releasePayloads = async () => {
       t2: ["middle", "63.95", "   ? Bacterium", ["12", "15bold"]],
       shapes: "rect,circle,polyline,circle,path,polygon,path", rect: ["rgba(0,0,0,0.502)", "2"],
       frames: ["", "rect,rect,rect", "", "rect,rect"],
-      after: [true, "/api/overlay?since=v1", 4, "", 1]};
+      after: [true, "/api/overlay?since=v1", 4, "", 1],
+      hints: [null, "Outrider is not answering: the panels come back when it does.",
+              "The in-game overlay is off: switch it on in Outrider's Settings → In-game overlay.",
+              "Nothing to draw now: the panels appear while the game is running. Show test panels (Settings → In-game overlay) shows them now.",
+              null]};
     const okO = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && okO;
-    console.log(okO ? "OK" : "FAIL", "| obs page #32 |", okO ? "panels placed and scaled as the window does, every item and frame, same kept, cleared, reload after a restart" : JSON.stringify(got), errors.slice(before));
+    console.log(okO ? "OK" : "FAIL", "| obs page #32 |", okO ? "panels placed and scaled as the window does, every item and frame, same kept, cleared, reload after a restart, a browser tab's note" : JSON.stringify(got), errors.slice(before));
   }
   // 🎯 on a Search result (the author, 2026-10-19): where auto-target can work, never on the system you are in
   search_target: { if (skip("search_target")) break search_target;

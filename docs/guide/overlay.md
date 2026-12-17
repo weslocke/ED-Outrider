@@ -344,6 +344,9 @@ panels as a source of their own instead:
 - **Elite need not be in front:** the window's hiding when you switch away from the game happens in the window, so
   the stream keeps its panels while you use another window.
 - **Nothing runs** while no source has the page open. Open, it asks Outrider once a second, as the window does.
+- **In an ordinary browser tab** the page is white (transparent shows as white there), and while it has nothing to
+  draw a note says what it is for and why it is empty: the game not running, the overlay off, or Outrider not
+  answering. OBS never shows the note.
 - **Outrider stopped:** the panels go after five seconds, and the page fetches itself again when Outrider answers, so
   an update reaches it. If OBS opened the source before Outrider was running, it stays empty until you press
   **Refresh** in the source's properties.

@@ -12,10 +12,15 @@
   svg { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
   /* the overlay window's font (Qt's default on Windows), the runs' leading spaces kept as it keeps them */
   text { font-family: "Segoe UI", system-ui, sans-serif; white-space: pre; }
+  /* in an ordinary browser tab with nothing drawn: what the page is for (never in OBS: nothing on the stream) */
+  #hint { position: fixed; top: 16px; left: 16px; max-width: 560px; margin: 0; padding: 10px 14px; color: #1d2330;
+    background: #fff; border: 1px solid #d5d9e0; border-radius: 8px; font: 14px/1.45 system-ui, sans-serif; }
+  #hint[hidden] { display: none; }
 </style>
 </head>
 <body>
 <svg id="ov" xmlns="http://www.w3.org/2000/svg"></svg>
+<p id="hint" hidden></p>
 <script src="/static/obs.js"></script>
 </body>
 </html>

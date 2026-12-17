@@ -2,6 +2,14 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-17 · /obs in a browser tab says what it is for
+- **The ask (the author):** /obs opened in a browser with the game not running was a white page.
+- **The change:** obs.js `obsHint`: outside OBS (no `window.obsstudio`, which OBS's Browser Source sets) and with
+  nothing drawn, a note says the page is for an OBS Browser Source and why it is empty (Outrider not answering, the
+  overlay off, the game not running; Show test panels shows them). Inside OBS the page stays clear.
+- **Tests:** page_smoke `obs_page` (hidden with panels, each reason's words, never with `obsstudio`).
+- **Docs:** overlay.md, AGENT_GUIDE.
+
 ## 2026-12-17 · The overlay on a stream: /obs for an OBS Browser Source (issue #32)
 - **The ask (Zafford, #32):** show the overlay's panels on an OBS stream without Display Capture. Game Capture's
   "Capture third-party overlays" takes only what is drawn inside the game, and Window Capture lists no tool window

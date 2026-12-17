@@ -155,6 +155,23 @@ let obsVersion = null, obsData = null, obsFailedAt = null, obsTimer = null;
 function obsDraw() {
   const svg = document.getElementById("ov");
   if (svg) svg.innerHTML = obsData ? obsSvg(obsData, window.innerWidth, window.innerHeight) : "";
+  obsHint();
+}
+
+// opened in an ordinary browser tab, a transparent page with nothing on it is a white page: say what it is for and why
+// it is empty (the author, 2026-12-17). Never inside OBS (its Browser Source has window.obsstudio): the stream stays clear
+function obsHint() {
+  const el = document.getElementById("hint");
+  if (!el) return;
+  const empty = !(obsData && (obsData.panels || []).length);
+  el.hidden = typeof window.obsstudio !== "undefined" || !empty;
+  if (el.hidden) return;
+  const why = obsFailedAt !== null ? "Outrider is not answering: the panels come back when it does."
+    : !obsData ? "Waiting for Outrider…"
+    : !obsData.enabled ? "The in-game overlay is off: switch it on in Outrider's Settings → In-game overlay."
+    : "Nothing to draw now: the panels appear while the game is running. Show test panels (Settings → In-game overlay) shows them now.";
+  el.innerHTML = "<b>ED Outrider's overlay, for an OBS Browser Source.</b> In OBS this page is transparent around the panels; " +
+    "a browser tab shows it white.<br>" + obsEsc(why);
 }
 
 // Outrider answered again after not answering: it restarted, perhaps updated, so the page is fetched again
@@ -169,7 +186,8 @@ async function obsPoll() {
     if (!d.same) { obsData = d; obsVersion = d.version || null; obsDraw(); }
   } catch (e) {
     if (obsFailedAt === null) obsFailedAt = Date.now();
-    if (obsData && Date.now() - obsFailedAt >= OBS_CLEAR_MS) { obsData = null; obsVersion = null; obsDraw(); }
+    if (obsData && Date.now() - obsFailedAt >= OBS_CLEAR_MS) { obsData = null; obsVersion = null; }
+    obsDraw();
   }
 }
 
