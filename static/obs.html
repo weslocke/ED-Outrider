@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- ED Outrider's overlay for a stream (issue #32): an OBS Browser Source pointed at /obs draws the in-game overlay's
+     panels on a transparent background, the size of the source. The game's window is never captured: OBS's Window
+     Capture skips the overlay window (a tool window) and Game Capture sees only what is drawn inside the game.
+     static/obs.js asks api/overlay once a second, as the overlay window does, and draws what it answers. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ED Outrider overlay</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  svg { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  /* the overlay window's font (Qt's default on Windows), the runs' leading spaces kept as it keeps them */
+  text { font-family: "Segoe UI", system-ui, sans-serif; white-space: pre; }
+</style>
+</head>
+<body>
+<svg id="ov" xmlns="http://www.w3.org/2000/svg"></svg>
+<script src="/static/obs.js"></script>
+</body>
+</html>

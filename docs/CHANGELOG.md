@@ -2,6 +2,21 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-17 · The overlay on a stream: /obs for an OBS Browser Source (issue #32)
+- **The ask (Zafford, #32):** show the overlay's panels on an OBS stream without Display Capture. Game Capture's
+  "Capture third-party overlays" takes only what is drawn inside the game, and Window Capture lists no tool window
+  (OBS's `check_window_valid` skips `WS_EX_TOOLWINDOW`), which the overlay window is on Windows.
+- **The change:** `GET /obs` (`load_obs_page`, in the real app and the starting app): static/obs.html with
+  static/obs.js inlined. `obsSvg` draws `GET /api/overlay`'s panels as SVG as `overlay_window.paint` and `paint_frame`
+  do (every item kind, the five frame styles, `panel_rect` and `effective_scale` with its 9 px floor), at the source's
+  size. It asks once a second with `since`, clears the panels after 5 s without an answer, and reloads when Outrider
+  answers again. Nothing runs while no source has it open; a browser's GET never counts as the overlay window.
+  Checked against `overlay_window.render_png` on the test panels in three themes (Chromium): the same picture.
+- **Tests:** test_obs_page (both apps, only `</script` escaped, a browser's poll is not the window), page_smoke
+  `obs_page` (placement and scale per corner, the text floor, every item and frame, an unchanged answer kept, cleared,
+  reloaded); verify checks obs.js's syntax.
+- **Docs:** overlay.md (On a stream (OBS)), README, AGENT_GUIDE, for-developers.
+
 ## 2026-12-14 · Here: a body not DSS'd names the species each genus could be
 - **The ask (the author):** on Smojooe OR-N d6-18, every species on 6 was logged, yet 7 and 7 a showed the same
   names as possible codex entries. 6 has thin ammonia, 7 and 7 a thin CO2: Aleoida Coronamus, Osseus Fractus,

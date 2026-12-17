@@ -24450,6 +24450,24 @@ def restart_needed(now=None):
     return stamps(now)["restart_needed"]
 
 
+OBS_SCRIPT_TAG = '<script src="/static/obs.js"></script>'
+
+
+def load_obs_page():
+    """GET /obs (issue #32): static/obs.html with static/obs.js inlined, so the starting app serves it whole too (its
+    other paths are 503 until the journals are read) and an OBS Browser Source opened then still waits and draws."""
+    with open(os.path.join(STATIC_DIR, "obs.html"), encoding="utf-8") as f:
+        html = f.read()
+    with open(os.path.join(STATIC_DIR, "obs.js"), encoding="utf-8") as f:
+        js = f.read()
+    # only "</script" would end the inlined script early (obs.js's own "</" in its markup and regexes must stay)
+    return html.replace(OBS_SCRIPT_TAG, "<script>\n" + re.sub(r"</(script)", r"<\\/\1", js, flags=re.I) + "</script>")
+
+
+async def obs_view(_):
+    return web.Response(text=load_obs_page(), content_type="text/html", headers={"Cache-Control": "no-store"})
+
+
 def load_page(tablet=False):
     """page.html with its script and stylesheet links stamped by modification time, so a browser fetches
     the new copy as soon as either file changes instead of running a cached one. tablet: the /tablet layout. The
@@ -25022,6 +25040,7 @@ def make_app(state, hosts=None):
 
     app.router.add_get("/", index)
     app.router.add_get("/tablet", index)
+    app.router.add_get("/obs", obs_view)   # the overlay for a stream (issue #32)
     app.router.add_get("/help/autotarget", autotarget_help)
     app.router.add_get("/userfonts/{name}", user_font)
     app.router.add_static("/static/", STATIC_DIR, show_index=False)
@@ -26602,6 +26621,7 @@ def make_starting_app(starting, hosts=None):
 
     app.router.add_get("/", page)
     app.router.add_get("/tablet", page)
+    app.router.add_get("/obs", obs_view)   # waits: api/overlay is 503 until the real app answers
     app.router.add_get("/api/starting", starting_view)
     app.router.add_get("/api/version", version_view)
     app.router.add_get("/api/serverlog", serverlog_view)

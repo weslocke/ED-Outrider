@@ -324,6 +324,32 @@ soon as another window is in front, Outrider's page included.
   <img src="../images/overlay-settings.png" alt="Settings, In-game overlay: the switch, the window's state, the theme and text size, the test panels and Arrange buttons, the system panel's time, the radar range and the strip's distance, and each panel's row with its tick box, corner, offsets, size and opacities" width="740">
 </p>
 
+<a id="obs"></a>
+
+## On a stream (OBS)
+
+OBS cannot capture the overlay window itself: Window Capture leaves it out of its list, Game Capture's "Capture
+third-party overlays" takes only what is drawn inside the game, and Display Capture takes your whole screen. Add the
+panels as a source of their own instead:
+
+1. In OBS, add a **Browser** source with the URL `http://localhost:8025/obs` (your `[server] port`; OBS on another PC:
+   this PC's address, as a tablet uses).
+2. Give it your canvas's width and height (OBS Settings → Video → Base Resolution, 1920 × 1080 for most) and put it
+   above the game's capture, the same size.
+3. Leave its Custom CSS as it is: the page's background is transparent.
+
+- **The same panels** as the overlay window, where you arranged them, in your theme and sizes. They follow the overlay
+  switch, the panels you ticked and their hide rules; with the overlay off it shows nothing. **Show test panels** in
+  Settings shows them in OBS too, handy for lining it up.
+- **Elite need not be in front:** the window's hiding when you switch away from the game happens in the window, so
+  the stream keeps its panels while you use another window.
+- **Nothing runs** while no source has the page open. Open, it asks Outrider once a second, as the window does.
+- **Outrider stopped:** the panels go after five seconds, and the page fetches itself again when Outrider answers, so
+  an update reaches it. If OBS opened the source before Outrider was running, it stays empty until you press
+  **Refresh** in the source's properties.
+- **With a `[server] password`** and OBS on another PC, the source opens Outrider's sign-in: right-click it in OBS →
+  **Interact**, and sign in once.
+
 ## Good to know
 
 - **Linux on X11** (Xfce, Cinnamon, MATE, KDE on X11...): the native case. Transparency needs a compositor, as every

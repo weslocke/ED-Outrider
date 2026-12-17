@@ -12361,6 +12361,79 @@ const releasePayloads = async () => {
     allOk = allOk && okT;
     console.log(okT ? "OK" : "FAIL", "| boxel table |", okT ? "folded table of each mass code, marks, your share, HMC in your line, open kept" : JSON.stringify(got), errors.slice(before));
   }
+  // the overlay for a stream (issue #32): /obs draws api/overlay's panels as the overlay window does, at the source's size
+  obs_page: { if (skip("obs_page")) break obs_page;
+    const before = errors.length, html = await (await fetch(base + "obs")).text();
+    const panelA = {id: "system", w: 200, h: 100, style: "rounded", bg: "#CC101418", frame: "#FF4A90E2", items: [
+      {t: "text", x: 10, y: 10, s: "A <b>&", c: "#ffffff", size: "large", bold: true},
+      {t: "text", x: 190, y: 30, s: "R", c: "#ff0000", align: "right"},
+      {t: "runs", x: 100, y: 50, align: "center", runs: [["   ? ", "#888888", "small", false], ["Bacterium", "#ffffff", "normal", true]]},
+      {t: "rect", x: 1, y: 2, w: 3, h: 4, c: "#00ff00", lw: 2, f: "#80000000"}, {t: "circle", x: 5, y: 5, r: 2, c: "#00ff00"},
+      {t: "line", pts: [[0, 0], [5, 5]], c: "#00ff00"},
+      {t: "marker", kind: "dot", x: 1, y: 1, c: "#ff0000"}, {t: "marker", kind: "cross", x: 1, y: 1, r: 3, c: "#ff0000"},
+      {t: "marker", kind: "diamond", x: 1, y: 1, c: "#ff0000"}, {t: "marker", x: 1, y: 1, rot: 90, c: "#ff0000"}]};
+    const data = {version: "v1", panel_scale: 50, panels: [panelA,
+        {id: "radar", w: 100, h: 100, style: "lcars", bg: "#ff000000", frame: "#ff333333", accent: "#ffffaa00", items: []},
+        {id: "strip", w: 50, h: 20, style: "chamfer", bg: "#ff000000", frame: "#ff333333", items: []},
+        {id: "alerts", w: 10, h: 10, style: "double", bg: "#ff000000", frame: "#ff333333", items: []}],
+      layout: {system: {corner: "se", x: 0.02, y: 0.1, scale: 1, bg: 0.65, alpha: 0.9},
+               radar: {corner: "n", x: 0, y: 0.005, scale: 1, bg: 0.5, alpha: 1},
+               strip: {corner: "nw", x: 0.02, y: 0.1, scale: 1, bg: 0, alpha: 1}}};
+    const asked = [];
+    const ow = new JSDOM(html, {url: base + "obs", runScripts: "dangerously", pretendToBeVisual: true,
+      beforeParse(x) {
+        x.__answer = data;
+        x.fetch = u => { asked.push(String(u));
+          if (x.__answer instanceof Error) return Promise.reject(x.__answer);
+          return Promise.resolve({ok: true, status: 200, json: async () => x.__answer}); };
+        x.addEventListener("error", e => errors.push("obs page: " + e.message));
+      }}).window;
+    await sleep(100);
+    const got = JSON.parse(ow.eval(`(() => {
+      clearInterval(obsTimer);
+      const svg = document.getElementById("ov"), gs = [...svg.querySelectorAll("g[data-panel]")];
+      const tf = gs.map(g => [g.dataset.panel, g.getAttribute("transform"), g.getAttribute("opacity")]);
+      const a = gs[0], texts = [...a.querySelectorAll(":scope > text")];
+      const t0 = texts[0], t1 = texts[1], t2 = texts[2];
+      const frames = gs.map(g => [...g.children].filter(c => !["text"].includes(c.tagName) && g !== gs[0]).map(c => c.tagName).join(","));
+      return JSON.stringify({tf, inline: !document.querySelector("script[src]"),
+        frameA: [a.children[0].tagName, a.children[0].getAttribute("fill"), a.children[0].getAttribute("rx")],
+        t0: [t0.textContent, t0.getAttribute("font-size"), t0.getAttribute("font-weight"), t0.getAttribute("y"), svg.innerHTML.includes("A &lt;b&gt;&amp;")],
+        t1: t1.getAttribute("text-anchor"), t2: [t2.getAttribute("text-anchor"), t2.getAttribute("y"), t2.textContent,
+          [...t2.querySelectorAll("tspan")].map(s => s.getAttribute("font-size") + (s.getAttribute("font-weight") || ""))],
+        shapes: [...a.children].slice(4).map(c => c.tagName).join(","),
+        rect: [a.querySelector(":scope > rect:not(:first-child)").getAttribute("fill"), a.querySelector(":scope > rect:not(:first-child)").getAttribute("stroke-width")],
+        frames}); })()`));
+    // an unchanged answer draws nothing again; no answer for 5 s clears the panels; an answer after that reloads the page
+    ow.eval(`document.getElementById("ov").setAttribute("data-mark", "1")`);
+    ow.__answer = {same: true, version: "v1"};
+    await ow.eval("obsPoll()");
+    const sameKept = ow.eval(`document.getElementById("ov").getAttribute("data-mark") === "1" && document.querySelectorAll("#ov g").length === 4`);
+    const since = asked[asked.length - 1];
+    ow.__answer = new Error("down");
+    await ow.eval("obsPoll()");
+    const keptBriefly = ow.eval(`document.querySelectorAll("#ov g").length`);
+    ow.eval("obsFailedAt = Date.now() - 6000; window.__reloads = 0; obsReload = () => { window.__reloads++; }");
+    await ow.eval("obsPoll()");
+    const cleared = ow.eval(`document.getElementById("ov").innerHTML`);
+    ow.__answer = data;
+    await ow.eval("obsPoll()");
+    const reloaded = ow.eval("window.__reloads");
+    ow.close();
+    got.after = [sameKept, since, keptBriefly, cleared, reloaded];
+    const want = {
+      tf: [["system", "translate(853.52,616.2) scale(0.75)", "0.9"], ["radar", "translate(492,3.84) scale(0.4)", "1"],
+           ["strip", "translate(20.48,76.8) scale(0.4)", "1"], ["alerts", "translate(20.48,122.88) scale(0.4)", "1"]],
+      inline: true, frameA: ["rect", "rgba(16,20,24,0.522)", "6"],
+      t0: ["A <b>&", "19", "bold", "27.67", true], t1: "end",
+      t2: ["middle", "63.95", "   ? Bacterium", ["12", "15bold"]],
+      shapes: "rect,circle,polyline,circle,path,polygon,path", rect: ["rgba(0,0,0,0.502)", "2"],
+      frames: ["", "rect,rect,rect", "", "rect,rect"],
+      after: [true, "/api/overlay?since=v1", 4, "", 1]};
+    const okO = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
+    allOk = allOk && okO;
+    console.log(okO ? "OK" : "FAIL", "| obs page #32 |", okO ? "panels placed and scaled as the window does, every item and frame, same kept, cleared, reload after a restart" : JSON.stringify(got), errors.slice(before));
+  }
   // 🎯 on a Search result (the author, 2026-10-19): where auto-target can work, never on the system you are in
   search_target: { if (skip("search_target")) break search_target;
     const w = dom.window, d = w.document, before = errors.length;

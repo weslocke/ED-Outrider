@@ -215,9 +215,9 @@ else
 fi
 fi
 
-step "node --check static/page.js"
+step "node --check static/page.js static/obs.js"
 if ! command -v node >/dev/null 2>&1; then echo "node not found (Node.js 22 or newer is needed)"; FAIL=1
-elif node --check static/page.js; then echo "ok"; else FAIL=1; fi
+elif node --check static/page.js && node --check static/obs.js; then echo "ok"; else FAIL=1; fi
 
 step "page unit tests (page.js's own functions, jsdom from disk, no server)"
 if ! command -v node >/dev/null 2>&1; then
