@@ -867,7 +867,9 @@ upstream project's choices, not rules of the game.
   **A pause after every key of the editable parts, and a longer search wait for a far system** (the author's runs,
   2026-10-23): eight UI_Downs pressed back to back lost some (one run pressed the wrong icon and left the map), so
   `step_pause` (0.25 s) follows each key of the search, submit and plot steps rather than relying on `wait` lines; a
-  run is about a second slower, a lost key is worse. The map's flight to a system 5,000 ly away outlasted the 2 s
+  run is about a second slower, a lost key is worse. The map's own key is held 0.15 s (`MAP_TAP_S`; the others 0.05):
+  game 4.5.0.2 missed the short press in normal space every time, never in supercruise (the author, 2026-12-20; the
+  longer one worked there the same day). Why is unknown: do not shorten it again. The map's flight to a system 5,000 ly away outlasted the 2 s
   search wait, and a close jump needed less than 5 s: the wait (3 s to start) grows by a second for each 200 ly to the
   system, up to 7 s (the author's rule), from the distance Outrider knows before the run starts. "key delay"
   became "typing delay": it is only ever between typed characters, and a player who pastes had set it to 1 s

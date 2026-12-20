@@ -23,6 +23,8 @@ import outrider.fsd  # noqa: E402
 import outrider.highway  # noqa: E402
 import outrider.target  # noqa: E402
 
+MAP_TAP_S, MAP_GAP_S = outrider.target.MAP_TAP_S, outrider.target.MAP_GAP_S   # the game's, before the tests' quick ones
+
 
 
 
@@ -1859,7 +1861,7 @@ class HighwayAutoTarget(unittest.TestCase):
             f.write(AUTHOR_BINDS)
         outrider.honk._bindings_cache.clear()
         # quick timings for tests (the defaults are for the game)
-        for k, v in (("TAP_S", 0.002), ("VERIFY_WAIT", 0.4), ("POLL_S", 0.01), ("LOCK_WAIT", 2.0), ("TARGET_CLOSE_WAIT", 0.05)):
+        for k, v in (("TAP_S", 0.002), ("MAP_TAP_S", 0.002), ("MAP_GAP_S", 0.002), ("VERIFY_WAIT", 0.4), ("POLL_S", 0.01), ("LOCK_WAIT", 2.0), ("TARGET_CLOSE_WAIT", 0.05)):
             p = unittest.mock.patch.object(outrider.target, k, v)
             p.start()
             self.addCleanup(p.stop)
@@ -2776,13 +2778,34 @@ class HighwayAutoTarget(unittest.TestCase):
         write = self.game.write
         self.game.write = lambda t, c, v: (times.append((self.game.names[c], v, self.clock())), write(t, c, v))[1]
         self.game.on_type = lambda g: len(g.text) == 2 and self.targeter.cancel.set()   # shutdown mid-way
-        with unittest.mock.patch.object(self.T, "TAP_S", 0.05):
+        with unittest.mock.patch.object(self.T, "MAP_TAP_S", 0.05):
             r = self.run_target()
         self.assertEqual(r["why"], "stopped")
         t_down = [t for n, v, t in times if n == "KEY_T" and v == 1][-1]
         t_up = [t for n, v, t in times if n == "KEY_T" and v == 0][-1]
         self.assertGreaterEqual(t_up - t_down, 0.049)   # held, not cut to nothing
         self.assertEqual(self.status["gui_focus"], 0)
+
+    def test_map_key_held_long_enough_for_normal_space(self):
+        """The game (4.5.0.2) missed the map's 0.05 s press in normal space: it stays down longer, opening and closing,
+        its modifiers further apart; the other keys keep the short tap (the author, 2026-12-20)."""
+        self.fake_time()
+        times = []
+        write = self.game.write
+        self.game.write = lambda t, c, v: (times.append((self.game.names[c], v, self.clock())), write(t, c, v))[1]
+        with unittest.mock.patch.multiple(self.T, TAP_S=0.05, MAP_TAP_S=MAP_TAP_S, MAP_GAP_S=MAP_GAP_S):
+            self.assertTrue(self.run_target()["ok"])
+
+        def at(key, value):
+            return [t for n, v, t in times if n == key and v == value]
+        down, up = at("KEY_T", 1), at("KEY_T", 0)
+        self.assertEqual((len(down), len(up)), (2, 2))   # the map opened and closed ("Bridge B" has no T)
+        for d, u in zip(down, up):
+            self.assertGreaterEqual(u - d, 0.149)
+            for alt in ("KEY_LEFTALT", "KEY_RIGHTALT"):
+                self.assertGreaterEqual(d - max(t for t in at(alt, 1) if t <= d), 0.049, alt)
+                self.assertGreaterEqual(min(t for t in at(alt, 0) if t >= d), u, alt)   # let go after the key
+        self.assertLess(at("KEY_B", 0)[0] - at("KEY_B", 1)[0], 0.1)   # typing is not slowed
 
     def test_checks_again_under_the_lock(self):   # CX-F3: what changed while it waited for the keyboard
         import threading

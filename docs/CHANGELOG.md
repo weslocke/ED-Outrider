@@ -2,6 +2,17 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-20 · Auto-target: the galaxy map's key is held longer
+- **The report (the author):** auto-target failed at step 1 ("the galaxy map did not open") in normal space and worked
+  in supercruise. By the log and the journals, on game 4.5.0.2: 0 of 7 in normal space, 11 of 11 in supercruise; the
+  same keys pressed by hand opened the map in normal space. Before 4.5 it nearly always worked there.
+- **The change:** `target.MAP_TAP_S` (0.15 s, was `TAP_S`'s 0.05) and `MAP_GAP_S` (0.05 s between its modifiers, was
+  0.03) for the presses that open and close the map, the closing one on the way out of a failed run included. Every
+  other key is as before. Tried in game the same day (the author, 4.5.0.2, normal space): 🎯 on the page and the
+  co-pilot button both targeted. Which of the two timings did it, and why supercruise took the short press, is unknown.
+- **Tests:** test_highway `test_map_key_held_long_enough_for_normal_space`.
+- **Docs:** DESIGN_NOTES (the press).
+
 ## 2026-12-17 · /obs in a browser tab says what it is for
 - **The ask (the author):** /obs opened in a browser with the game not running was a white page.
 - **The change:** obs.js `obsHint`: outside OBS (no `window.obsstudio`, which OBS's Browser Source sets) and with

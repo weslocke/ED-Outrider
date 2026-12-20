@@ -129,6 +129,10 @@ DEFAULTS = {"entry": "type", "map_wait": 5.0, "search_wait": 3.0, "key_delay": 0
             "search": list(DEFAULT_SEARCH), "submit": list(DEFAULT_SUBMIT),
             "dry_run": False}
 TAP_S = 0.05        # s a tapped key stays down
+# the galaxy map's key, pressed in the cockpit, stays down longer, its modifiers further apart: in normal space game
+# 4.5.0.2 missed the 0.05 s press 7 times out of 7 (never in supercruise), where the same keys by hand opened the map
+# (the author, 2026-12-20)
+MAP_TAP_S, MAP_GAP_S = 0.15, 0.05
 VERIFY_WAIT = 3.0   # s for Status.json to show the new Destination after the map closes
 TARGET_CLOSE_WAIT = 2.0   # s after the target steps for the map to close by itself while the target is not seen taken;
 #                           once the journal's FSDTarget (written at once) or the Destination says so, the map wait: the Music
@@ -573,7 +577,10 @@ class Targeter:
                     closing = st.get("closes") or (mode == "target" and i == last5)
                     if closing:   # the Music mark before the key: the map's closing Music may come while it is down
                         self._music_t = self._music()
-                    self._tap(st["names"], st.get("secs", TAP_S), st)
+                    if st["keys"] == "GalaxyMapOpen":
+                        self._tap(st["names"], st.get("secs", MAP_TAP_S), st, gap=MAP_GAP_S)
+                    else:
+                        self._tap(st["names"], st.get("secs", TAP_S), st)
                     if closing:
                         # the Target System key: the map may close at once (review A1: the pause after it met the
                         # cockpit and failed the run), and from here a jump with the target set is a success (A2)
@@ -639,7 +646,7 @@ class Targeter:
                 close = next((s for s in steps if s.get("closes")), None)
                 try:
                     if close and close.get("names"):
-                        self._tap(close["names"], TAP_S, close, check=False)
+                        self._tap(close["names"], MAP_TAP_S, close, gap=MAP_GAP_S, check=False)
                         say("closed the galaxy map it had opened")
                 except Exception:  # noqa: BLE001 -- the result already says what went wrong
                     pass
