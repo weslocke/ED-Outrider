@@ -2,6 +2,10 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-20 · Version 2026.12.20: Bugfixes for Xmas
+- **Release:** `__version__` 2026.12.20; whats-new.md's section for it (auto-target in normal space, /obs, the surface
+  map's compass, the estimate, geology, boxels, fixes). No re-read (PARSER_VERSION, CACHE_VERSION and API_VERSION as in 2026.12.12).
+
 ## 2026-12-20 · The docs sweep before 2026.12.20
 - **Seven read-only auditors, two checkers** over every guide, the contributors' notes, the example config and the
   pictures: 43 points confirmed, none refuted. Fixed: /obs and `boxel_codes.py` in for-developers, install and

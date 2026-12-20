@@ -11,6 +11,71 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 ---
 
+## 2026.12.20 · 20 December 2026 · Bugfixes for Xmas
+
+**Auto-target works in normal space again after Elite's 4.5 update, the overlay on your OBS stream, degrees on the
+surface map's compass, cartographic estimates that match what stations pay, better geology predictions, and what each
+boxel mass code holds.** Nothing is re-read at the
+first start.
+
+### 📺 The overlay on a stream
+
+- **OBS Browser Source:** point a Browser source at `http://localhost:8025/obs` and the overlay's panels appear on
+  your stream, transparent around them and where you arranged them, without capturing your desktop (Zafford, #32).
+  See [On a stream (OBS)](overlay.md#obs).
+
+### 🧭 The surface map
+
+- **Degrees on the compass:** between N, E, S and W the rim now shows 30, 60, 120 and so on, turning with the map.
+  They are the game's own figures, 0 north and clockwise as on the HUD's compass, so the figure at the top is your
+  heading and a bearing reads straight off the rim. Only on a map wide enough for them; the small maps keep just the
+  letters. See [Now](now.md).
+- **Spokes to the compass points:** dim lines from you to N, E, S and W, dimmer to the 45° marks, turning with the map.
+  They replace the crosshair that stayed fixed to the screen; your arrow still shows your heading.
+
+### 🗺 What your cartographics pay
+
+- **Body values are about a third higher:** the estimate left out what the game pays for the honk and the bonus for
+  mapping within the probe target. Checked against 57 pages of past sales, it is now within 1% at stations and 4% at a
+  carrier. It still runs low on sales of many cheap bodies.
+- **Every fleet carrier pays 75% for cartographics, your own included.** The journal records the sale after the cut, so
+  it does not show. The figure aboard is what a station pays; the sell lines mark "UC 75%" at any carrier, and
+  "💰 sell here" counts it. Vista Genomics pays in full.
+- **More bodies turn green on Here** and count in the leaving warnings, since the level (500,000 cr) has not changed:
+  mostly ordinary water worlds, which now reach it. Raise it in ⚙ Settings → Worth stopping for if you want fewer.
+- **Check it against your own sales:** `python3 -m outrider.unsold --calibrate` now compares page by page (50 systems),
+  so one system your journals do not fully cover no longer drops the whole sale. It lists what it left out, and sums up
+  by where you sold and by how many of the bodies were new (Hiner399, #28).
+
+### 🪨 Geology
+
+- **Better geology predictions:** the kinds a body's volcanism can show are now built from about 40,000 geology finds
+  players logged on EDDN (the old list had 284). Metal-rich bodies no longer list lava spouts they never have, and
+  rocky ice bodies and water magma on rocky bodies now list their kinds instead of nothing.
+- **All in your codex:** a body's details now say "(all in your codex in this region)" after its possible geology
+  when none of it would be new, so no ✪ / ✦ reads as checked rather than missing.
+
+### 📦 Boxels
+
+- **Which boxel to explore:** Boxels nearby now says what each mass code holds, measured from about 3 million systems
+  players fully scanned: d for Earth-likes, water worlds, terraformables and high metal content worlds, c for the most
+  systems with biology, e for metallic rings, f and g for black holes. A folded table, What each mass code holds,
+  lays it all out (biology, geology, planet types, rings, remnants), with each code's best finds above it and your
+  own figures on hover; it shows even when no boxel nearby is listed.
+
+### 🔧 Fixes
+
+- **Auto-target works in normal space again:** since Elite's 4.5 update, 🎯 and Target next could stop with "the galaxy
+  map did not open" unless you were in supercruise. Outrider now holds the galaxy map's key a little longer, which the
+  game picks up in both.
+- **📷 beside a geology formation on Here:** a geyser or fumarole you have a picture of in your codex folders now gets
+  the 📷 beside its name, as a species does.
+- **A boxel row's 🎯 no longer stays on "targeting…"** once the system is targeted.
+- **A possible codex find keeps a body worth a DSS:** a body whose one signal could be a species new to your codex
+  (✦ or ✪ beside it on Here) no longer gets "nothing worth staying for" while Codex finds count is on.
+- **Species, not just the genus, before the DSS:** a body's signals not yet DSS'd now read "Aleoida Coronamus ≤6.3M ✪"
+  rather than "Aleoida ≤6.3M ✪", so a codex mark names the species that would be new, not one you just logged next door.
+
 ## 2026.12.12 · 12 December 2026 · The Galaxy Map Release
 
 **Your whole path over the galaxy on the Map, your fleet carrier's jumps and jump stages, what each species on the
@@ -1077,7 +1142,7 @@ by number: the systems you visited with your scans, the ones Spansh knows with h
 visited, with 🎯 to target it on the game PC (even a system nobody has visited: Outrider works out its address).
 
 <p align="center">
-  <img src="../images/boxel.png" alt="Nearby in Boxel mode: the boxel you are in by number, visited ones with your scans, one Spansh knows, the rest to try, Next with its target button" width="900">
+  <img src="../images/boxel.png" alt="Nearby in Boxel mode: a finished boxel, its systems by number with your scans, and the nearest boxels of each kind with what they tend to hold" width="900">
 </p>
 
 - Outrider cannot know how many systems a boxel holds: explore until a name the galaxy map cannot find ("probably the
