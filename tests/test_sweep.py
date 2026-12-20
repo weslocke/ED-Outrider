@@ -12,7 +12,7 @@ import types
 import unittest
 import unittest.mock
 
-from support import ed_outrider  # also puts the repository root on sys.path
+from support import ARGS, ed_outrider, sale  # also puts the repository root on sys.path
 
 
 def journals():
@@ -271,9 +271,11 @@ class DataModules(unittest.TestCase):
         self.assertTrue(B.species_value("Radicoida Unicus"))
 
     def test_calibrate_skips_an_old_sale(self):
+        """A pre-3.3 sale lists body names, not systems with counts: left alone, not a crash."""
         import outrider.unsold as U
-        src = inspect.getsource(U.calibrate)
-        self.assertIn("not isinstance(d, dict)", src)
+        old = sale("2018-05-02T00:00:00Z", [])
+        old[2].update(event="SellExplorationData", Systems=["Oldsys"], Discovered=["Oldsys A 2"])
+        self.assertEqual(U.sale_pages([old], ARGS), [])
 
     def test_since_still_counts_later_sales_and_deaths(self):
         import outrider.unsold as U

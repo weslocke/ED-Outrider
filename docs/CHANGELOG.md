@@ -2,6 +2,19 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-20 · --calibrate goes page by page, and says where you sold
+- **The report (Hiner399, #28):** the output asked for had no row for the DSSA sale it was asked about. A sale was
+  dropped without a word when one system's body count differed, and scans were looked for only since the sale before.
+- **The change:** `unsold.sale_pages` replays the journals once, each system's scans since it was last sold or the ship
+  was lost, and each sale event (a page, 50 systems) is compared on its own. `calibrate` lists the pages left out with
+  how many systems match, adds new bodies and the share paid, and sums up by place and by how many bodies were new.
+  `sale_places` gives the place as a kind only (station, your / squadron / other carrier): no names, as players paste
+  it in public. `sale_batches` gone.
+- **Found with it (the author's 57 pages, not acted on yet):** on pages over 5M with 80 % or more new bodies, stations
+  paid 1.33 times the estimate (median of 5, 1.24 to 1.35), the author's own carrier 0.97 (median of 22, 0.84 to 1.01).
+  See DESIGN_NOTES, UC at a carrier.
+- **Tests:** test_values (page by page, held-back data and ship loss, the place and no names), test_sweep (an old sale).
+
 ## 2026-12-20 · Auto-target: the galaxy map's key is held longer
 - **The report (the author):** auto-target failed at step 1 ("the galaxy map did not open") in normal space and worked
   in supercruise. By the log and the journals, on game 4.5.0.2: 0 of 7 in normal space, 11 of 11 in supercruise; the

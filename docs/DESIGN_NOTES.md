@@ -1714,6 +1714,11 @@ upstream project's choices, not rules of the game.
   said. The figure aboard stays the full value; the sell line and the sell lists mark "UC 75%" at a carrier that is
   not yours, the title with what the cartographics aboard would bring there. Hiner's full value against the estimate
   (about 13 % under) waits on his sale lines: the author's 28 sales put the estimate 2.0 % over `BaseValue`.
+  **In doubt since 2026-12-20:** `--calibrate` by place puts `BaseValue` at stations at 1.33 times the estimate (median
+  of 5 pages over 5M, 80 % or more new bodies) and at the author's own carrier at 0.97 (median of 22), and two of
+  Hiner's one-star sales paid 4/3 of it, one exactly it. So a carrier, your own too, seems to pay 75 % inside
+  `BaseValue`, and the estimate to be that carrier figure: a station then pays a third more than the figure aboard, and
+  "UC 75%" takes the cut twice. Not changed yet.
 - **"Nearest scoopable star?" answers, nothing more** (the review's #7, 2026-10-27; the read-only tool
   `nearest_scoopable`, so the MCP bridge and the AI layer have it too): the nearest known star in Nearby that scoops,
   "within one jump" by the range with the fuel and cargo aboard now (`jump_range_now`), the star you are at said first

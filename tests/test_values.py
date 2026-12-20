@@ -122,6 +122,57 @@ class UnsoldEstimate(unittest.TestCase):
         self.assertEqual(aggregate(alice + bob), aggregate(alice))   # Bob's sale is not in Alice's batch
         self.assertEqual(aggregate(alice)[1], "1,000")
 
+    def calibrated(self, events):
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            outrider.unsold.calibrate(sorted(events, key=lambda e: e[0]), ARGS)
+        return out.getvalue()
+
+    def test_calibrate_goes_page_by_page(self):
+        """Issue #28 (2026-12-20): one system short of a body dropped the whole sale without a word. Now only its page is
+        left out, and said."""
+        ev = [scan("2026-01-01T00:00:00Z", "A", 1, 0, "A", star=True), scan("2026-01-01T00:01:00Z", "B", 2, 0, "B", star=True),
+              sale("2026-01-02T00:00:00Z", ["A"]), sale("2026-01-02T00:01:00Z", ["B", "Never scanned"])]
+        pages = outrider.unsold.sale_pages(ev, ARGS)
+        self.assertEqual([(p["matched"], p["systems"], p["bodies"], p["new"]) for p in pages], [(1, 1, 1, 1), (1, 2, 1, 1)])
+        out = self.calibrated(ev)
+        self.assertRegex(out, r"2026-01-02  unknown +1/2 +1 +1 +1 +0 +1,000 ")
+        self.assertIn("Left out: 1 page ", out)
+        self.assertRegex(out, r"2026-01-02  unknown +1/2 systems match +1,000 ")
+
+    def test_calibrate_follows_each_system_to_its_own_sale(self):
+        """Data kept back from a partial sale is compared at the sale that took it (it was looked for only since the sale
+        before); a system sold once, or lost with the ship, is not counted again."""
+        a, b = scan("2026-01-01T00:00:00Z", "A", 1, 0, "A", star=True), scan("2026-01-01T00:01:00Z", "B", 2, 0, "B", star=True)
+        ev = [a, b, sale("2026-01-02T00:00:00Z", ["A"]), sale("2026-01-03T00:00:00Z", ["B"]), sale("2026-01-04T00:00:00Z", ["A"])]
+        self.assertEqual([p["matched"] for p in outrider.unsold.sale_pages(ev, ARGS)], [1, 1, 0])
+        for option, matched in (("rebuy", 0), ("recover", 1)):
+            ev = [a] + death("2026-01-02T00:00:00Z", option) + [sale("2026-01-03T00:00:00Z", ["A"])]
+            self.assertEqual([p["matched"] for p in outrider.unsold.sale_pages(ev, ARGS)], [matched], option)
+
+    def test_calibrate_says_where_each_sale_was_made(self):
+        """A station, your carrier, your squadron's or another's: the kind only, since players paste this in public."""
+        import contextlib, io, tempfile
+        lines = [{"event": "Commander", "Name": "Secret Name"}, {"event": "CarrierStats", "CarrierID": 10, "Callsign": "SEC-RET"},
+                 {"event": "CarrierLocation", "CarrierType": "SquadronCarrier", "CarrierID": 20}]
+        for i, (kind, market) in enumerate((("Coriolis", 5), ("FleetCarrier", 10), ("FleetCarrier", 20), ("FleetCarrier", 30))):
+            lines += [scan("2026-01-01T00:00:00Z", f"Secret {i}", i + 1, 0, f"Secret {i}", star=True)[2],
+                      {"event": "Docked", "StationType": kind, "MarketID": market, "StationName": "Secret Dock"},
+                      dict(sale("2026-01-01T00:00:00Z", [f"Secret {i}"])[2])]
+        for n, e in enumerate(lines):
+            e["timestamp"] = f"2026-01-01T{n:02d}:00:00Z"
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "Journal.2026-01-01T000000.01.log"), "w") as f:
+                f.write("".join(json.dumps(e) + "\n" for e in lines))
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(outrider.unsold.main(["--dir", d, "--calibrate"]), 0)
+        sold = [ln[12:28].strip() for ln in out.getvalue().splitlines() if ln.startswith("2026-01-01")]
+        self.assertEqual(sold, ["station", "your carrier", "squadron carrier", "other carrier"])
+        self.assertNotIn("Secret", out.getvalue())
+        self.assertNotIn("SEC-RET", out.getvalue())
+
     def test_journal_dirs_env_override(self):
         os.environ["ED_JOURNALS"] = os.pathsep.join([os.getcwd(), "/nonexistent/xyz"])
         try:
