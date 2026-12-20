@@ -2,6 +2,15 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-20 · The docs sweep before 2026.12.20
+- **Seven read-only auditors, two checkers** over every guide, the contributors' notes, the example config and the
+  pictures: 43 points confirmed, none refuted. Fixed: /obs and `boxel_codes.py` in for-developers, install and
+  AGENT_GUIDE; codex finds before the DSS in now, views, exploration and the example config; which theme the pictures
+  are in; the example config's Settings names, personalities and swearing styles; the mining-limpets hint (it named a
+  collector controller, which does not count); DESIGN_NOTES on /obs, the species before the DSS and `MAP_TAP_S`.
+- **Pictures retaken:** surface and tablet (the compass's degrees and spokes), boxel (the measured headings), cmdr
+  (Exploration's credits to the next rank), here (the new values). The others differ only in the header tiles.
+
 ## 2026-12-20 · The cartographic estimate: the honk, the efficiency bonus and every carrier's 75 %
 - **Found with `--calibrate` by place (the author's 57 pages, Hiner399's sales, #28):** stations paid a third more than
   the estimate, the author's own carrier what it said. The journal's `Bonus` is a multiple of 750 at carriers, the

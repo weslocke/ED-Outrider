@@ -53,7 +53,7 @@ also run 24/7 on a home server in Docker.
 | ⛽ **Fuel you can trust** | Jumps left at max range and at your pace, laden range, fuel per hop, how scoopable your recent stars have been, the seconds to a full tank while you scoop, and a nudge to top up before a dry stretch. |
 | 🧭 **Decide where to go** | Unfinished systems nearby, the route you plotted in the game with what each system on it holds (🛣 Show route), the nearest buyers for your data, bookmarks and a next stop, stellar phenomena, and a search across Spansh. |
 | 🌌 **Your whole path** | The Map's Galaxy mode draws every jump you have made over the galaxy's regions, in 3D at each system's real height. Colour it by age or discovery, and zoom from the whole galaxy down to single jumps. Your fleet carrier's own jumps are there too, with their tritium, and your carrier and your squadron's are marked where they are now. |
-| 📦 **Boxel by boxel** | Work through the boxel you are in by number: what you and Spansh know of each system, the next one to try with 🎯, the nearest boxels of each kind, and a map of the sector's boxels. |
+| 📦 **Boxel by boxel** | Work through the boxel you are in by number: what you and Spansh know of each system, the next one to try with 🎯, the nearest boxels of each kind with what that kind tends to hold (Earth-likes, biology, black holes...), and a map of the sector's boxels. |
 | 🛣 **Neutron Highway** | Plot a neutron route with Spansh for any ship you have flown; Outrider follows it as you fly and says the next stop. |
 | 💰 **Road to Riches, Exomastery** | Plot a [Spansh Road to Riches](https://spansh.co.uk/riches) or [Expressway to Exomastery](https://spansh.co.uk/exobiology) route in the Plot Route tab; Outrider follows it as you fly, shows what is left to scan and map in each system from your journal, and says it on arrival. |
 | 📦 **Cargo and your carrier** | Your hold with what you paid, and your fleet carrier's cargo, tritium and jump stages (locked in, lockdown, cooldown) tracked from your journal, with no Frontier sign-in; where your squadron's carrier is, beside it. |
@@ -144,7 +144,8 @@ The project's history is in the [changelog](docs/CHANGELOG.md). Contributors and
 
 Ideas and cross-checks, no code taken: [Pioneer](https://github.com/Silarn/EDMC-Pioneer) (the per-system export,
 star descriptions, its value rules compared), [SrvSurvey](https://github.com/njthomson/SrvSurvey) (where a rig
-lands, the brightest star deciding a plant's colour), [EDEngineer](https://github.com/msarilar/EDEngineer) (synthesis recipes, checked against EDDiscovery's).
+lands, the brightest star deciding a plant's colour), [EDEngineer](https://github.com/msarilar/EDEngineer) (synthesis recipes, checked against EDDiscovery's),
+[GeoPredictor](https://github.com/mcmuttons/GeoPredictor) (which geology a body's volcanism can show, compared).
 
 The tablet themes' emblems (`static/emblems/`, each under the terms in its `CREDITS.txt`, not the GPL): the Explorer
 Elite badge under Frontier's media usage rules; the Babylon 5 emblems (© Warner Bros.), public-domain redrawings from

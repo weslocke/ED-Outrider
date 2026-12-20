@@ -340,7 +340,8 @@ panels as a source of their own instead:
 
 - **The same panels** as the overlay window, where you arranged them, in your theme and sizes. They follow the overlay
   switch, the panels you ticked and their hide rules; with the overlay off it shows nothing. **Show test panels** in
-  Settings shows them in OBS too, handy for lining it up.
+  Settings shows them in OBS too, handy for lining it up. So does **Arrange panels**: until you press Done, the stream
+  shows the made-up panels.
 - **Elite need not be in front:** the window's hiding when you switch away from the game happens in the window, so
   the stream keeps its panels while you use another window.
 - **Nothing runs** while no source has the page open. Open, it asks Outrider once a second, as the window does.

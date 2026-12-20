@@ -78,6 +78,8 @@ A few keys take effect at once instead of at the next start:
 - **`[defaults] rig_warn`** (Settings → Surface map's far-rig distance): the leash warning and every window's map.
 - **`[defaults] pickup_pins`** (Settings → Surface map's pickup pins tick): the next pickup.
 - **Every `[screenshots]` key:** the next shot.
+- **The `[overlay]` keys** changed in Settings → In-game overlay, and each service's switch in Settings → Uploads: at
+  once.
 - **Every `[highway] autotarget_*` key:** auto-target's next run, so a sequence can be tried without restarting. The
   galaxy map's steps and timings have their own section, **Auto-target**: see
   [Plot Route](plot-route.md#-targeting-and-auto-target).

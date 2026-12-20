@@ -277,7 +277,7 @@ folder from a network share, and serve the pages and the tablet from there.
 > - **The co-pilot button** (and marking Rhino rigs with it)
 > - **The Highway's clipboard copy** of the next system
 > - **Play speech and sounds on this PC**
-> - **The [in-game overlay](overlay.md)**
+> - **The [in-game overlay](overlay.md)**, and with it its panels on an [OBS stream](overlay.md#obs)
 > - **[Screenshots](automation.md#-screenshots)** converted as you take them (the game's Pictures folder is on the
 >   game PC; the image has no Pillow)
 >

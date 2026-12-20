@@ -12,7 +12,7 @@ What each file and folder in the box does.
 | File | What it does |
 |---|---|
 | `ed_outrider.py` | The server and the journal reader |
-| `static/` | The page (HTML, CSS, JS) — edit and reload; `sounds.json` holds the alert sounds; `favicon.svg` the tab icon; `tablet.css`, `themes/`, `fonts/`, `icons/` and `emblems/` the tablet layout and the themes; `ships/` the CMDR tab's ship pictures; `starting.html` the page shown while Outrider starts |
+| `static/` | The page (HTML, CSS, JS) — edit and reload; `sounds.json` holds the alert sounds; `favicon.svg` the tab icon; `tablet.css`, `themes/`, `fonts/`, `icons/` and `emblems/` the tablet layout and the themes; `ships/` the CMDR tab's ship pictures; `starting.html` the page shown while Outrider starts; `obs.html` and `obs.js` the in-game overlay's panels for an OBS stream (`/obs`) |
 | `outrider/` | The modules below; those with a command line run as `python3 -m outrider.<name>` from this folder |
 | `outrider/unsold.py` | The unsold-data estimate (its value model ported from EDDiscovery, Apache-2.0: `outrider/LICENSE-apache-2.0.txt`); also works on its own (`python3 -m outrider.unsold --help`) |
 | `outrider/log.py` | One-line summaries of journal events for the Log view |
@@ -58,6 +58,7 @@ What each file and folder in the box does.
 | `outrider/codex_geo.py` | Which geology codex entries a body's volcanism could log, for the ✦ / ✪ on geology new to your codex |
 | `outrider/sights.py` | Catalogued sights: EDAstro's Galactic Encyclopedia Catalog (fetched once a day at runtime, never shipped) cut to what the page shows, and the nearest within `[server] sights_range` |
 | `outrider/boxel.py` | Boxels: a procedural name's boxel, its place and its systems' addresses, for Boxel mode and the sector map |
+| `outrider/boxel_codes.py` | What each boxel mass code tends to hold, measured from about 3.15 million systems players fully scanned and reported on EDDN: the headings of Boxels nearby and its What each mass code holds table |
 | `outrider/riches.py` | The survey routes (Road to Riches, Exomastery, Earth-like, ammonia and terraformable worlds, sweeps), one table of their kinds: Spansh's answer as route rows, what is still to do in a system, the arrival lines |
 | `outrider/commander.py` | The CMDR tab: your ranks, money and fleet, inventory, engineering blueprints against your materials, missions, and combat and mining sessions, folded from the journals as they are read and kept in the database |
 | `outrider/earnings.py` | The CMDR tab's Earnings: what exploration, exobiology and mining paid you, when, where and with which ship |
@@ -104,9 +105,12 @@ For overlays, two read-only addresses give your status:
 - **`GET /api/status.txt?fields=system,region,fuel,target,unsold,body,sampling`** returns one line for an OBS text
   source.
 
-They are the only parts of `/api/` another web site's page may read. Every other request a browser labels as coming
-from another site is refused (curl and scripts send no such label and pass). No other site may show the page in a
-frame.
+For the in-game overlay's own panels on a stream, point an OBS Browser source at `/obs` instead: see
+[On a stream (OBS)](overlay.md#obs).
+
+Those two addresses are the only parts of `/api/` another web site's page may read. Every other request a browser
+labels as coming from another site is refused (curl and scripts send no such label and pass). No other site may show
+the page in a frame.
 
 ---
 

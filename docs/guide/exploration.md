@@ -160,9 +160,10 @@ not promises. Where they show, and how a finished species looks, is under [Here]
   under** (off by default) leaves the cheaper species out first: they are not counted in what a body could pay, Now's
   next stop and the suggested order do not name them, and a body is done once only they are left. A species you have
   started, one the rules cannot price, or one new to your codex (when codex finds count) is never skipped; the leaving
-  warnings do not name the skipped ones, and Here and the surface map's legend mark them **small**. The overlay,
-  the voice's answers and the tablets follow the two levels and **Codex finds count** set on the PC's page, so
-  Left behind and the voice's "what did I leave behind" keep a codex find too.
+  warnings do not name the skipped ones, and Here and the surface map's legend mark them **small**. Before the DSS, a
+  body whose signals could be a species new to your codex (✦ or ✪ beside it on Here) is kept too while codex finds
+  count, whatever the two levels. The overlay, the voice's answers and the tablets follow the two levels and **Codex
+  finds count** set on the PC's page, so Left behind and the voice's "what did I leave behind" keep a codex find too.
 
 <a id="-star-and-planet-types-new-to-your-codex"></a>
 
@@ -187,9 +188,9 @@ beacon's data does not count.
 
 - **The mark:** a landable body with geological signals and volcanism gets **✦** (✪: anywhere) when its volcanism
   could show a geological feature not in your codex for the region.
-- **The tooltip names the new ones,** since one volcanism can show one of a few features. Rocky magma, for one, can
-  show a sulphur dioxide fumarole or gas vent, a silicate magma lava spout, and now and then a silicate vapour gas
-  vent. The approach card says them too.
+- **The tooltip names the new ones,** since one volcanism can show any of a few features. Rocky magma on a rocky body,
+  for one, can show a sulphur dioxide fumarole or gas vent, a silicate magma lava spout or a silicate vapour gas vent;
+  on a metal-rich body, the same but for the lava spout. The approach card says them too.
 - **Every kind:** the body's hover card and its details panel (a 🪨 section) list every kind its volcanism allows, the
   new ones marked ✪ or ✦. With none new, the details panel says "(all in your codex in this region)", so no marks
   reads as checked; for a body outside the system you are in, only ✪ is judged and it says "somewhere".
@@ -260,7 +261,7 @@ on the Nearby tab; one choice for both.
   auto-target](plot-route.md#-targeting-and-auto-target).
 
 <p align="center">
-  <img src="../images/boxel.png" alt="Nearby in Boxel mode: the boxel you are in by number, visited ones with your scans, one Spansh knows, the rest to try, Next with its target button" width="900">
+  <img src="../images/boxel.png" alt="Nearby in Boxel mode: a finished boxel, its systems by number with your scans, and the nearest boxels of each kind with what they tend to hold" width="900">
 </p>
 
 ### The end of a boxel
