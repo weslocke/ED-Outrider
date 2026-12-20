@@ -553,6 +553,11 @@ t("nowSellPart, sellerTxt: a DSSA carrier as the place to sell, UC there at 75 %
                                                        "DSSA Sleeper Service (DSSA carrier) · Oorb · 120 ly (seen 6 d ago)"]);
   } finally { ev(`data = __d28`); }
 });
+t("sellableHere: a fleet carrier, your own too, pays 75 % of the cartographics and all of the biology", () => {
+  const u = `{total: 140e6, carto: {estimated_payout: 100e6}, bio: {estimated_value: 40e6}}`;
+  const at = (type, uc, vista) => ev(`sellableHere({type: ${JSON.stringify(type)}, has_uc: ${uc}, has_vista: ${vista}}, ${u}).value`);
+  assert.deepStrictEqual([at("Coriolis", true, true), at("FleetCarrier", true, true), at("FleetCarrier", false, true)], [140e6, 115e6, 40e6]);
+});
 t("missionKillsHtml: a massacre's kills 'counted', a wing's yours only, ✓ done once redirected, nothing for others (S8)", () => {
   const one = html(`missionKillsHtml({massacre: true, kills: 7, count: 18, wing: false})`);
   assert.deepStrictEqual([words(one), /^kills counted from your journal/.test(one.querySelector("b").title), /yours only|own kills/.test(one.querySelector("b").title)],

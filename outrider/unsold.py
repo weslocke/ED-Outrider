@@ -151,8 +151,8 @@ DEFAULT_DIRS = LIVE_DIRS + LEGACY_DIRS
 # Copyright 2021-2023 EDDiscovery development team, licensed under the Apache License, Version 2.0
 # (outrider/LICENSE-apache-2.0.txt). The formulas are the community's, from the Frontier forum; EDDiscovery's
 # is the reference implementation the community back-tests against.
-# Changed for ED Outrider: written as Python functions; the efficiency bonus is off by default
-# (efficiency_bonus), since it overshot real payouts by about 23%; the pre-3.3 branch is left out.
+# Changed for ED Outrider: written as Python functions; the honk's third is in every body's value; the pre-3.3
+# branch is left out.
 # --------------------------------------------------------------------------
 
 Q = 0.56591828
@@ -171,6 +171,11 @@ MAP_MULT_ALREADY_KNOWN = 3.3333333
 TERRAFORM_STATES = {"terraformable", "terraforming", "terraformed"}
 
 
+# What Universal Cartographics at a fleet carrier pays of a station's price, your own carrier included: the journal
+# records a sale there after the cut, BaseValue and Bonus both. The Bonus shows it exactly: 1,000 cr a body at a
+# station, and a multiple of 750 in 46 of the author's 47 sales at their own carrier and in all 3 at a DSSA carrier
+# (issue #28), in none of 8 at stations. Vista Genomics pays in full.
+CARRIER_UC_SHARE = 0.75
 FULL_SCAN_BONUS = 1000   # cr per body of a fully found, wholly undiscovered system (paid as the sale's Bonus)
 
 
@@ -214,21 +219,22 @@ def _odyssey_uplift(value: float, odyssey: bool) -> float:
     return value + (max(value * 0.3, 555.0) if odyssey else 0.0)
 
 
-def body_value(body: dict, mapped: bool, efficient: bool, odyssey: bool,
-               efficiency_bonus: bool = False) -> int:
-    """Estimated credits for selling this body's scan data.
+def body_value(body: dict, mapped: bool, efficient: bool, odyssey: bool) -> int:
+    """Estimated credits a station's Universal Cartographics pays for this body's data (a fleet carrier pays
+    CARRIER_UC_SHARE of it). The community's whole formula: the scan, a third of it again for the honk (at least
+    500 cr for a planet), and the map, 1.25x when done within the probe target (`efficient`; say True for a map
+    still to make, or one whose probes are not known).
 
-    efficiency_bonus applies the 1.25x reference multiplier for mapping within
-    the probe efficiency target. It is OFF by default: back-testing against this
-    account's own sale history showed it overshooting real payouts by ~23%,
-    while leaving it off lands within a few percent. See --calibrate.
+    The honk and the 1.25x were left out until 2026-12-20: the sales they were checked against were nearly all made
+    at the author's own carrier, whose 25 % cut is inside the journal's BaseValue, so they looked like too much.
     """
     star_type = body.get("StarType")
     planet_class = body.get("PlanetClass")
+    first = FIRST_DISCOVERY_MULT if body.get("first_discovered") else 1.0
 
     if star_type:
         base = star_base_value(star_type, body.get("StellarMass") or 1.0)
-        return int(base * FIRST_DISCOVERY_MULT) if body.get("first_discovered") else int(base)
+        return int((base + base / 3) * first)
 
     if not planet_class:
         # Belt clusters, barycentres and rings carry no cartographic value.
@@ -237,24 +243,19 @@ def body_value(body: dict, mapped: bool, efficient: bool, odyssey: bool,
     terraformable = (body.get("TerraformState") or "").lower() in TERRAFORM_STATES
     k = planet_k_value(planet_class, terraformable)
     base = planet_base_value(k, body.get("MassEM") or 1.0)
-
-    first_disc = body.get("first_discovered", False)
-    first_map = body.get("first_mapped", False)
+    honk = max(base / 3, 500.0)
 
     if not mapped:
-        return int(base * FIRST_DISCOVERY_MULT) if first_disc else int(base)
+        return int((base + honk) * first)
 
-    if first_disc and first_map:
-        value = _odyssey_uplift(base * MAP_MULT_FIRST_DISCOVERED_AND_MAPPED, odyssey)
-        value *= FIRST_DISCOVERY_MULT
-    elif first_map:
-        value = _odyssey_uplift(base * MAP_MULT_FIRST_MAPPED_ONLY, odyssey)
+    if body.get("first_mapped", False):
+        mult = MAP_MULT_FIRST_DISCOVERED_AND_MAPPED if body.get("first_discovered") else MAP_MULT_FIRST_MAPPED_ONLY
     else:
-        value = _odyssey_uplift(base * MAP_MULT_ALREADY_KNOWN, odyssey)
-
-    if efficient and efficiency_bonus:
+        mult, first = MAP_MULT_ALREADY_KNOWN, 1.0
+    value = _odyssey_uplift(base * mult, odyssey)
+    if efficient:
         value *= EFFICIENT_MAPPING_MULT
-    return int(value)
+    return int((value + honk) * first)
 
 # --------------------------------------------------------------------------
 # Vista Genomics species prices (post Update 14).
@@ -795,8 +796,7 @@ def analyse(events, args):
         body["first_discovered"] = body.get("WasDiscovered") is False
         body["first_mapped"] = body.get("WasMapped") is False
         is_mapped = key in mapped
-        value = body_value(body, is_mapped, mapped.get(key, False), odyssey,
-                           args.efficiency_bonus)
+        value = body_value(body, is_mapped, mapped.get(key, False), odyssey)
         explo_rows.append({
             "body": body.get("BodyName"),
             "system": body.get("StarSystem"),
@@ -815,8 +815,8 @@ def analyse(events, args):
         # Scan already paid: value the mapping alone (mapped value minus unmapped value).
         body["first_discovered"] = False
         body["first_mapped"] = body.get("WasMapped") is False
-        value = (body_value(body, True, mapped.get(key, False), odyssey, args.efficiency_bonus)
-                 - body_value(body, False, False, odyssey, args.efficiency_bonus))
+        value = (body_value(body, True, mapped.get(key, False), odyssey)
+                 - body_value(body, False, False, odyssey))
         explo_rows.append({
             "body": body.get("BodyName"), "system": body.get("StarSystem"),
             "type": body.get("StarType") or body.get("PlanetClass") or "belt/cluster",
@@ -886,7 +886,6 @@ def analyse(events, args):
         "commanders_seen": sorted(commanders),
         "commander_filter": args.commander,
         "odyssey": odyssey,
-        "efficiency_bonus": args.efficiency_bonus,
         "exploration": {
             "last_sold": last_explo_sell.isoformat() if last_explo_sell else None,
             "last_sale_earnings": sold_explo_total,
@@ -960,6 +959,8 @@ def report(result, args):
         print(f"  full-scan bonus: {cr(ex['full_scan_bonus'])}   ({ex['full_scan_systems']} system"
               f"{'' if ex['full_scan_systems'] == 1 else 's'} found complete, all undiscovered)")
     print(f"  ESTIMATED     : {cr(ex['estimated_value'] + ex.get('full_scan_bonus', 0))}")
+    print(f"  at a carrier  : {cr((ex['estimated_value'] + ex.get('full_scan_bonus', 0)) * CARRIER_UC_SHARE)}"
+          f"   (any fleet carrier, yours too, pays {CARRIER_UC_SHARE:.0%})")
     if ex["payout_ratio"] < 0.999:
         print(f"  after crew cut: {cr(ex['estimated_payout'])}   ({ex['payout_note']})")
     else:
@@ -1107,7 +1108,9 @@ def sale_pages(events, args, at=None):
                     page["bodies"] += 1
                     page["new"] += body["first_discovered"]
                     page["mapped"] += done is not None
-                    page["est"] += body_value(body, done is not None, bool(done), not args.no_odyssey, args.efficiency_bonus)
+                    page["est"] += body_value(body, done is not None, bool(done), not args.no_odyssey)
+            if "carrier" in page["at"]:   # BaseValue there is after the carrier's cut
+                page["est"] = round(page["est"] * CARRIER_UC_SHARE)
             if page["base"] and sold:
                 pages.append(page)
     return pages
@@ -1146,6 +1149,7 @@ def calibrate(events, args, at=None):
                   f"{total(ok, 'est'):>15,} {ratio(total(ok, 'est'), total(ok, 'base')):>6} "
                   f"{ratio(total(ok, 'paid'), total(ok, 'full')):>6}")
     print("-" * len(head))
+    print(f"estimate: at a carrier {CARRIER_UC_SHARE:.0%} of a station's price, which is what the journal records there.")
     print("pages: compared / sold. new: bodies nobody had discovered. paid: what you got of base value + bonus.")
     if good:
         est, base = total(good, "est"), total(good, "base")
@@ -1176,9 +1180,6 @@ def calibrate(events, args, at=None):
         for p in left:
             print(f"{p['ts']:%Y-%m-%d}  {p['at']:16} {str(p['matched']) + '/' + str(p['systems']) + ' systems':>15} match "
                   f"{p['base']:>15,} {p['est']:>15,} {ratio(p['est'], p['base']):>6} {ratio(p['paid'], p['full']):>6}")
-    print()
-    print("Note: what you actually bank can be lower than the game's base value")
-    print("if you sell at a fleet carrier that charges a cut.")
 
 
 NOTES = """\
@@ -1189,14 +1190,12 @@ fed with the real WasDiscovered / WasMapped / mass fields from your journal.
 Bodies you scanned before your last sale are excluded even if you flew past and
 re-scanned them. Run --calibrate to replay your own past sales and see how close
 the estimate lands, page by page (50 systems) and by where you sold; on the
-journals this was written against it comes out about 4% high at the commander's
-own carrier and about a quarter low at stations.
+journals this was written against it comes out within a few percent at stations
+and at the commander's own carrier. Sales of many cheap bodies pay more than it
+says.
 
-One deviation from the reference implementation: the 1.25x bonus for mapping
-inside the probe efficiency target is NOT applied by default. Including it
-overshot real recorded payouts by ~23% consistently across fifteen sales, while
-leaving it off lands within a few percent. --efficiency-bonus turns it back on,
-and --calibrate will show you the difference.
+The figures are a station's. Universal Cartographics at a fleet carrier, your own
+included, pays 75% of them, and the journal records the sale after that cut.
 
 Exobiology uses the post-Update-14 Vista Genomics price list, which matched
 every organic sale in these journals exactly. What the journal CANNOT tell you
@@ -1230,8 +1229,6 @@ Caveats
   the totals will be too high because they count data you have already sold.
 * Selling cartographic data does not clear organic data or vice versa, so the
   two cut-off dates are tracked separately and will usually differ.
-* What you actually bank can be below the estimate if you sell at a fleet
-  carrier that charges a cut.
 """
 
 
@@ -1255,9 +1252,8 @@ def main(argv=None):
                    help="Assumed fraction of organic samples that earn the 5x first-footfall bonus, "
                         "for runs whose body's footfall is not in the journals (the rest are priced x5 or x1 "
                         "from the body's scan). Default: calibrated from your past sales.")
-    p.add_argument("--efficiency-bonus", action="store_true",
-                   help="Apply the 1.25x bonus for mapping inside the probe efficiency "
-                        "target. Off by default -- see --calibrate.")
+    p.add_argument("--efficiency-bonus", action="store_true", help=argparse.SUPPRESS)   # always in now; kept so that
+    #                                                          a command given to a player (issue #28) still runs
     p.add_argument("--calibrate", action="store_true",
                    help="Replay your past sales and report how close the estimator is.")
     p.add_argument("--no-odyssey", action="store_true",

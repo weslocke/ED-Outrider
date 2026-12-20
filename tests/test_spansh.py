@@ -26,7 +26,7 @@ class DumpPricing(unittest.TestCase):
         r = ed_outrider.record_from_dump("Sys", dump)
         cv = ed_outrider.carto_values(r, False, None, None, None)
         expect = outrider.unsold.body_value({"PlanetClass": "Water world", "MassEM": 0.5, "TerraformState": "Terraformable"},
-                                      True, False, True)
+                                      True, True, True)
         self.assertEqual(cv["left"], expect)
         self.assertEqual(cv["now"], 0)
         # the same body once you have scanned it (no bonuses: someone discovered it) is worth the same in total

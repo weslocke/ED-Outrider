@@ -68,7 +68,7 @@ def T(s):
 
 
 ARGS = argparse.Namespace(commander=None, since=None, ignore_deaths=False, bonus_rate=None,
-                          efficiency_bonus=False, no_odyssey=False, top=0)
+                          no_odyssey=False, top=0)
 
 
 def scan(ts, system, addr, body_id, name, disc=False, star=False):

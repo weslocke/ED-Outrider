@@ -111,9 +111,8 @@ Genomics) on.
   it cannot come to you.
 - **DSSA carriers** count as stations do, marked **DSSA**: they are stationed for explorers for months (see
   [Nearest place to dock](plot-route.md#-nearest-place-to-dock)).
-- **UC 75%:** at another player's carrier, a DSSA one included, Universal Cartographics pays 75%, and the line says so.
-  Vista Genomics pays in full there, and so does your own carrier. Your squadron's is not marked: what it pays is not
-  known.
+- **UC 75%:** at a fleet carrier, your own included, Universal Cartographics pays 75% of what a station pays, and the
+  line says so. Vista Genomics pays in full there.
 
 ### 🎯 and 🛣 to your carrier
 

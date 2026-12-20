@@ -63,7 +63,7 @@ def dssa(callsign, name, system, x, services, seen=None):
 class DssaSellers(unittest.TestCase):
     """Issue #28 (Hiner399, 2026-12-01): far out, Now's sell line named a colony 9,492 ly away while a DSSA carrier,
     stationed for explorers, was much nearer: DSSA carriers count as places to sell, and Universal Cartographics at a
-    carrier that is not yours pays 75 % (his sale there: 49.357M of about 65.8M; Vista paid in full)."""
+    carrier pays 75 % (Vista in full)."""
     def setUp(self):
         self.db = ed_outrider.open_db(":memory:")
         self.addCleanup(self.db.close)
@@ -101,6 +101,14 @@ class DssaSellers(unittest.TestCase):
         s = self.state.sellers_summary()
         rows = [x for x in (s["uc"]["sell"], s["uc"]["nearest"]) if x["name"] == "TFF-34Z"]
         self.assertTrue(rows and all(x["dssa"] and x["id64"] == "777" for x in rows), rows)
+
+    def test_your_own_carrier_pays_less_for_uc_too(self):
+        """2026-12-20: 46 of the author's 47 bonuses at their own carrier are multiples of 750, not 1,000."""
+        self.j.carrier = {"callsign": "OWN-001"}
+        own = {"callsign": "OWN-001", "x": 10.0, "y": 0.0, "z": 0.0, "system": "Near", "id64": 5, "distance": 10, "has_uc": True}
+        with unittest.mock.patch.object(self.state, "carrier_summary", lambda *a, **k: own):
+            x = self.state.sellers_summary()["uc"]["sell"]
+        self.assertEqual((x["name"], x["yours"], x["uc_share"]), ("OWN-001", True, 0.75))
 
     def test_other_carriers_pay_less_for_uc(self):
         self.keep([])

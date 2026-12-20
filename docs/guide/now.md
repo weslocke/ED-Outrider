@@ -32,7 +32,8 @@ The card under the name shows one thing at a time, the most important first.
 - **Next:** otherwise, what to do here: "Bio on 1 e" with "up to 64.6M 👣×5" on the right, "Map 3 a", "Honk",
   "3 bodies to find in the FSS", "✓ nothing worth staying for". Its facts are under it: signals, gravity, atmosphere,
   how far it is ("≈" when about). With a per-species minimum (⚙ Settings → Worth stopping for), species under it are
-  left out, and a body with only those left is done.
+  left out, and a body with only those left is done. While **Codex finds count** is ticked there, a species new to
+  your codex is never left out, and a body not DSS'd whose signals could be one stays too.
 - **then:** the stop after it in the suggested order ("then: map 3 a · 1.2k ls · 2 more after"). After the last stop
   it says "then: honk" or "then: 5 bodies to find in the FSS" while the system still has them, else "then: nothing
   else worth the trip".
@@ -86,10 +87,11 @@ Sys 412 ly" under it. The row shows only once that is over your amber level or r
   the two holds most, with a large pad when your ship needs one. Another player's carrier is never named: it may have
   moved or be closed. DSSA carriers are stationed for explorers for months, so they count (marked **DSSA**; the list is
   [EDAstro's](plot-route.md), fetched at most hourly).
-- **UC 75%:** Universal Cartographics at another player's carrier (a DSSA one too) pays 75% of the value (the carrier
-  keeps the rest); Vista Genomics pays in full. What your squadron's carrier pays is not known, so it is not marked. The line says so, and its tooltip what the cartographics aboard would bring there.
+- **UC 75%:** Universal Cartographics at a fleet carrier pays 75% of what a station pays, your own carrier included;
+  Vista Genomics pays in full. The line says so, and its tooltip what the cartographics aboard would bring there. The
+  figure aboard is a station's.
 - **🎯** targets it, and from 250 ly **🛣** plots an exact route there at once (asking first when you follow a route).
-- **Docked** where your data sells, it says what selling here pays ("💰 sell here: 380M").
+- **Docked** where your data sells, it says what selling here pays ("💰 sell here: 380M"), at a carrier with the 75% counted.
 - **On a high-g approach** it shows that approach's stakes instead.
 - **A ship bought with Arx** (its hull has no credit value) gets no rebuy multiple.
 
@@ -216,7 +218,7 @@ On a planet, Now shows a map under its lines (beside them on a wide landscape sc
 plants, rigs, pins and sites around you, turning with you.
 
 <p align="center">
-  <img src="../images/surface.png" alt="The surface map on Now: rigs, samples, a mining location and the ship" width="900">
+  <img src="../images/surface.png" alt="The surface map on Now: rigs, samples, a mining location and the ship, the compass's degrees round the rim" width="900">
 </p>
 
 ### When it shows

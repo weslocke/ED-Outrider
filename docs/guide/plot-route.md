@@ -469,7 +469,7 @@ This is key-press automation like auto honk (and tools such as Auto_Neutron). Wh
   - **Around**: you, your destination in game, your carrier, your next stop or a system you name. The distances are
     from there (a row's hover says how far from you) and there is no jump count.
 - **Each row shows** how far it is (and a rough jump count), how far from its star (far ones marked), what it has,
-  its pads, its docking, and where the report came from and how old it is. A carrier not yours pays 75% for
+  its pads, its docking, and where the report came from and how old it is. Any carrier, yours too, pays 75% for
   cartographics; the rows do not mark it (Now's sell line does).
 - **Plot here** puts the system in To and plots it with the plotter chosen above (Exact when Trade or Carrier is
   chosen). Following the route works as usual.

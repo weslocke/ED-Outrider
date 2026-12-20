@@ -2128,7 +2128,7 @@ function nowRiskLine() {
 }
 // the review's #11: where to sell what is at risk, with 🎯 and (from SELL_PLOT_MIN_LY) 🛣: the nearest place for the
 // service holding most of it (sellers_summary's `sell`: a station, your own carrier or a DSSA carrier (issue #28), with
-// a pad for your ship); one name when that place does both. At another player's carrier (a DSSA one) Universal
+// a pad for your ship); one name when that place does both. At a fleet carrier, your own too, Universal
 // Cartographics pays `uc_share` (75 %): marked, with what the cartographics aboard would bring there in the title. 🛣 replaces a route you follow only once you say so (NS.ask), as the carrier's does
 const SELL_PLOT_MIN_LY = CARRIER_PLOT_MIN_LY;
 const NS = {ask: false};
@@ -3530,7 +3530,7 @@ function firstsSeenText(m, now = Date.now()) {
 }
 // The "mapped" call-out's words, from the facts alone (no personality lines): "A 2 mapped efficiently, 3.4M. Next:
 // biology on C 2, up to 19.0M." The efficiency is ProbesUsed against EfficiencyTarget; the value is the body's data
-// with its first bonuses and never the efficiency bonus (Outrider's estimates leave it out). Next is the suggested
+// with its first bonuses, and the efficiency bonus when it landed. Next is the suggested
 // order's first stop by your levels, the one Now shows.
 function mappedText(m) {
   const over = m.probes != null && m.target != null ? m.probes - m.target : null;
@@ -5152,7 +5152,8 @@ function unsoldThresholds(u) {
 // exobiology at Vista Genomics), and its level: a UC-only carrier is no place to sell 300M of bio.
 function sellableHere(dk, u) {
   if (!dk || !(dk.has_uc || dk.has_vista) || !u || u.error || u.total == null) return null;
-  const value = (dk.has_uc ? (u.carto || {}).estimated_payout || 0 : 0) + (dk.has_vista ? (u.bio || {}).estimated_value || 0 : 0);
+  // a fleet carrier's Universal Cartographics, your own too, pays 75 % (the server's CARRIER_UC_SHARE)
+  const value = (dk.has_uc ? ((u.carto || {}).estimated_payout || 0) * (dk.type === "FleetCarrier" ? 0.75 : 1) : 0) + (dk.has_vista ? (u.bio || {}).estimated_value || 0 : 0);
   return {value, level: unsoldLevel({...u, total: value})};
 }
 const leftToSell = u => [(u.carto || {}).estimated_payout && `${credits(u.carto.estimated_payout)} cr cartographics (Universal Cartographics)`,
@@ -5213,7 +5214,7 @@ function firstsSeenLine(w) {
 }
 // The nearest places to sell (Spansh station search): the nearest trustworthy one of each kind.
 // Your own carrier is the journal's (where it is now, S55): with how many carrier jumps would bring it to you. svc
-// "uc": what Universal Cartographics pays at another player's carrier (uc_share, issue #28)
+// "uc": what Universal Cartographics pays at a carrier, your own too (uc_share, issue #28)
 const sellerTxt = (x, svc) => !x ? "" : `${x.squadron && !(x.carrier_name || x.name) ? "your squadron's carrier" : `${esc(x.carrier_name || x.name)}${x.yours ? " (your carrier)" : x.squadron ? " (your squadron's carrier)" : x.dssa ? " (DSSA carrier)" : x.carrier ? " (carrier)" : ""}`} · ${esc(x.system)} · ${x.distance.toLocaleString("en-US", {maximumFractionDigits: 0})} ly` +
   (effRange() && x.distance ? ` ≈ ${jumpsFor(x.distance)} jump${jumpsFor(x.distance) > 1 ? "s" : ""}` : "") +
   (x.yours && x.carrier_jumps ? ` · ≈ ${x.carrier_jumps} carrier jump${x.carrier_jumps === 1 ? "" : "s"} to you` : "") +
@@ -13228,7 +13229,7 @@ function onData() {
         const u = data.unsold, sold = data.last_sale && m.dock_ts && data.last_sale.ts >= m.dock_ts;
         // "nothing was sold" only where you could have: a carrier or settlement without UC or Vista (a fuel
         // stop) says nothing, and one with only one of them counts only what it buys
-        const could = sellableHere({has_uc: m.has_uc, has_vista: m.has_vista}, u);
+        const could = sellableHere({has_uc: m.has_uc, has_vista: m.has_vista, type: m.type}, u);
         if (!sold) { if (could && could.level === "urgent") alertOut("sell", `Undocked with ${credits(u.total)} cr still aboard`, "Nothing was sold.",
                                                                   {sound: "alert", say: () => line("undocked_unsold", {value: credits(u.total)})}); }
         else alertOut("sell", `Undocked with ${credits(u.total)} cr still aboard`, `Still to sell: ${leftToSell(u)}.`,   // part of it was sold here

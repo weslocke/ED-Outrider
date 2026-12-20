@@ -593,6 +593,11 @@ upstream project's choices, not rules of the game.
 - **Only `/api/status` and `/api/status.txt` are readable cross-site,** for stream overlays: they alone send
   `Access-Control-Allow-Origin: *` (no credentials are involved), so a fetch from an overlay page on another origin or
   a local file can read them (review F6).
+- **The overlay on a stream is a page, `/obs`, not a capture of the window** (issue #32, 2026-12-17). OBS's Window
+  Capture skips a tool window, which the overlay window is on Windows, and Game Capture takes only what is drawn inside
+  the game. So static/obs.js draws `GET /api/overlay`'s panels again as SVG for a Browser Source: a second painter to
+  keep in step with `overlay_window.paint`. It is same-origin, so `OPEN_GETS` did not grow, and its polling never
+  counts as the overlay window.
 - **The surface map's altitude in a browser is capped at the server's** (`[defaults] surface_alt`, review F24): the
   server sends positions only below its own altitude, so a browser set higher would show a frozen map. A lower one
   hides sooner, as before. Climbing past the altitude wakes the page once, so the map goes away on time.
@@ -833,7 +838,7 @@ upstream project's choices, not rules of the game.
   targeted" is checked before anything else (a panel open does not make it an error), and the check after the plot
   also accepts NavRoute.json ending at the next system (a waypoint beyond a plain jump plots a route whose first
   hop differs). A wrong target is said by name. A cancelled run still holds its closing map tap for the full
-  TAP_S. Auto honk's miss is not held against the fire group when your own jump started during the hold or the
+  `MAP_TAP_S`. Auto honk's miss is not held against the fire group when your own jump started during the hold or the
   wait for the scan.
   The toggle and delay are the server's (meta `autotarget`, beating the config once used), not per browser.
   The game's own "in danger" (Status.json bit 22) is on for every FSD use, from the charge until 16-26 s after a
@@ -1707,18 +1712,20 @@ upstream project's choices, not rules of the game.
   he sold at): stationed for explorers for months, it stays put. Its place is the kept DSSA list's, Spansh's report of
   it giving way (with Spansh's id64 for 🎯 when both put it in the same system); one the list says is away on a
   restock run is left out. The list's services, or Spansh's when Spansh lists it for the service.
-- **Universal Cartographics at another player's carrier pays 75 %** (`CARRIER_UC_SHARE`, issue #28): Hiner399's sale
-  at a DSSA carrier paid 49.357M where the estimate's 57.3M at 75 % would be 43M and the full value about 65.8M, and
-  Pioneer uses 75 % (the owner's 12.5 % and the rest lost); his Vista sale there paid in full (678.8M of 680.5M). Your
-  own carrier pays in full (the author's two sales there, 2026-10-08); your squadron's is not known, so nothing is
-  said. The figure aboard stays the full value; the sell line and the sell lists mark "UC 75%" at a carrier that is
-  not yours, the title with what the cartographics aboard would bring there. Hiner's full value against the estimate
-  (about 13 % under) waits on his sale lines: the author's 28 sales put the estimate 2.0 % over `BaseValue`.
-  **In doubt since 2026-12-20:** `--calibrate` by place puts `BaseValue` at stations at 1.33 times the estimate (median
-  of 5 pages over 5M, 80 % or more new bodies) and at the author's own carrier at 0.97 (median of 22), and two of
-  Hiner's one-star sales paid 4/3 of it, one exactly it. So a carrier, your own too, seems to pay 75 % inside
-  `BaseValue`, and the estimate to be that carrier figure: a station then pays a third more than the figure aboard, and
-  "UC 75%" takes the cut twice. Not changed yet.
+- **Universal Cartographics at a fleet carrier pays 75 %, your own too** (`outrider.unsold.CARRIER_UC_SHARE`, issue
+  #28; until 2026-12-20 only another player's was marked). The journal records the sale after the cut, `BaseValue` and
+  `Bonus` both, so nothing in it says a share was taken. `Bonus` gives it away: it is 1,000 cr a body at a station, and
+  a multiple of 750 in 46 of the author's 47 sales at their own carrier and all 3 of Hiner399's at a DSSA carrier, in 0
+  of 8 at stations. Pioneer's figure is 75 % too. Your squadron's is taken to be the same: no sale there was seen. Vista
+  pays in full (Hiner's 678.8M of 680.5M). The figure aboard stays a station's price; the sell line and lists mark
+  "UC 75%", and "sell here" at a carrier counts it.
+- **The cartographic estimate is the community's whole formula** (`body_value`, 2026-12-20): the scan, a third of it
+  for the honk (500 cr at least for a planet), and 1.25x for a map within the probe target. Both were left out before
+  because they overshot the author's sales, nearly all made at a carrier, whose cut was not known of. Over 57 sale pages
+  (`--calibrate`): stations 1.008 times what the game paid, the author's carrier 1.040; before, 0.760 and, with no cut
+  taken off, 1.044. Pages of many cheap bodies still come out low. A map still to make, and the rescan checklist's, is
+  priced as an efficient one; a map made is priced by its probes where they are known (Unsold, the "mapped" call-out).
+  Body values rose by about a third, and the 500,000 green-row level stayed, so more bodies pass it.
 - **"Nearest scoopable star?" answers, nothing more** (the review's #7, 2026-10-27; the read-only tool
   `nearest_scoopable`, so the MCP bridge and the AI layer have it too): the nearest known star in Nearby that scoops,
   "within one jump" by the range with the fuel and cargo aboard now (`jump_range_now`), the star you are at said first
@@ -2137,9 +2144,11 @@ entry or 💰 a voucher; for a species not logged yet, `codexMark`'s ✦ / ✪ a
 samples ("2/3", "0/3", ✓ when done, "lost ✗"), then the value and "small". Here gives each genus a line of its own,
 A to Z (`lines`, `.bl`): its items had run together and wrapped anywhere, one genus' count and its codex line
 reading as the species twice. A run under way and a composition scan's species take their codex entry into the item
-(`codexOf`), as a finished one did. A guess keeps its "?" and the species muted. On the tablet the legend's row puts
-everything after the name and its marks on a second line (`lgDt`, tablet.css `.lg-dt`; `lead` drops a "· " that would
-start it): "two lines over wrapping".
+(`codexOf`), as a finished one did. A guess keeps its "?" and the species muted. Before the DSS an option names the
+genus and the species it could be, muted, the likeliest first, past three "+N" (`optionName`, 2026-12-14): the genus
+alone with a ✪ read as the species just logged on the next body. On the tablet the legend's row puts everything after
+the name and its marks on a second line (`lgDt`, tablet.css `.lg-dt`; `lead` drops a "· " that would start it): "two
+lines over wrapping".
 
 ### The Map's Galaxy mode (issue #30, 2026-12-11)
 AivarasAK asked for a galaxy map with a heat map of visited systems. Everyone's travels would need the whole EDDN
@@ -2293,8 +2302,7 @@ confirmed while playing. Treat reports about them as likely real.
 - Codex finds in Left behind and the voice's "what did I leave behind" (2026-12-12): the marks were checked on a copy
   of the author's database (20 bodies within 100 ly, none shown before), the list and the spoken answer with fakes
   only; Codex finds count reaching the overlay from the PC's tick likewise.
-- DSSA carriers as places to sell and "UC 75%" at another player's carrier (issue #28, 2026-12-03): built on
-  Hiner399's sale at a DSSA carrier and Pioneer's figure.
+- DSSA carriers as places to sell (issue #28, 2026-12-03), and "sell here" with a carrier's 75 % counted (2026-12-20).
 - The launcher on a Python with the system's own Piper (issue #27, Fedora 45's Python 3.15 with python3-piper-tts):
   `--system` / `--system-site-packages` tested with mocks only; the reporter has not confirmed it yet.
 - The Ship page (2026-11-09): Pips, LegalState and the journal's UnderAttack and CockpitBreached are from Frontier's manual;

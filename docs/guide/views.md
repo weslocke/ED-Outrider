@@ -58,8 +58,9 @@ Ctrl 0 to go back) works as well, and the browser remembers it for Outrider.
 
 ⚙ Settings → Display → **Theme on this browser** dresses the page in one of the tablet's themes: LCARS, Elite,
 Babylon 5 (Earthforce, Narn, Minbari, Centauri, Vorlon, Shadows), Sith, Rebel Alliance or Dark. Each comes with its
-colours, its lettering on the title, tabs and labels, and its shapes. **Default - Outrider** is the look in the other
-pictures on this page, and the only one that follows your system's light mode. Each browser keeps its own choice, and the tablet has its own.
+colours, its lettering on the title, tabs and labels, and its shapes. The other pictures on this page are in **Elite**.
+**Default - Outrider**, the look you start with, is the only one that follows your system's light mode. Each browser
+keeps its own choice, and the tablet has its own.
 
 <p align="center">
   <img src="../images/themes.png" alt="The desktop page in four themes: LCARS, Elite, Minbari and Centauri" width="900">
@@ -75,7 +76,7 @@ The **header** across the top of the page shows:
   nothing in between;
 - your carrier (the Carrier tile, below);
 - the nearest places to sell (your carrier and your squadron's among them while its UC or Vista is on, and the DSSA's
-  carriers; UC at another player's carrier pays 75%);
+  carriers; Universal Cartographics at any carrier pays 75%);
 - the last backup.
 
 ### The Carrier tile
@@ -313,7 +314,7 @@ smaller radius shows them all.
 **Here** shows the current system body by body: values, bio and geo signals, 🌋 volcanism, and before the DSS the
 genera each bio signal could be. It switches between *list*, *tree* (orbital order) and *schematic*.
 
-<img src="../images/here.png" alt="The current system">
+<img src="../images/here.png" alt="Here viewing another system: its bodies with a line per genus, the schematic under them, and one body's panel open">
 
 ### The list and its columns
 
@@ -408,6 +409,8 @@ How the guesses are made is in [How the exobiology guesses work](exploration.md#
 **The body panel** (click a body):
 
 - lists why each other genus is not expected ("pressure too low");
+- for geological signals, lists the kinds its volcanism can show (🪨), the ones new to your codex marked ✪ or ✦ (see
+  [Geology new to your codex](exploration.md#-star-and-planet-types-and-geology-new-to-your-codex));
 - for a star, says its kind in words ("main sequence", "white dwarf (hydrogen-rich)");
 - links a biology codex entry to Canonn's Bioforge (where it grows, and in what conditions).
 
@@ -785,8 +788,8 @@ What exploration, exobiology and mining paid you, from every sale in your journa
     scans still to redo ("Next: rescan 12 lost scans in the FSS"), never "nothing worth staying for".
 - **Left behind** lists nearby systems with work over your thresholds, nearest first. A click on System, Dist or Worth
   sorts by it (Worth: the most valuable first), kept per device. While **Codex finds count** is ticked, a body whose
-  likeliest species is new to your codex is listed whatever it pays, marked ✦ (new in that region) or ✪ (new
-  anywhere), as the leaving warnings judge it.
+  likeliest species is new to your codex, or before the DSS any species its signals could be, is listed whatever it
+  pays, marked ✦ (new in that region) or ✪ (new anywhere), as the leaving warnings judge it.
 - **Your records**, folded at the end, lists the most extreme bodies among your own scans and the system farthest from
   Sol you have been to. The bodies: hottest and biggest star, hottest and coldest planet, highest and lowest gravity
   you could land on, the highest-gravity Earth-like, the thickest atmosphere, the fastest spin, the widest ring...

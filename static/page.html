@@ -173,7 +173,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     the cartographic estimate for what is on board from that system; lost data can be re-earned by scanning those bodies again
     (and mapping them again for a lost first map): with show lost ticked and a <i>within</i> distance, the list is that rescan checklist,
     marked amber part-way and green once everything lost is scanned again (until you sell it). The Lost columns price what is still
-    to scan and to map again (with the bonuses you earned, no efficiency bonus; a map counts what it adds on top of the scan), so the two add up.
+    to scan and to map again (with the bonuses you earned, a map as an efficient one; a map counts what it adds on top of the scan), so the two add up.
     Seen by others: someone else has scanned this since you (checked on Spansh once a day per system, most valuable first; <code>[spansh] watch_firsts</code> turns it off).</div>
   <h3 class="subhead">Left behind <span class="unk">· visited systems within
     <select id="lbRadius"><option>50</option><option selected>100</option><option>200</option></select> ly with work worth going back for</span> <span class="swbar"><button type="button" class="mini swbtn" hidden></button><button type="button" class="mini swclear" hidden title="untick every system ticked for a sweep">✕ untick all</button><span class="swmsg" role="status"></span></span></h3>
@@ -833,7 +833,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <span class="hint">codex entries earn vouchers and are per region and per colour variant; where the colour can be told (the surface materials, or the star that shines brightest on the body, once every star in the system is known) a new colour of a logged species is flagged too, otherwise only a new species is</span></label>
       <label data-find="defaults.body_highlight_level" class="mod">Highlight a body in Here when its scan + map data pays over
         <input type="number" id="hlBody" min="0" step="100000" style="width:9em"> cr<span class="reset" data-reset="hlBody">reset</span>
-        <span class="hint">the row turns green; straight Universal Cartographics value, no first-discovery, first-mapped or efficiency bonus</span></label>
+        <span class="hint">the row turns green; straight Universal Cartographics value at a station, mapped efficiently, no first-discovery or first-mapped bonus</span></label>
       <label data-find="defaults.biology_highlight_value" class="mod">Highlight a body's bio when its species could pay over
         <input type="number" id="hlBio" min="0" step="1000000" style="width:9em"> cr<span class="reset" data-reset="hlBio">reset</span>
         <span class="hint">the Bio cell and the body name turn violet; straight Vista Genomics value, no first-footfall ×5</span></label>
@@ -897,7 +897,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <input type="number" id="limpetsLow" min="2" max="50" step="1" style="width:4.5em"> or fewer
         <span class="hint">the Mining Officer, once a stint; also the hold nearly full (about 5 minutes at your rate) and full, with the best price nearby for what you carry. Now and the overlay's system strip show the mining line while you mine</span></label>
       <label class="mod"><input type="checkbox" id="miningLimpets"> Remind me to take limpets when I undock in a mining ship without any
-        <span class="hint">a ship with a refinery, or a collector or prospector limpet controller, leaving the pad (a station or a carrier) with none in the hold: the Mining Officer reminds you while you can still turn back. Off by default</span></label>
+        <span class="hint">a ship with a refinery, a prospector limpet controller, or a mining or universal multi-limpet controller, leaving the pad (a station or a carrier) with none in the hold: the Mining Officer reminds you while you can still turn back. Off by default</span></label>
       <div class="mod inlineopts" id="prospectOpts">Prospector call-out: say a rock with
         <input type="number" id="prospectPct" min="1" max="100" step="1" style="width:4.5em" aria-label="threshold %"> % or more of the minerals ticked (each can have its own beside it)
         <label title="their percentages added up: tick Platinum, Palladium, Gold, Silver and Osmium with 50 for a rock half precious metals"><input type="checkbox" id="prospectCombined"> combined</label>

@@ -979,7 +979,7 @@ class Batch2Values(unittest.TestCase):
         rows = outrider.unsold.analyse(ev + [mapped("2026-01-03T00:05:00Z")], ARGS)["exploration"]["rows"]
         body = {"PlanetClass": "High metal content body", "MassEM": 1.0, "TerraformState": "", "first_mapped": True}
         self.assertEqual([(r["map_only"], r["value"]) for r in rows],
-                         [(True, outrider.unsold.body_value(body, True, False, True) - outrider.unsold.body_value(body, False, False, True))])
+                         [(True, outrider.unsold.body_value(body, True, True, True) - outrider.unsold.body_value(body, False, False, True))])
         # Here agrees: the rescanned body is sold data, not something on board
         for e in ev:
             self.j.handle(e[2])
@@ -991,7 +991,28 @@ class Batch2Values(unittest.TestCase):
         # EDDiscovery's EstimatedValues.cs floors the base value at 500 before the mapping multiplier
         icy = {"PlanetClass": "Icy body", "MassEM": 0.01, "TerraformState": "", "first_discovered": True, "first_mapped": True}
         self.assertEqual(outrider.unsold.planet_base_value(300.0, 0.01), 500.0)
-        self.assertEqual(outrider.unsold.body_value(icy, True, False, True), int((500 * 3.699622554 + 555) * 2.6))
+        self.assertEqual(outrider.unsold.body_value(icy, True, True, True), int(((500 * 3.699622554 + 555) * 1.25 + 500) * 2.6))
+
+    def test_the_honk_and_an_efficient_map_are_paid(self):
+        """2026-12-20: a third again for the honk (500 cr at least for a planet, no least for a star) and 1.25x for a map
+        within the probe target were left out. The star is one of Hiner399's one-body sales (issue #28): the formula
+        without the honk said 1,206, the game paid 1,608."""
+        V = outrider.unsold.body_value
+        self.assertEqual(V({"StarType": "M", "StellarMass": 0.332}, False, False, True), 1608)
+        icy = {"PlanetClass": "Icy body", "MassEM": 0.01, "TerraformState": ""}
+        self.assertEqual(V(icy, False, False, True), 1000)
+        hmc = {"PlanetClass": "High metal content body", "MassEM": 1.0, "TerraformState": ""}
+        base = outrider.unsold.planet_base_value(9654.0, 1.0)
+        self.assertEqual(V(hmc, False, False, True), int(base * 4 / 3))
+        self.assertAlmostEqual(V(hmc, True, True, True) - base / 3, 1.25 * (V(hmc, True, False, True) - base / 3), delta=2)
+
+    def test_calibrate_takes_a_carriers_cut_off_the_estimate(self):
+        """The journal records a carrier's sale after its 25 %, your own carrier's too."""
+        ev = [scan("2026-01-01T00:00:00Z", "A", 1, 0, "A", star=True), sale("2026-01-02T00:00:00Z", ["A"])]
+        est = lambda where: outrider.unsold.sale_pages(ev, ARGS, lambda ts, who: where)[0]["est"]
+        for where in ("your carrier", "squadron carrier", "other carrier"):
+            self.assertEqual(est(where), round(est("station") * 0.75), where)
+        self.assertEqual(est("unknown"), est("station"))
 
     def test_the_eddiscovery_port_keeps_its_notice(self):
         """The value model is ported from EDDiscovery's EstimatedValues.cs (Apache 2.0, the author, 2026-11-22): its
@@ -2616,10 +2637,10 @@ class RescanChecklist(unittest.TestCase):
                                                                                   "maps_lost": 0, "maps_redone": 0, "todo_scan": ["A"],
                                                                               "todo_map": []}))
 
-    # values: what is still lost, with the bonuses earned, as outrider.unsold.body_value prices it (no efficiency bonus)
+    # values: what is still lost, with the bonuses earned, as outrider.unsold.body_value prices it
     def worth(self, id64, body, mapped):
         rec = json.loads(self.db.execute("SELECT record FROM own_bodies WHERE system=? AND body_id=?", (id64, body)).fetchone()[0])
-        return outrider.unsold.body_value(dict(rec["ed"], first_discovered=True, first_mapped=True), mapped, False, True)
+        return outrider.unsold.body_value(dict(rec["ed"], first_discovered=True, first_mapped=True), mapped, True, True)
 
     def test_values_of_what_is_still_lost(self):
         self.jump("2026-01-01T00:00:00Z", "Worth", 11)
@@ -2662,7 +2683,7 @@ class RescanChecklist(unittest.TestCase):
                                       "SystemAddress": 12, "StarPos": [0, 0, 0]})]]
         evs += [scan("2026-01-01T00:01:00Z", "Est", 12, b, "Est A" if b == 1 else f"Est A {b}", star=b == 1) for b in (1, 2, 3)]
         dss = {"event": "SAAScanComplete", "timestamp": "2026-01-01T00:02:00Z", "SystemAddress": 12, "BodyID": 2,
-               "BodyName": "Est A 2", "ProbesUsed": 9, "EfficiencyTarget": 6}
+               "BodyName": "Est A 2", "ProbesUsed": 5, "EfficiencyTarget": 6}   # (the checklist prices a map as an efficient one)
         evs.append((T(dss["timestamp"]), None, dss))
         aboard = [r for r in outrider.unsold.analyse(evs, ARGS)["exploration"]["rows"] if r["system"] == "Est"]
         self.assertEqual(len(aboard), 3)

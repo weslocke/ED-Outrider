@@ -408,9 +408,9 @@ LOOKUP_DOWN_S = 10 * 60      # s: Spansh or EDSM unavailable this long gets a ca
 BIO_TAGS_SHOWN = 40          # the surface map draws about this many tagged plants (tags_shown: nearest first)
 SELLER_REFRESH_LY = 100      # look for the nearest places to sell again after moving this far
 SELLER_REFRESH_S = 6 * 3600  # ...or this long (carriers move)
-# Universal Cartographics at another player's carrier pays this share (the rest is the carrier's tariff): Hiner399's
-# sale at a DSSA carrier (issue #28, 2026-12-01: 49.357M paid of about 65.8M) and Pioneer's 75 %. Vista pays in full.
-CARRIER_UC_SHARE = 0.75
+# Universal Cartographics at a fleet carrier, your own too, pays this share of a station's price (the evidence is beside
+# outrider.unsold's CARRIER_UC_SHARE). Vista pays in full.
+CARRIER_UC_SHARE = outrider.unsold.CARRIER_UC_SHARE if outrider.unsold else 0.75
 EDSM_SYSTEM = "https://www.edsm.net/api-v1/system"
 EDSM_SPHERE = "https://www.edsm.net/api-v1/sphere-systems"
 EDSM_BODIES = "https://www.edsm.net/api-system-v1/bodies"   # ?systemName=: {name, bodyCount, bodies: [{type...}]}
@@ -523,7 +523,7 @@ BIO_MIN = 10_000_000
 BIO_SPECIES_MIN = 0   # [defaults] bio_species_min: a species worth less is skipped (issue #31); 0 is off
 SOUNDS_DEFAULT = True
 # Rows in Here stand out when a body's data is worth this much, bonuses left out: cartographic (scan +
-# map, no first-discovery / first-mapped / efficiency bonus) and exobiology (no first-footfall x5).
+# map, an efficient one; no first-discovery / first-mapped bonus) and exobiology (no first-footfall x5).
 BODY_HIGHLIGHT = 500_000
 BIO_HIGHLIGHT = 10_000_000
 # Whether Here's Max column counts first-discovery / first-mapped / first-footfall bonuses (Now always does:
@@ -2976,7 +2976,7 @@ def carto_values(r, scanned, f, scan_state, map_state, odyssey=True):
         def price(bonus):
             body = dict(r["ed"], first_discovered=first_disc and bonus, first_mapped=first_map and bonus)
             return (outrider.unsold.body_value(body, False, False, odyssey),
-                    outrider.unsold.body_value(body, True, False, odyssey) if planet else None)
+                    outrider.unsold.body_value(body, True, True, odyssey) if planet else None)
         (scan_b, map_b), (scan_p, map_p) = price(True), price(False)
     else:   # Spansh's search-level estimates (scan, scan + map), no bonuses in them
         scan_b = scan_p = r.get("scan_value") or 0
@@ -6403,7 +6403,7 @@ class Journals:
             # the page's undock alert keys on this, not on Status.json (which reads 'not docked' on foot)
             d = self.docked or {}
             self.moment("undocked", ts, station=ev.get("StationName") or d.get("station") or "", dock_ts=d.get("ts"),
-                        has_uc=bool(d.get("has_uc")), has_vista=bool(d.get("has_vista")))
+                        has_uc=bool(d.get("has_uc")), has_vista=bool(d.get("has_vista")), type=d.get("type"))
             self.docked = None
             meta_set(self.db, "docked", None)
             return
@@ -7388,13 +7388,13 @@ def own_firsts(db, id64, system):
 def firsts_body_value(row, mapped):
     """What a body on the rescan checklist pays (an own_firsts row with its own_bodies record as body_record), as
     top_finds and lost_bodies value it: outrider.unsold.body_value with the first-discovery and first-mapped bonuses you
-    earned there, without the efficiency bonus. 0 with no scan record (or no outrider.unsold)."""
+    earned there, a map taken as an efficient one. 0 with no scan record (or no outrider.unsold)."""
     raw = row["body_record"] if "body_record" in row.keys() else None
     rec = json.loads(raw) if raw else {}
     if not outrider.unsold or not rec.get("ed"):
         return 0
     body = dict(rec["ed"], first_discovered=row["was_discovered"] == 0, first_mapped=row["was_mapped"] == 0)
-    return outrider.unsold.body_value(body, mapped, False, True)
+    return outrider.unsold.body_value(body, mapped, True, True)
 
 
 def firsts_recovery(disc, disc_states, mapped, map_states, losses, system=None):
@@ -12178,7 +12178,7 @@ class State:
                          notable=NOTABLE_PLANETS.get(rec.get("subtype")))
                 if rec.get("ed") and outrider.unsold:
                     m["base_value"] = outrider.unsold.body_value(dict(rec["ed"], first_discovered=False, first_mapped=False),
-                                                           True, False, True)
+                                                           True, True, True)
                 if m["kind"] == "bio":
                     if m["system"] not in ctxs:
                         recs = [json.loads(r["record"]) for r in self.db.execute(
@@ -12258,7 +12258,7 @@ class State:
             else:
                 extra.update(facts)
         elif kind == "mapped":
-            facts = self.mapped_facts(sid, m["body_id"])
+            facts = self.mapped_facts(sid, m["body_id"], m.get("probes") is None or m.get("target") is None or m["probes"] <= m["target"])
             if facts is None:
                 extra = None
             else:
@@ -12276,10 +12276,10 @@ class State:
         self._moment_extra[m["seq"]] = (key, extra)
         return extra
 
-    def mapped_facts(self, id64, body_id):
+    def mapped_facts(self, id64, body_id, efficient=True):
         """A planet just mapped, for the "mapped" call-out: its short name and what its data pays now it is mapped
-        (with its first-discovery and first-mapped bonuses, as Here prices it; the efficiency bonus stays out, as
-        in every estimate). None for a body nobody scanned or one that is not a planet."""
+        (with its first-discovery and first-mapped bonuses, as Here prices it; with the efficiency bonus when it
+        landed). None for a body nobody scanned or one that is not a planet."""
         row = self.db.execute("SELECT name, record FROM own_bodies WHERE system=? AND body_id=?", (id64, body_id)).fetchone()
         if not row:
             return None
@@ -12292,7 +12292,7 @@ class State:
         value = None
         if rec.get("ed") and outrider.unsold:
             value = outrider.unsold.body_value(dict(rec["ed"], first_discovered=bool(f and f["was_discovered"] == 0),
-                                              first_mapped=bool(f and f["was_mapped"] == 0)), True, False, True)
+                                              first_mapped=bool(f and f["was_mapped"] == 0)), True, efficient, True)
         return {"body": short_name(where[0], row["name"]) if where else row["name"], "value": value}
 
     def merged_records(self, id64):
@@ -12433,7 +12433,7 @@ class State:
                     bio = {"body": r["name"], "value": val}
             if r["name"] in mapped or r.get("was_mapped") is True:
                 continue   # mapped by you, or (your scan says) by someone else: not pointed out (the author, 2026-10-09)
-            value = outrider.unsold.body_value(dict(r["ed"], first_discovered=False, first_mapped=False), True, False, True) \
+            value = outrider.unsold.body_value(dict(r["ed"], first_discovered=False, first_mapped=False), True, True, True) \
                 if r.get("ed") and outrider.unsold else r.get("value")
             worth.append({"body": r["name"], "subtype": r.get("subtype"), "terraformable": bool(r.get("terraformable")),
                           "notable": NOTABLE_PLANETS.get(r.get("subtype")), "value": value})
@@ -12697,7 +12697,7 @@ class State:
             body = dict(rec["ed"], first_discovered=bool(f and f["was_discovered"] == 0),
                         first_mapped=bool(f and f["was_mapped"] == 0))
             t = per.setdefault(r["system"], [0, 0])
-            t[0] += outrider.unsold.body_value(body, (r["system"], r["body_id"]) in mapped, False, True)
+            t[0] += outrider.unsold.body_value(body, (r["system"], r["body_id"]) in mapped, True, True)
             t[1] += 1
         out = {name: {"id": str(i), "value": per[i][0], "bodies": per[i][1]} for name, i in ids.items() if i in per}
         self._sold_values = (key, out)
@@ -13745,7 +13745,7 @@ class State:
                     if judge(*m)[0] != "lost":
                         continue
                 plain = dict(rec["ed"], first_discovered=False, first_mapped=False)
-                inc = outrider.unsold.body_value(plain, True, False, True) - outrider.unsold.body_value(plain, False, False, True)
+                inc = outrider.unsold.body_value(plain, True, True, True) - outrider.unsold.body_value(plain, False, False, True)
                 maps.append({"body": short_name(c["name"], r["name"]), "subtype": rec.get("subtype"),
                              "terraformable": bool(rec.get("terraformable")), "increment": inc})
             if unfound or bio or maps or old_data:
@@ -14823,12 +14823,12 @@ class State:
             inc = total = total_bonus = None
             if rec.get("ed") and outrider.unsold:
                 plain = dict(rec["ed"], first_discovered=False, first_mapped=False)
-                total = outrider.unsold.body_value(plain, True, False, True)
+                total = outrider.unsold.body_value(plain, True, True, True)
                 inc = total - outrider.unsold.body_value(plain, False, False, True)
                 # what the page says (the author's choice, review Q5): the body's whole mapped value, without and with
-                # your own first-discovery / first-mapped bonuses (never the efficiency bonus, as everywhere)
+                # your own first-discovery / first-mapped bonuses
                 mine = dict(rec["ed"], first_discovered=rec.get("was_discovered") is False, first_mapped=rec.get("was_mapped") is False)
-                total_bonus = outrider.unsold.body_value(mine, True, False, True)
+                total_bonus = outrider.unsold.body_value(mine, True, True, True)
             unmapped_all.append({"body": name_of(bid), "subtype": rec["subtype"], "terraformable": bool(rec.get("terraformable")),
                                  "increment": inc, "value_mapped": total, "value_mapped_bonus": total_bonus,
                                  "special": special, "dist_ls": rec.get("dist_ls"), **place(bid),
@@ -15601,7 +15601,7 @@ class State:
                 if ed:
                     f = fl.get((r["system"], r["body_id"]))
                     body = dict(ed, first_discovered=bool(f and f["was_discovered"] == 0), first_mapped=bool(f and f["was_mapped"] == 0))
-                    value[r["system"]] += outrider.unsold.body_value(body, (r["system"], r["body_id"]) in mapped, False, True)
+                    value[r["system"]] += outrider.unsold.body_value(body, (r["system"], r["body_id"]) in mapped, True, True)
         arrivals = [{"ts": r["ts"], "id": str(r["id64"]), "name": r["name"], "verdict": r["verdict"],
                      "firsts": firsts.get(r["id64"], 0), "value": value.get(r["id64"], 0)} for r in reversed(shown)]
         out = {"arrivals": arrivals, "new": sum(1 for a in arrivals if a["verdict"] == "new"), "total": len(arrivals),
@@ -15725,7 +15725,7 @@ class State:
             m_aboard = bool(m and m < deaths[i] and (i == 0 or m > deaths[i - 1]))
             body = dict(rec["ed"], first_discovered=bool(f and f["was_discovered"] == 0),
                         first_mapped=bool(f and f["was_mapped"] == 0))
-            yield deaths[i], r["system"], outrider.unsold.body_value(body, m_aboard, False, True), bool(f and f["was_discovered"] == 0)
+            yield deaths[i], r["system"], outrider.unsold.body_value(body, m_aboard, True, True), bool(f and f["was_discovered"] == 0)
 
     def ship_losses(self):
         """What each death cost: the cartographic data that died with the ship (bodies scanned since the previous
@@ -15798,7 +15798,7 @@ class State:
             m = mapped.get((r["system"], r["body_id"]))
             body = dict(rec["ed"], first_discovered=bool(f and f["was_discovered"] == 0),
                         first_mapped=bool(f and f["was_mapped"] == 0))
-            v = outrider.unsold.body_value(body, bool(m), False, True)
+            v = outrider.unsold.body_value(body, bool(m), True, True)
             if len(best) < n or v > best[-1][0]:
                 best.append((v, r, rec, bool(m), body))
                 best.sort(key=lambda t: -t[0])
@@ -16217,7 +16217,7 @@ class State:
 
     def _unsold_rows(self):
         args = argparse.Namespace(commander=None, since=None, ignore_deaths=False, bonus_rate=None,
-                                  efficiency_bonus=False, no_odyssey=False, top=0)
+                                  no_odyssey=False, top=0)
         events = outrider.unsold.read_events(LIVE_DIRS + LEGACY_DIRS, self.journals.files_not_mine())
         return outrider.unsold.analyse(events, args)["exploration"]["rows"]
 
@@ -23081,9 +23081,8 @@ class State:
         services the newer of a Docked there and Spansh's (`squadron`, never `yours`: it cannot come to you). The DSSA's
         carriers (issue #28: the kept copy of EDAstro's list, `dssa_sellers`) count as places to fly to as stations do:
         stationed for explorers, they stay put; Spansh's report of one gives way to the list's (`dssa`). `uc_share`: what
-        Universal Cartographics pays at another player's carrier, 75 % (Hiner399's sale at a DSSA carrier, 2026-12-01,
-        and Pioneer's figure; Vista Genomics paid in full there); None for a station, your carrier (paid in full: the
-        author's sales) and your squadron's (unknown)."""
+        Universal Cartographics pays at a fleet carrier, yours and your squadron's too: 75 % (Vista Genomics pays in
+        full); None for a station."""
         cur, pos = meta_get(self.db, "sellers"), self.journals.pos
         if not pos:
             return None
@@ -23132,7 +23131,7 @@ class State:
                 x["yours"] = bool(c.get("callsign") and x.get("name") == c.get("callsign"))
                 x["squadron"] = is_squad(x)
                 x["dssa"] = bool(x.get("dssa"))
-                x["uc_share"] = CARRIER_UC_SHARE if x["carrier"] and not x["yours"] and not x["squadron"] else None
+                x["uc_share"] = CARRIER_UC_SHARE if x["carrier"] else None
                 out.append(x)
             out.sort(key=lambda x: x["distance"])
             # a carrier reported under ~an hour ago has age_days 0.0: only None (no date) means unknown
@@ -23696,7 +23695,7 @@ def unsold_total_at(ts, skip=frozenset()):
     try:
         cut = outrider.unsold.parse_ts(ts)
         args = argparse.Namespace(commander=None, since=None, ignore_deaths=False, bonus_rate=None,
-                                  efficiency_bonus=False, no_odyssey=False, top=0)
+                                  no_odyssey=False, top=0)
         result = outrider.unsold.analyse([e for e in outrider.unsold.read_events(LIVE_DIRS + LEGACY_DIRS, skip) if e[0] < cut], args)
     except (Exception, SystemExit):
         return None
@@ -23707,7 +23706,7 @@ def compute_unsold(skip=frozenset()):
     """outrider.unsold's estimate of the cartographic and exobiology data on board, trimmed for the page. skip: the
     journal files left out, another commander's under [journals] commander (Journals.files_not_mine)."""
     args = argparse.Namespace(commander=None, since=None, ignore_deaths=False, bonus_rate=None,
-                              efficiency_bonus=False, no_odyssey=False, top=0)
+                              no_odyssey=False, top=0)
     started = iso_ts(time.time())   # before the journals are read: a sale stamped after it may not be counted
     result = outrider.unsold.analyse(outrider.unsold.read_events(LIVE_DIRS + LEGACY_DIRS, skip), args)
     ex, bio = result["exploration"], result["exobiology"]

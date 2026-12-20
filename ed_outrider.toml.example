@@ -1,10 +1,11 @@
 # ED Outrider configuration — copy to ed_outrider.toml next to ed_outrider.py and edit.
 #
 # You do not have to edit this file by hand: every setting in it can be changed in Outrider's web page, under
-# ⚙ Settings (Server settings for most of them, Uploads for [eddn], [edsm] and [inara], In-game overlay for [overlay],
-# Screenshots for [screenshots]). The page writes your changes into ed_outrider.toml itself, keeping its comments and
-# the previous copy as a .bak; most take effect the next time Outrider starts (the overlay's switches and the
-# screenshots' keys at once).
+# ⚙ Settings, each with what it is about (Voice, Surface map, Auto honk and the co-pilot button, Auto-target, In-game
+# overlay, Screenshots, Uploads...), the rest under Server settings; Find a setting there finds one by its name here.
+# The page writes your changes into ed_outrider.toml itself, keeping its comments and the previous copy as a .bak; many
+# take effect the next time Outrider starts (the overlay's switches, the screenshots' and the auto-target's keys at
+# once).
 #
 # Every key is optional. Precedence, highest first:
 #   command-line flags (--journals, --host, --port, --radius, --db)
@@ -95,8 +96,8 @@
 # bio_species_min = 0         # a species worth less than this is skipped (0 = sample everything)
 # sounds = true               # target sounds on by default (the browser still needs one click to allow audio)
 # body_highlight_level = 500000      # Here: a body's row turns green when its scan + map data pays this much
-#                                    # (straight Universal Cartographics value: no first-discovery,
-#                                    # first-mapped or efficiency bonus)
+#                                    # (straight Universal Cartographics value at a station, mapped
+#                                    # efficiently: no first-discovery or first-mapped bonus)
 # biology_highlight_value = 10000000 # Here: a body's bio turns violet when its species could pay this much
 #                                    # (straight Vista Genomics value: no first-footfall x5)
 # body_max_value_include_bonus = true # Here: the Max column (and the system's max total) counts first-discovery,
@@ -123,10 +124,11 @@
 #                               # a voice picked in Settings > Voice wins over this (More voices there
 #                               # downloads any of Piper's)
 # voice_fallback = "en_GB-jenny_dioco-medium"   # used while the voice above is missing
-# speech_styles = ["business"]   # spoken alerts' personalities, picked from at random: any of the styles in
-#                                # speech.json ("business", "sarcastic", "sweet", or one you add); a single
-#                                # style may also be written as a plain string, speech_styles = "sarcastic"
-# speech_profanity = false       # also use the swearing versions (sarcastic and sweet have them)
+# speech_styles = ["business"]   # spoken alerts' personalities, picked from at random: "business", "sarcastic",
+#                                # "sweet" (speech.json's), one of resources/personalities/ ("vulcan",
+#                                # "klingon"...) or one of your own in data/personalities/; a single style may
+#                                # also be written as a plain string, speech_styles = "sarcastic"
+# speech_profanity = false       # also use the swearing versions (all but business and vulcan have them)
 # speech_profanity_pct = 50      # with profanity on: how often (%) a line comes from the swearing versions
 # speech_danger_business = true # danger lines (hull, heat, interdiction, fuel low or unscoopable, your
 #                                # carrier leaving without you, the ship-loss debrief) come only from the business lists, never swearing
@@ -135,9 +137,10 @@
 # speak_codex_signals = true      # and the possible new codex entries among them (the species or geology new to your
 #                                 # codex, ✦ / ✪)
 # speak_mapped = false            # after mapping a planet: "A 2 mapped efficiently, 3.4M. Next: biology on
-#                                 # C 2, up to 19M." (a card and a spoken line; also a tick in ⚙ Settings → What is said)
-# codex_interesting = true        # a body whose likeliest species is new to your codex in this region (✦) is worth
-#                                 # stopping for whatever its value: on Now's next stops and in the leaving warnings.
+#                                 # C 2, up to 19M." (a card and a spoken line; also a tick in ⚙ Settings → Voice)
+# codex_interesting = true        # a body whose likeliest species is new to your codex in this region (✦), or before
+#                                 # the DSS any species its signals could be, is worth stopping for whatever its
+#                                 # value: on Now's next stops and in the leaving warnings.
 #                                 # false: codex finds are only marked (✦), never a reason to stay (also a tick in
 #                                 # ⚙ Settings → What is worth stopping for, per browser)
 # speech_speed = 1.0              # spoken alerts' pace: 1 is the voice's own, 1.3 is 30% faster (0.5 to 2)

@@ -2,6 +2,20 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-20 · The cartographic estimate: the honk, the efficiency bonus and every carrier's 75 %
+- **Found with `--calibrate` by place (the author's 57 pages, Hiner399's sales, #28):** stations paid a third more than
+  the estimate, the author's own carrier what it said. The journal's `Bonus` is a multiple of 750 at carriers, the
+  author's own too (46 of 47; DSSA 3 of 3; stations 0 of 8), not 1,000: every carrier takes 25 %, inside `BaseValue`.
+  The formula had been fitted to carrier sales, so the honk's third and the 1.25x for an efficient map were missing.
+- **The change:** `unsold.body_value` has both; `efficiency_bonus` gone (the `--efficiency-bonus` flag is accepted and
+  does nothing). `CARRIER_UC_SHARE` moved to outrider.unsold, for every carrier: `uc_share`, the page's "sell here"
+  (`sellableHere`, docked and undocking), `--calibrate`, and a line in the command line's report. The "mapped" call-out
+  has the efficiency bonus only when it landed. Now: stations 1.008 times what the game paid, the carrier 1.040.
+- **Seen on the page:** body values and the figure aboard are about a third higher, and more bodies pass the green-row
+  and leaving-warning level (`body_highlight_level`, unchanged at 500,000). Nothing stored changes, no re-read.
+- **Tests:** test_values (the honk against a real sale, the efficiency bonus, the carrier's cut in `--calibrate`),
+  test_sellers (your own carrier), test_speech (over and within the probe target), page_unit (`sellableHere`).
+
 ## 2026-12-20 · --calibrate goes page by page, and says where you sold
 - **The report (Hiner399, #28):** the output asked for had no row for the DSSA sale it was asked about. A sale was
   dropped without a word when one system's body count differed, and scans were looked for only since the sale before.
@@ -40,7 +54,7 @@ Newest first, one entry per commit.
   (OBS's `check_window_valid` skips `WS_EX_TOOLWINDOW`), which the overlay window is on Windows.
 - **The change:** `GET /obs` (`load_obs_page`, in the real app and the starting app): static/obs.html with
   static/obs.js inlined. `obsSvg` draws `GET /api/overlay`'s panels as SVG as `overlay_window.paint` and `paint_frame`
-  do (every item kind, the five frame styles, `panel_rect` and `effective_scale` with its 9 px floor), at the source's
+  do (every item kind, the four frame styles, `panel_rect` and `effective_scale` with its 9 px floor), at the source's
   size. It asks once a second with `since`, clears the panels after 5 s without an answer, and reloads when Outrider
   answers again. Nothing runs while no source has it open; a browser's GET never counts as the overlay window.
   Checked against `overlay_window.render_png` on the test panels in three themes (Chromium): the same picture.

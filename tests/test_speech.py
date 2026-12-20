@@ -1392,9 +1392,11 @@ class MappedCallout(unittest.TestCase):
         m = got[0]
         want = outrider.unsold.body_value({"PlanetClass": "High metal content body", "MassEM": 2.0, "TerraformState": "",
                                      "StarType": None, "StellarMass": None, "first_discovered": True, "first_mapped": True},
-                                    True, False, True)
+                                    True, False, True)   # 8 probes for a target of 6: no efficiency bonus
         self.assertEqual((m["body"], m["probes"], m["target"], m["value"], m["system"]), ("A 1", 8, 6, want, "1"))
         self.assertEqual([u["body"] for u in m["leaving"]["unmapped"]], ["A 2"])   # A 1 is done: A 2 is what is next
+        facts = self.state.mapped_facts(1, 1)   # within the target: the bonus is in
+        self.assertGreater(facts["value"], m["value"])
         # a remap of a body already mapped, and a ring's probe, add no moment
         self.mapped("2026-01-01T00:09:00Z", 1, "A 1")
         self.j.handle({"event": "SAAScanComplete", "timestamp": "2026-01-01T00:10:00Z", "SystemAddress": 1, "BodyID": 9,
