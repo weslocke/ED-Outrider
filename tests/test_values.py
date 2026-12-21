@@ -2022,7 +2022,8 @@ class BatchEExobio(unittest.TestCase):
                               "body": "Sys 5", "lat": 0.0, "lon": 0.0, "planet_radius": 1_000_000}
         e = self.state.sampling_summary()["elsewhere"]
         self.assertEqual((e["species"], e["samples"], e["body"], e["system"]), ("Tussock Pennata", 2, "4", None))
-        self.assertEqual(e["value"], outrider.bio.species_value("Tussock Pennata") * 5)
+        # the species' own value and the x5 apart (issue #34: the page applies the x5 only with Count first footfall on)
+        self.assertEqual((e["value"], e["factor"]), (outrider.bio.species_value("Tussock Pennata"), 5))
         # an old Log (a re-read) discards it silently; a live one leaves a card
         seq = self.j.moment_seq
         now = ed_outrider.iso_ts(time.time())

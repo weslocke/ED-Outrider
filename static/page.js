@@ -1626,13 +1626,14 @@ async function loadOnBody() {
 }
 // sample spacing: how far to walk before the next sample of this species counts as a new colony
 // a run in progress on another body: the first Log of a new species here discards it. Only at 2 of 3, or a run worth
-// your bio threshold, so a 1 of 3 you dropped on purpose does not nag.
+// your species level (with its ×5 only when Count first footfall is on, as every bio level: issue #34), so a 1 of 3
+// you dropped on purpose does not nag.
 function elsewhereText(e) {
-  if (!e || !e.species || !(e.samples === 2 || (e.value || 0) >= speciesLevel())) return "";
+  if (!e || !e.species || !(e.samples === 2 || (e.value || 0) * ffFactor(e.factor) >= speciesLevel())) return "";
   return `In progress elsewhere: ${e.species} ${e.samples}/3 on ${e.body || "another body"}${e.system ? ` (${e.system})` : ""}. A new species discards it.`;
 }
 // what a sample run pays, known from sample 1 (S62): "1.0M (×5: 5.0M)" with the first footfall bonus, else "1.0M"; `value`
-// is the species' own (the sampling summary's), never one with the ×5 already in (the run elsewhere's): no double ×5.
+// is the species' own (the sampling summary's, the run elsewhere's too), never one with the ×5 already in: no double ×5.
 // The overlay's run_pays says the same.
 function runPays(value, factor) {
   if (!value) return "";

@@ -11406,7 +11406,7 @@ class State:
                                                 (run["system"], run["body_id"], run["species"]))]
         need = outrider.bio.colony_distance(pts[0]["genus"] if pts else None, run["genus_name"])
         # what the run pays, known from the first sample (S62): the species' value and the x5 first footfall apart,
-        # so the page and the overlay can say "1.0M (x5: 5.0M)"; run_elsewhere's value has the x5 folded in instead
+        # so the page and the overlay can say "1.0M (x5: 5.0M)"; run_elsewhere's the same way
         f = self.db.execute("SELECT bio_x5 FROM own_firsts WHERE system=? AND body_id=?", (run["system"], run["body_id"])).fetchone()
         out = {"genus": run["genus_name"], "species": run["species_name"], "samples": run["samples"], "need": need,
                "points": len(pts), "nearest": None, "to_go": None, "clear": None, "tag": None,
@@ -11426,8 +11426,9 @@ class State:
         return out
 
     def run_elsewhere(self, run):
-        """A sample run in progress on another body, for the on-body strip: what it is, where, and what it pays
-        (with the x5 first footfall)."""
+        """A sample run in progress on another body, for the on-body strip: what it is, where, and what it pays: the
+        species' own value and the body's x5 first footfall (`factor`) apart, as the run here (issue #34: the page's
+        reminder judges it at your species level with the x5 only when Count first footfall is on)."""
         body = self.db.execute("SELECT name FROM own_bodies WHERE system=? AND body_id=?", (run["system"], run["body_id"])).fetchone()
         where = self.locate(run["system"])
         sysname = where[0] if where else None
@@ -11436,7 +11437,7 @@ class State:
         return {"species": run["species_name"], "genus": run["genus_name"], "samples": run["samples"],
                 "body": short_name(sysname, body["name"]) if body and sysname else body["name"] if body else None,
                 "system": sysname if run["system"] != self.journals.pos["id64"] else None,
-                "value": v * (5 if f and f["was_footfalled"] == 0 else 1) if v else None}
+                "value": v or None, "factor": 5 if f and f["was_footfalled"] == 0 else 1}
 
     def on_body(self):
         """The body you are landed on, driving on or walking on (Status.json), else None. `docked`: docked at a planetary

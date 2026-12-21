@@ -2,6 +2,17 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-21 · The In progress elsewhere reminder follows Count first footfall
+- **Why:** a leftover from #34. The reminder that a sample run is unfinished on another body shows at 1 of 3 only
+  when the run is worth your species level, and it judged a value with the first-footfall ×5 already in, so a 2M
+  species on a ×5 body showed against a 5M level with Count first footfall off, while every other level judged it
+  at 2M.
+- **The change:** `State.run_elsewhere` sends the species' own `value` and the body's `factor` apart, the way the run
+  on this body already did; page.js `elsewhereText` multiplies by `ffFactor(e.factor)`. 2 of 3 always shows, as
+  before; the overlay's line (2 of 3 only) is unchanged. Nothing stored changes.
+- **Tests:** page_unit (the reminder at 1 of 3 with the switch off and on, on a ×5 and a ×1 body), test_values
+  (`run_elsewhere`'s value and factor).
+
 ## 2026-12-21 · Count first footfall in the bio levels (issue #34)
 - **Why:** Zafford asked for the bio levels to count the first-footfall ×5: a Frutexa worth 7.78M pays 38.9M on a
   body nobody had set foot on, and a 10M minimum skipped it. Both levels judged the bonus-free value only (Max

@@ -1234,6 +1234,22 @@ t("issue #34: Count first footfall judges both bio levels with a body's ×5, the
     speciesOff: [[], true],
     cfg: true, shared: true});
 });
+t("issue #34: the In progress elsewhere reminder at 1 of 3 counts a body's ×5 only with Count first footfall on", () => {
+  const out = JSON.parse(ev(`(() => { const keep = [bioSpeciesMinCfg, bioMinCfg, bioFootfallCounts], o = {};
+    // a 2M species, 1 of 3, on a 👣×5 body (10M with it), a 5M species level; the server sends the value bonus-free
+    const e = (samples, factor) => ({species: "Bacterium Nebulus", samples, body: "4", system: null, value: 2000000, factor});
+    try {
+      bioMinCfg = 1; bioSpeciesMinCfg = 5000000;
+      bioFootfallCounts = () => false;
+      o.off = [!!elsewhereText(e(1, 5)), !!elsewhereText(e(2, 5))];
+      bioFootfallCounts = () => true;
+      o.on = [!!elsewhereText(e(1, 5)), !!elsewhereText(e(1, 1)), !!elsewhereText(e(2, 1))];
+      return JSON.stringify(o);
+    } finally { [bioSpeciesMinCfg, bioMinCfg, bioFootfallCounts] = keep; } })()`));
+  assert.deepStrictEqual(out, {
+    off: [false, true],        // 2M under 5M, bonus-free as every other level; 2 of 3 always shows
+    on: [true, false, true]});  // 10M with the ×5; a ×1 body stays 2M
+});
 t("speciesSmallHtml: \"small\" under the per-species minimum (bonus-free), none when off or new to your codex", () => {
   const out = JSON.parse(ev(`(() => { const keep = [bioSpeciesMinCfg, data && data.defaults, codexNewCounts];
     const txt = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };
