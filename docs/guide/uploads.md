@@ -124,7 +124,10 @@ twice: EDDN has no way to tell. So:
     uploads off yourself (that is what the "only Outrider" question is about).
   - Its note names it "outrider-docker"; set `OUTRIDER_HOST` in `.env` for another name.
 - **EDMC on the same PC.** If it runs with its own EDDN, EDSM or Inara upload on, Outrider holds that upload and says
-  so. Switch EDMC's off (its File → Settings → EDDN / EDSM / Inara tabs) before switching Outrider's on. EDMC on
+  so. A switch that is off is greyed out while EDMC sends that service, with the reason under it ("EDMC on this PC is
+  sending to EDDN: switch its EDDN off first"); it can be ticked again within a minute of EDMC's being switched off or
+  EDMC closing. Switch EDMC's off (its File → Settings → EDDN / EDSM / Inara tabs) before switching Outrider's on.
+  Another Outrider sending a service greys the switch out the same way. EDMC on
   another computer cannot be seen: switch it off there yourself, as in EDDI or EDDiscovery for Inara.
 
 ## Status

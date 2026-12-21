@@ -17422,6 +17422,20 @@ class State:
         refuses (worded for a read-only folder too); a folder this instance cannot write asks first, since other
         instances cannot see this one (the author's rules, 2026-10-08)."""
         self.refresh_leases()
+        block = self.upload_start_block(service)
+        if block:
+            return block
+        readonly = bool(self.lease_writable) and not any(self.lease_writable.values())
+        if readonly and not confirmed:
+            return ("confirm_needed", "Is this the only Outrider uploading? Other instances can't see this one")
+        return None
+
+    def upload_start_block(self, service):
+        """check_upload_start's refusals from what was last read, writing nothing (cheap enough for every payload):
+        (code, words) when another live lease claims `service` or EDMC on this PC is running with its own upload of it
+        on, else None. The page's Uploads box says the words under the switch and greys it out, before any click (a
+        Reddit player who runs EDMC, 2026-12-21: the box would not stay ticked, and the reason was only in the note
+        at the box's foot)."""
         readonly = bool(self.lease_writable) and not any(self.lease_writable.values())
         other = next((o for o in self.lease_others.values() if service in o["services"]), None)
         if other:
@@ -17431,8 +17445,6 @@ class State:
         if e.get("running") and e.get(service):
             n = outrider.uploads.NAMES.get(service, service)
             return ("edmc", f"EDMC on this PC is sending to {n}: switch its {n} off first")
-        if readonly and not confirmed:
-            return ("confirm_needed", "Is this the only Outrider uploading? Other instances can't see this one")
         return None
 
     def refresh_leases(self, edmc=...):
@@ -17814,6 +17826,8 @@ class State:
                                 wanted=self.upload_wanted(service),   # the page's box: what the player switched
                                 available=service in self.upload_senders, error=st.get("error"),
                                 held=st.get("held") or (self.upload_conflict(service) if self.upload_wanted(service) else None),
+                                # switched off and cannot be switched on now: why, under the switch (upload_start_block)
+                                start_block=None if self.upload_wanted(service) else (self.upload_start_block(service) or (None, None))[1],
                                 key_held=st.get("held"),   # a refused key: Try again (a conflict is not the player's to retry)
                                 blocked=self.BLOCKED_WORDS.get(blocked) if blocked in ("beta", "legacy", "crew") else None,
                                 recent=self.upload_recent.recent(service), catchup=self.upload_recent.catchup.get(service))

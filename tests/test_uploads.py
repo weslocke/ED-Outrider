@@ -554,6 +554,9 @@ class OneUploaderAtATime(unittest.TestCase):
         self.assertEqual(self.state.check_upload_start("eddn", False)[0], "other_instance")
         self.assertIn("Already uploading from erangel", self.state.check_upload_start("eddn", False)[1])
         self.assertIsNone(self.state.check_upload_start("edsm", False))
+        # the page is told before a click, under the switch (start_block): another Outrider has it
+        self.assertIn("Already uploading from erangel", self.state.uploads_summary()["eddn"]["start_block"])
+        self.assertIsNone(self.state.uploads_summary()["edsm"]["start_block"])
         # a read-only folder: a claim refuses with the author's words; none asks first
         with unittest.mock.patch.object(U, "write_lease", lambda *a, **k: False):
             self.assertEqual(self.state.check_upload_start("eddn", False),

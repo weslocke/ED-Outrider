@@ -7505,10 +7505,18 @@ const releasePayloads = async () => {
                         !!b.querySelector('.inaraacc[data-cmdr="Alt"] .inaraKey[placeholder="API key"]'), /stored key: a1B2…k1L2/.test(x),
                         /\(development mode\)/.test(x), /EDMC, EDDI or EDDiscovery/.test(x),
                         !!b.querySelector('a[href="https://inara.cz/elite/cmdr-settings-api/"]')].every(Boolean); })(),
-              /Inara.*\(dry run: nothing sent\)/s.test(uploadsHtml({eddn: {}, edsm: {}, inara: {available: true, dry_run: true}}))]; })()`);
-    const goodU = JSON.stringify(got) === JSON.stringify([true, true, true, 3, true, true, true, true, true, true]) && errors.length === before;
+              /Inara.*\(dry run: nothing sent\)/s.test(uploadsHtml({eddn: {}, edsm: {}, inara: {available: true, dry_run: true}})),
+              // EDMC sends EDDN (a Reddit player, 2026-12-21): the reason under the switch and the switch greyed out; a
+              // switch that is on stays one to switch off
+              (() => { const b = document.createElement("div"), why = "EDMC on this PC is sending to EDDN: switch its EDDN off first";
+                b.innerHTML = uploadsHtml({eddn: {available: true, on: false, wanted: false, start_block: why}, edsm: {available: true}});
+                const on = document.createElement("div");
+                on.innerHTML = uploadsHtml({eddn: {available: true, on: false, wanted: true, held: "EDMC on this PC sends to EDDN too", start_block: null}, edsm: {}});
+                return [b.textContent.includes(why), b.querySelector('[data-upload="eddn"]').disabled, !b.querySelector('[data-upload="edsm"]').disabled,
+                        !on.querySelector('[data-upload="eddn"]').disabled].every(Boolean); })()]; })()`);
+    const goodU = JSON.stringify(got) === JSON.stringify([true, true, true, 3, true, true, true, true, true, true, true]) && errors.length === before;
     allOk = allOk && goodU;
-    console.log(goodU ? "OK" : "FAIL", "| uploads settings |", goodU ? "the switches, a hold, test only, EDSM's account without its key" : JSON.stringify(got), errors.slice(before));
+    console.log(goodU ? "OK" : "FAIL", "| uploads settings |", goodU ? "the switches, a hold, test only, EDSM's account without its key, EDMC's reason under a greyed switch" : JSON.stringify(got), errors.slice(before));
   }
   // the Data tile's upload line: per service in use, sent / waiting / refused, test and dry-run marks; empty when none
   uploads_in_the_data_tile: { if (skip("uploads_in_the_data_tile")) break uploads_in_the_data_tile;

@@ -2,6 +2,20 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-21 · An upload switch EDMC holds says why, greyed out
+- **Why:** a Reddit player who runs EDMC could not tick EDDN in Settings → Uploads: the box flipped back unticked,
+  and the reason ("EDMC on this PC is sending to EDDN: switch its EDDN off first") went only to the note at the box's
+  foot, under the EDSM and Inara accounts, often out of view. The line under the switch said "off". They asked for a
+  word saying why, not a pop-up.
+- **The change:** `State.upload_start_block` holds check_upload_start's two refusals (another Outrider's live lease,
+  EDMC on this PC sending the service) and writes nothing, so `uploads_summary` gives each switched-off service its
+  `start_block` words at every payload. The page shows them under the switch in place of "off" and greys it out; a
+  switch that is on stays one to switch off (its held line says the same). EDMC switched off or closed frees it
+  within a minute. uploads.md says so. Nothing stored changes, no re-read.
+- **Tests:** test_inara (EDMC sending EDDN: the words for EDDN, none for EDSM, none once EDMC closes; none for a
+  service switched on), test_uploads (another Outrider's lease), page_smoke uploads_settings (the words shown, the
+  switch greyed, the others not, one switched on not).
+
 ## 2026-12-20 · The overlay's xwininfo warning counts native pixels, the launcher names your package manager (#33)
 - **Why:** checking the two #33 commits found three slips. The missing-xwininfo warning compared wmctrl's rectangle
   (native pixels) with Qt's monitors (logical ones), so on a scaled desktop a rightly placed window could look to be

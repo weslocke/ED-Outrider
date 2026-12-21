@@ -16092,9 +16092,14 @@ function uploadsHtml(u) {
   if (!u) return `<div class="unk">not known yet</div>`;
   const row = s => {
     const x = u[s] || {}, [name, what] = UPLOAD_NAMES[s];
+    // ticked by what the player switched (wanted), whatever holds or blocks it now
+    const ticked = x.wanted ?? (x.on || !!x.held);
+    // off, and EDMC or another Outrider has it: why, here, and the switch greyed out (the server would refuse it)
+    const shut = !ticked && x.start_block;
     const state = !x.available ? `<span class="unk">coming in a later version</span>`
       : x.blocked ? `<span class="warnc">unavailable: ${esc(x.blocked)}</span>`
       : x.held ? `<span class="bad">held: ${esc(x.held)}</span>`
+      : shut ? `<span class="warnc">${esc(x.start_block)}</span>`
       : x.on ? `<span class="ok">on</span>` : `<span class="unk">off</span>`;
     // OUTRIDER_EDDN_TEST: said whatever the state, so a developer's run is never mistaken for a live one
     const test = s === "eddn" && x.test ? ` <span class="warnc" title="OUTRIDER_EDDN_TEST is set: EDDN's test schemas only, nothing reaches the live data">(test schemas only)</span>`
@@ -16102,9 +16107,7 @@ function uploadsHtml(u) {
       : s === "inara" && x.dry_run ? ` <span class="warnc" title="OUTRIDER_INARA_DRYRUN is set: each request is built and logged (data/inara-dryrun.jsonl), nothing is sent">(dry run: nothing sent)</span>`
       : s === "inara" && x.dev ? ` <span class="warnc" title="OUTRIDER_INARA_DEV is set: requests say isBeingDeveloped (a test account's trial)">(development mode)</span>` : "";
     const nums = [x.queued ? `${x.queued} waiting` : "", x.sent_24h ? `${x.sent_24h} sent in 24 h` : "", x.dropped_24h ? `${x.dropped_24h} refused` : "", x.dry_24h ? `${x.dry_24h} in dry runs` : ""].filter(Boolean).join(" · ");
-    // ticked by what the player switched (wanted), whatever holds or blocks it now
-    const ticked = x.wanted ?? (x.on || !!x.held);
-    return `<label class="mod"><input type="checkbox" data-upload="${s}"${ticked ? " checked" : ""}${x.available && !u.simulate ? "" : " disabled"}> ` +
+    return `<label class="mod"><input type="checkbox" data-upload="${s}"${ticked ? " checked" : ""}${x.available && !u.simulate && !shut ? "" : " disabled"}> ` +
       `<b>${name}</b> <span class="hint">${esc(what)}</span></label><div class="hint">${state}${test}${nums ? " · " + esc(nums) : ""}</div>` +
       uploadRecentHtml(s, x);
   };
