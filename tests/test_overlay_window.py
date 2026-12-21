@@ -403,6 +403,30 @@ class Tracking(unittest.TestCase):
         self.assertTrue(t.xwininfo_missing)
         self.assertTrue(t.choice.endswith(", xwininfo not installed"))
 
+    def test_xwininfo_warning_counts_native_pixels(self):
+        """Issue #33's check on a scaled desktop: wmctrl gives the window in native pixels and Qt the monitors in
+        logical ones, so at 200 % a full-screen 3840x2160 window, rightly placed, had its centre on the corner of the
+        1920x1080 monitor and was warned about. The check takes the monitors in native pixels when it has them; the
+        reporter's doubled place is still warned about."""
+        def run(wm):
+            def go(cmd, **kw):
+                if cmd[0] == "xwininfo":
+                    raise FileNotFoundError("xwininfo")
+                out = {"wmctrl": wm, "xprop": "_NET_ACTIVE_WINDOW(WINDOW): window id # 0x04200001\n"}[cmd[0]]
+                return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+            return go
+        right = "0x04200001  0 0    0 3840 2160 steam_app_359320.steam_app_359320  pc Elite - Dangerous (CLIENT)\n"
+        t = T.create_tracker(LOG, monitor_provider=lambda: [("eDP-1", 0, 0, 1920, 1080)], platform="linux",
+                             native_monitor_provider=lambda: [("eDP-1", 0, 0, 3840, 2160)], run=run(right))
+        with self.assertNoLogs(LOG, "WARNING"):
+            t.poll()
+        self.assertTrue(t.choice.endswith(", xwininfo not installed"))   # still said in the line
+        doubled = "0x04200001  0 0    2350 3440 1440 steam_app_359320.steam_app_359320  pc Elite - Dangerous (CLIENT)\n"
+        mons = lambda: [("DP-1", 0, 0, 2560, 1175), ("DP-3", 0, 1175, 3440, 1440)]
+        t = T.create_tracker(LOG, monitor_provider=mons, native_monitor_provider=mons, platform="linux", run=run(doubled))
+        with self.assertLogs(LOG, "WARNING"):
+            t.poll()
+
     def test_factory(self):
         self.assertIsInstance(T.create_tracker(LOG, platform="linux"), T.X11Tracker)
         self.assertIsNone(T.create_tracker(LOG, platform="darwin"))

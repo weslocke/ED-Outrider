@@ -173,7 +173,9 @@ def _find_monitor_for_rect(monitors: List[MonitorSnapshot], x: int, y: int, widt
 
 def _centre_on_a_monitor(state: WindowState, monitors: List[MonitorSnapshot]) -> bool:
     """Whether the window's centre (wmctrl's rectangle) is on one of the monitors (issue #33: off them all when wmctrl
-    doubled its place and xwininfo was not there to correct it)."""
+    doubled its place and xwininfo was not there to correct it). `monitors` in wmctrl's own pixels, the native ones:
+    Qt's logical rectangles would put a window on a scaled desktop off them all (at 200 %, a 3840x2160 window's centre
+    on a 1920x1080 monitor at 0,0 is at its corner)."""
     cx, cy = state.x + state.width / 2, state.y + state.height / 2
     return any(ox <= cx < ox + mw and oy <= cy < oy + mh for _name, ox, oy, mw, mh in monitors)
 
@@ -211,7 +213,7 @@ class X11Tracker:
 
     def __init__(self, logger: logging.Logger, title_hint: str = TITLE_HINT,
                  monitor_provider: Optional[MonitorProvider] = None, run=None, match=None,
-                 min_interval: float = 0.3) -> None:
+                 min_interval: float = 0.3, native_monitor_provider: Optional[MonitorProvider] = None) -> None:
         self._logger = logger
         self._title_hint = title_hint.lower()
         self._match = match or (lambda title: matches_window_title(title, self._title_hint))
@@ -223,6 +225,9 @@ class X11Tracker:
         self._xwininfo_missing = False
         self._xwininfo_warned = False
         self._monitor_provider = monitor_provider
+        # the monitors in native pixels, for the missing-xwininfo warning's check (wmctrl's are native); None: the
+        # monitor_provider's taken as they are (a desktop at 100 %)
+        self._native_monitor_provider = native_monitor_provider
         self._run = run or subprocess.run
         # S25: with the game not in front, also ask whether it is out of sight or covered (the overlay window sets it
         # while "keep showing when Elite is not the active window" is on); the answer kept INACTIVE_EVERY_S
@@ -313,7 +318,9 @@ class X11Tracker:
         self.choice = describe_choice(target_state.identifier, matches, geometry)
         if monitors and geometry is None and self.choice != f"game window {target_state.identifier}":
             self.choice += ", xwininfo not installed" if self._xwininfo_missing else ", no rectangle from xwininfo"
-            if self._xwininfo_missing and not self._xwininfo_warned and not _centre_on_a_monitor(target_state, monitors):
+            natives = (_invoke_monitor_provider(self._native_monitor_provider, self._logger)
+                       if self._native_monitor_provider else monitors)
+            if self._xwininfo_missing and not self._xwininfo_warned and not _centre_on_a_monitor(target_state, natives):
                 self._xwininfo_warned = True
                 self._logger.warning("Elite's window is on none of the screens by wmctrl's place for it, and xwininfo, "
                                      "which corrects that, is not installed: install it (x11-utils on Debian and "
@@ -601,9 +608,10 @@ class WindowsTracker:
 
 def create_tracker(logger: logging.Logger, title_hint: str = TITLE_HINT,
                    monitor_provider: Optional[MonitorProvider] = None, platform: Optional[str] = None, run=None,
-                   match=None, min_interval: float = 0.3):
+                   match=None, min_interval: float = 0.3, native_monitor_provider: Optional[MonitorProvider] = None):
     """The tracker for this platform, or None where there is none. match: which titles are the game's (default: the
-    overlay's, any title naming the game); run: the X11 tracker's subprocess.run."""
+    overlay's, any title naming the game); run: the X11 tracker's subprocess.run; native_monitor_provider: the monitors
+    in native pixels, for the X11 tracker's missing-xwininfo check."""
     platform = platform or sys.platform
     if platform.startswith("win"):
         try:
@@ -612,7 +620,8 @@ def create_tracker(logger: logging.Logger, title_hint: str = TITLE_HINT,
             logger.warning("Windows tracker unavailable: %s", exc)
             return None
     if platform.startswith("linux"):
-        return X11Tracker(logger, title_hint, monitor_provider, run=run, match=match, min_interval=min_interval)
+        return X11Tracker(logger, title_hint, monitor_provider, run=run, match=match, min_interval=min_interval,
+                          native_monitor_provider=native_monitor_provider)
     logger.info("The overlay cannot follow the game's window on '%s'", platform)
     return None
 

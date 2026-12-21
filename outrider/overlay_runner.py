@@ -192,6 +192,20 @@ def overlay_enabled(path):
     return isinstance(o, dict) and o.get("enabled") is True
 
 
+# the system programs the window finds Elite's with, by package manager (the launcher's own pick for xclip, in
+# launch_outrider.sh: apt, dnf, pacman, zypper); issue #33: an Arch player was told only the apt command
+WINDOW_TOOLS = (("apt-get", "sudo apt install wmctrl x11-utils"),
+                ("dnf", "sudo dnf install wmctrl xprop xwininfo"),
+                ("pacman", "sudo pacman -S wmctrl xorg-xprop xorg-xwininfo"),
+                ("zypper", "sudo zypper install wmctrl xprop xwininfo"))
+
+
+def window_tools_hint(which=shutil.which):
+    """How to install wmctrl, xprop and xwininfo here: the command for the first package manager found, else words."""
+    cmd = next((c for pm, c in WINDOW_TOOLS if which(pm)), None)
+    return cmd or "wmctrl, xprop and xwininfo from your distribution's packages"
+
+
 def setup(config, python=None, has_qt=has_pyqt6, run=subprocess.run, which=shutil.which, platform=sys.platform, out=print):
     """The launchers' step before Outrider starts: PyQt6 installed when [overlay] enabled is true in `config` and it is
     missing; on Linux, a note when wmctrl (how the window finds Elite's) is missing. Never stops Outrider from
@@ -199,8 +213,8 @@ def setup(config, python=None, has_qt=has_pyqt6, run=subprocess.run, which=shuti
     if not overlay_enabled(config):
         return True
     if platform.startswith("linux") and not which("wmctrl"):
-        out("The in-game overlay needs wmctrl and xprop to find Elite's window: sudo apt install wmctrl x11-utils "
-            "(or your distribution's packages)")
+        out("The in-game overlay needs wmctrl and xprop to find Elite's window, and xwininfo to place it right on "
+            f"more than one monitor: {window_tools_hint(which)}")
     if has_qt():
         return True
     out("The in-game overlay is on: installing PyQt6 in Outrider's venv (about 100 MB, once; nothing system-wide)")

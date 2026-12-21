@@ -627,6 +627,14 @@ def run_window(client, title_hint=None):   # pragma: no cover - needs a display;
                                               monitor_provider=lambda: [
                                                   (s.name() or f"screen-{i}", s.geometry().x(), s.geometry().y(),
                                                    s.geometry().width(), s.geometry().height())
+                                                  for i, s in enumerate(QGuiApplication.screens())],
+                                              # the same in native pixels, as screen_of counts them (issue #33's
+                                              # missing-xwininfo check: wmctrl's rectangle is native)
+                                              native_monitor_provider=lambda: [
+                                                  (s.name() or f"screen-{i}", round(s.geometry().x() * s.devicePixelRatio()),
+                                                   round(s.geometry().y() * s.devicePixelRatio()),
+                                                   round(s.geometry().width() * s.devicePixelRatio()),
+                                                   round(s.geometry().height() * s.devicePixelRatio()))
                                                   for i, s in enumerate(QGuiApplication.screens())])
 
     def screen_of(st):

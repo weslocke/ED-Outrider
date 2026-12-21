@@ -190,7 +190,8 @@ text, newest first, three at most.
      off and on.
    - On Linux the window finds Elite's with `wmctrl` and `xprop` / `xwininfo`, system programs pip cannot install
      (Debian and Ubuntu: `sudo apt install wmctrl x11-utils`; Arch and CachyOS: `sudo pacman -S wmctrl xorg-xprop
-     xorg-xwininfo`; Fedora: `sudo dnf install wmctrl xprop xwininfo`). The launcher says when `wmctrl` is missing.
+     xorg-xwininfo`; Fedora: `sudo dnf install wmctrl xprop xwininfo`). The launcher says when `wmctrl` is missing,
+     with the command for your package manager.
      Without `xwininfo` the overlay can sit in the wrong place, part way down or off the screen, on a desktop with
      more than one monitor (KDE Plasma on Wayland especially).
 3. Play Elite **borderless or windowed**; exclusive fullscreen hides anything drawn over it.
@@ -370,7 +371,7 @@ panels as a source of their own instead:
   working over the game by players on Windows (October 2026). Play borderless or windowed. In a window, the panels
   are placed in the game's picture, below its title bar and inside its frame (not yet tried in the game).
 - **Panels in the wrong place, or the wrong size:** Settings → Server → **Show log** says which window the overlay
-  follows each time that changes, in an `overlay window: overlay: game window …` line: the window's title, the
+  follows each time that changes, in an `overlay window: game window …` line: the window's title, the
   rectangles `wmctrl` and `xwininfo` gave for it (on Linux), any other windows whose title matched, and the rectangle
   the panels are drawn in with the screen's scale. It ends "xwininfo not installed" when that is missing, and a warning
   says so when the game's window then looks to be off every screen: install it (above) first. Paste that line into an issue if the panels sit wrong.

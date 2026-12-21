@@ -580,6 +580,20 @@ class Runner(unittest.TestCase):
         self.assertEqual(said, ["overlay window: started (pid 4242)", "overlay window: drawing",
                                 "overlay window: connected to x", "overlay window: Traceback: boom ✗", "overlay window: it stopped (exit 1)"])
         self.assertTrue(p.stdout.closed)
+
+    def test_the_guide_quotes_the_window_line_as_show_log_has_it(self):
+        """Issue #33: the overlay guide (and the first reply) told players to look for "overlay window: overlay: game
+        window", but the window's own "overlay: " is dropped on the way to Show log. The line as passed on starts the
+        way the guide quotes it."""
+        said = []
+        self.run.log = said.append
+        self.run.pass_on(io.BytesIO(b'overlay: game window 0x04200001 "Elite - Dangerous (CLIENT)": wmctrl 0,0 1x1\n'))
+        start = " ".join(said[0].split()[:4])
+        self.assertEqual(start, "overlay window: game window")
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "guide", "overlay.md"),
+                  encoding="utf-8") as f:
+            guide = f.read()
+        self.assertIn(f"`{start} …`", guide)
         self.assertIsNone(self.run.drain)
 
     def test_runs_while_wanted(self):
@@ -641,6 +655,15 @@ class Runner(unittest.TestCase):
         self.assertIn("starts anyway", said[-1])
         setup("[overlay]\nenabled = true\n", qt=True, wmctrl=False)
         self.assertIn("wmctrl", said[0])                                             # Linux: the system programs
+        self.assertIn("from your distribution's packages", said[0])                 # no package manager known
+        # issue #33: the command for the package manager there, not apt's for everyone (an Arch player was told apt)
+        for pm, cmd in [("pacman", "sudo pacman -S wmctrl xorg-xprop xorg-xwininfo"),
+                        ("dnf", "sudo dnf install wmctrl xprop xwininfo"), ("apt-get", "sudo apt install wmctrl x11-utils")]:
+            said.clear()
+            self.R.setup(cfg, python="py", has_qt=lambda: True, run=self.pip, which=lambda name, pm=pm: "/usr/bin/x" if name == pm else None,
+                         platform="linux", out=said.append)
+            self.assertIn(cmd, said[0])
+            self.assertEqual(said[0].count("sudo"), 1)
         setup("[overlay]\nenabled = true\n", qt=True, wmctrl=False, platform="win32")
         self.assertEqual(said, [])
         self.assertEqual(self.R.main(["--port", "8026", "--config", os.path.join(tmp.name, "none.toml"), "--setup"]), 0)   # Outrider's own arguments pass

@@ -2,6 +2,20 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-20 · The overlay's xwininfo warning counts native pixels, the launcher names your package manager (#33)
+- **Why:** checking the two #33 commits found three slips. The missing-xwininfo warning compared wmctrl's rectangle
+  (native pixels) with Qt's monitors (logical ones), so on a scaled desktop a rightly placed window could look to be
+  off every screen and be warned about. The launcher's note for a missing wmctrl gave the apt command to everyone,
+  Arch players included. And the overlay guide quoted the window's log line as `overlay window: overlay: game
+  window …`, but the window's own "overlay: " is dropped on the way to Show log (`overlay window: game window …`).
+- **The change:** the X11 tracker takes `native_monitor_provider` (the overlay window's screens times their scale,
+  as `screen_of` counts them) for that warning's check alone; the rest of the placing is as before.
+  `overlay_runner.window_tools_hint` gives the command for the package manager found (`WINDOW_TOOLS`: apt, dnf,
+  pacman, zypper; words with none), with xwininfo in it. overlay.md quotes the line as Show log has it. AGENT_GUIDE's
+  overlay_tracking and overlay_runner rows follow. Nothing stored changes, no re-read.
+- **Tests:** test_overlay_window (a 200 % desktop not warned about, the doubled place still warned), test_overlay
+  (the launcher's command per package manager; the guide's quote is the line as passed on).
+
 ## 2026-12-21 · Say when a missing xwininfo puts the overlay in the wrong place (#33)
 - **Why:** the player's log line (KDE Plasma on Wayland, CachyOS, three monitors) said wmctrl put Elite's window at
   0,2350 3440x1440 on a monitor at 0,1175, and had no xwininfo rectangle. wmctrl adds a window's place in its parent
