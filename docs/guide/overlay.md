@@ -366,6 +366,10 @@ panels as a source of their own instead:
 - **Windows**: the same window (finding Elite's with the Windows API, letting clicks through, always on top), seen
   working over the game by players on Windows (October 2026). Play borderless or windowed. In a window, the panels
   are placed in the game's picture, below its title bar and inside its frame (not yet tried in the game).
+- **Panels in the wrong place, or the wrong size:** Settings → Server → **Show log** says which window the overlay
+  follows each time that changes, in an `overlay window: overlay: game window …` line: the window's title, the
+  rectangles `wmctrl` and `xwininfo` gave for it (on Linux), any other windows whose title matched, and the rectangle
+  the panels are drawn in with the screen's scale. Paste that line into an issue if the panels sit wrong.
 - **Exclusive fullscreen and gamescope** (the Steam Deck's game mode) are not supported: nothing can draw over them.
   The overlay pill turns red when the game's DisplaySettings.xml says exclusive fullscreen.
 - **Credit:** the window's code for finding and following the game's window, and drawing over it, is adapted from

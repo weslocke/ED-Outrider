@@ -312,6 +312,40 @@ class Tracking(unittest.TestCase):
         st = t.poll()
         self.assertEqual((st.global_x, st.global_y), (0, 0))
 
+    def test_choice_names_the_window_and_every_match(self):
+        """Issue #33: a KDE player's panels were held in a strip at the bottom of the screen and nothing in the log said
+        which window the overlay followed or how big it found it. The tracker now keeps that line, with the other
+        windows whose title matched (listed past the one in front too, which still wins)."""
+        t = T.X11Tracker(LOG, monitor_provider=lambda: [("DP-1", 0, 0, 2560, 1440)], run=self.fake_run())
+        st = t.poll()
+        self.assertEqual(st.identifier, "0x04400003")
+        self.assertEqual(t.choice, 'game window 0x04400003 "Elite - Dangerous (CLIENT)": wmctrl 0,0 2560x1440, '
+                                   'xwininfo 0,0 2560x1440; also matched: 0x03000007 '
+                                   '"Elite - Dangerous wiki - Mozilla Firefox" 100,100 800x600')
+        t = T.X11Tracker(LOG, run=self.fake_run(active="0x02a00001"))   # nothing in front, no monitors: no xwininfo
+        t.poll()
+        self.assertTrue(t.choice.startswith('game window 0x04400003 "Elite - Dangerous (CLIENT)": wmctrl 0,0 2560x1440;'))
+        t = T.X11Tracker(LOG, run=self.fake_run(wmctrl="0x1 0 0 0 10 10 x pc Terminal\n"))
+        t.poll()
+        self.assertIsNone(t.choice)
+
+    def test_describe_choice(self):
+        long = "Elite - Dangerous " + "x" * 100
+        text = T.describe_choice("0x1", [("0x1", long, (0, 1172, 3440, 268))], (0, 1172, 3440, 268))
+        self.assertEqual(text, f'game window 0x1 "{long[:T.CHOICE_TITLE_CHARS - 1]}…": wmctrl 0,1172 3440x268, '
+                               'xwininfo 0,1172 3440x268')
+        self.assertEqual(T.describe_choice("0x9", [], None), "game window 0x9")
+
+    def test_window_note(self):
+        """What the overlay window logs when it changes (issue #33): the tracker's line, the rectangle it draws in and
+        the screen's scale."""
+        self.assertEqual(W.window_note("game window 0x1", None, None), "no game window found (nothing to draw over)")
+        info = T.ScreenInfo("DP-1", (0, 0, 2752, 1152), (0, 0, 3440, 1440), 1.25)
+        self.assertEqual(W.window_note("game window 0x1", (0, 938, 2752, 214), info),
+                         "game window 0x1; drawing in 0,938 2752x214 on screen DP-1 (0,0 2752x1152, native 0,0 3440x1440, "
+                         "scale 1.25)")
+        self.assertEqual(W.window_note(None, (0, 0, 1920, 1080), None), "drawing in 0,0 1920x1080")   # Windows: no choice
+
     def test_title_match(self):
         self.assertTrue(T.matches_window_title("Elite - Dangerous (CLIENT)"))
         self.assertTrue(T.matches_window_title("elite-dangerous"))

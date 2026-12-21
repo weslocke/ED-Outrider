@@ -254,6 +254,23 @@ def track_code(tracker, st, shown):
     return "covered" if getattr(st, "covered", False) else "behind"
 
 
+def window_note(choice, rect, screen):
+    """The line the window logs when what it follows changes (issue #33: a KDE player's panels held in a strip at the
+    bottom of the screen, with nothing in the log to say why): the tracker's choice (`X11Tracker.choice`; None on
+    Windows), the rectangle the panels are laid out in, in Qt's pixels (`rect`, None when no game window is found), and
+    the screen it is on (overlay_tracking.ScreenInfo or None) with its scale."""
+    if rect is None:
+        return "no game window found (nothing to draw over)"
+    x, y, w, h = rect
+    text = f"drawing in {x},{y} {w}x{h}"
+    if screen is not None:
+        lx, ly, lw, lh = screen.logical_geometry
+        nx, ny, nw, nh = screen.native_geometry
+        text += (f" on screen {screen.name or '?'} ({lx},{ly} {lw}x{lh}, native {nx},{ny} {nw}x{nh}, "
+                 f"scale {screen.device_ratio:g})")
+    return f"{choice}; {text}" if choice else text
+
+
 def screen_for(infos, nx, ny):
     """Of the screens (overlay_tracking.ScreenInfo), the one whose native rectangle holds the point (nx, ny), else the
     first; None with no screens."""
@@ -704,6 +721,7 @@ def run_window(client, title_hint=None):   # pragma: no cover - needs a display;
             # last edit was sent (the next answer carries it, and the local copy can go)
             self.geoms, self.drag, self.override, self.saved_at, self.dirty = [], None, {}, None, False
             self.all_pct = None   # all panels' size (%) being wheeled (Ctrl + wheel), kept until Outrider's answer has it
+            self.noted = None     # the last window_note logged (issue #33): logged again only when it changes
             self.wheel_timer = QTimer(self)
             self.wheel_timer.setSingleShot(True)
             self.wheel_timer.timeout.connect(self.save_override)
@@ -800,7 +818,12 @@ def run_window(client, title_hint=None):   # pragma: no cover - needs a display;
                 self.apply_click_through(not arranging)
             shown = should_show(st, feed.data, self.isActiveWindow())
             feed.track = track_code(tracker, st, shown)
-            rect = overlay_tracking.native_rect_to_qt((st.x, st.y, st.width, st.height), screen_of(st)) if st else None
+            screen = screen_of(st) if st else None
+            rect = overlay_tracking.native_rect_to_qt((st.x, st.y, st.width, st.height), screen) if st else None
+            note = window_note(getattr(tracker, "choice", None), rect, screen)
+            if note != self.noted:
+                self.noted = note
+                log.info("overlay: %s", note)
             feed.height = round(rect[3]) if rect else None   # the game window's height, as paint sees it
             kind, ids = window_plan(feed.data, shown, arranging)
             self.game = tuple(round(v) for v in rect) if rect else None

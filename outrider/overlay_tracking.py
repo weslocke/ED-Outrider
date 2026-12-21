@@ -21,6 +21,10 @@ on another virtual desktop) and
 whether other windows cover it (`WindowState.covered`, `covered_share` over COVERED_SHARE: X11 from the stacking order,
 _NET_CLIENT_LIST_STACKING, and wmctrl's geometries; Windows by walking the z-order above it, `win_rects_above`). A native
 Wayland window is in neither list: it is never seen covering the game.
+Changed on 2026-12-20 for issue #33 (a KDE player's panels held in a strip at the bottom of the screen): the X11
+tracker keeps `choice`, a line saying which window it took (id, title, wmctrl's and xwininfo's rectangles) and which
+others matched the title (`describe_choice`); the overlay window logs it when it changes. It no longer stops reading
+wmctrl's list at the window in front, so the other matches are all there (the one in front still wins).
 """
 from __future__ import annotations
 
@@ -95,6 +99,33 @@ def covered_share(rect: Geometry, others: List[Geometry]) -> float:
                 end = b
         area += covered * (x1 - x0)
     return min(1.0, area / float(w * h))
+
+
+CHOICE_TITLE_CHARS = 80   # a window's title in `choice`, cut to this
+
+
+def _rect_text(rect) -> str:
+    x, y, w, h = rect
+    return f"{x},{y} {w}x{h}"
+
+
+def describe_choice(chosen: str, matches: List[Tuple[str, str, Geometry]], absolute: Optional[Geometry]) -> str:
+    """The X11 tracker's choice in one line for the log (issue #33): the window taken, its title and rectangles
+    (wmctrl's, and xwininfo's absolute one when asked), then every other window whose title matched. matches: [(id,
+    title, wmctrl's (x, y, w, h))]. Whether it is in front is left out, so the line changes only when the window or its
+    size does, not on every Alt+Tab."""
+    def title(t):
+        return t if len(t) <= CHOICE_TITLE_CHARS else t[:CHOICE_TITLE_CHARS - 1] + "…"
+    own = next((m for m in matches if m[0] == chosen), None)
+    if own is None:
+        return f"game window {chosen}"
+    text = f'game window {chosen} "{title(own[1])}": wmctrl {_rect_text(own[2])}'
+    if absolute is not None:
+        text += f", xwininfo {_rect_text(absolute)}"
+    others = [f'{i} "{title(t)}" {_rect_text(r)}' for i, t, r in matches if i != chosen]
+    if others:
+        text += "; also matched: " + ", ".join(others)
+    return text
 
 
 def matches_window_title(title: str, hint: str = TITLE_HINT) -> bool:
@@ -181,6 +212,7 @@ class X11Tracker:
         # while "keep showing when Elite is not the active window" is on); the answer kept INACTIVE_EVERY_S
         self.inactive_checks = False
         self._inactive: Optional[Tuple[str, float, bool, bool]] = None   # (window id, when, hidden, covered)
+        self.choice: Optional[str] = None   # issue #33: the last poll's `describe_choice`, None with no game window
 
     @property
     def missing(self) -> bool:
@@ -219,6 +251,7 @@ class X11Tracker:
         best_state: Optional[WindowState] = None
         best_area = 0
         listed = {}   # every window wmctrl lists: id -> (desktop, (x, y, w, h)), for the covered check
+        matches = []  # every window whose title matched: (id, title, (x, y, w, h)), for `choice` (issue #33)
         for line in result.stdout.splitlines():
             fields = line.split(None, 8)
             if len(fields) < 9:
@@ -232,12 +265,15 @@ class X11Tracker:
                 continue
             if not self._match(title):
                 continue
+            matches.append((win_id_hex, title, (x_val, y_val, width, height)))
+            if target_state is not None:
+                continue   # the window in front is taken already: the rest are only listed
             is_foreground = active_id is not None and win_id == active_id
             candidate = WindowState(x=x_val, y=y_val, width=width, height=height, is_foreground=is_foreground,
                                     is_visible=width > 0 and height > 0, identifier=win_id_hex)
             if is_foreground:
                 target_state = candidate
-                break
+                continue
             area = max(width, 0) * max(height, 0)
             if area > best_area:
                 best_state, best_area = candidate, area
@@ -245,12 +281,14 @@ class X11Tracker:
             target_state = best_state
         if target_state is None:
             self._last_state = None
+            self.choice = None
             return None
         hidden = covered = False
         if self.inactive_checks and not target_state.is_foreground:
             hidden, covered = self._out_of_sight(target_state.identifier, listed, now)
         monitors = _invoke_monitor_provider(self._monitor_provider, self._logger)
         geometry = self._absolute_geometry(target_state.identifier) if monitors else None
+        self.choice = describe_choice(target_state.identifier, matches, geometry)
         state = _augment_state_with_monitors(target_state, monitors, self._logger, absolute_geometry=geometry)
         if hidden or covered:
             state.is_visible = state.is_visible and not hidden

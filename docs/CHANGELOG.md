@@ -2,6 +2,17 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-20 · The overlay logs which window it follows (#33)
+- **Why:** a KDE Plasma player (CachyOS) could not drag the panels above a strip at the bottom of the screen, and they
+  were drawn small: the overlay had laid them out in a game window it found that short, and nothing in the log said
+  which window it followed or how big.
+- **The change:** the X11 tracker keeps `choice` (`overlay_tracking.describe_choice`: the window taken, its title,
+  wmctrl's and xwininfo's rectangles, every other window whose title matched; wmctrl's list is now read to the end
+  past the window in front, which still wins). The overlay window logs it with the rectangle the panels are laid out
+  in and the screen's scale (`overlay_window.window_note`), as "overlay: …" in Show log, each time it changes.
+  The overlay guide's Good to know says where to find it. Nothing stored changes, no re-read.
+- **Tests:** test_overlay_window (the choice with every match, `describe_choice`, `window_note`).
+
 ## 2026-12-20 · Version 2026.12.20: Bugfixes for Xmas
 - **Release:** `__version__` 2026.12.20; whats-new.md's section for it (auto-target in normal space, /obs, the surface
   map's compass, the estimate, geology, boxels, fixes). No re-read (PARSER_VERSION, CACHE_VERSION and API_VERSION as in 2026.12.12).
