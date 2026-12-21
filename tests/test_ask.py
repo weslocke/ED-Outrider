@@ -333,6 +333,25 @@ class Phrases(unittest.TestCase):
         kept = ask.species_worth({"body": "1", "species": [{"genus": "A", "up_to": 1, "new_to_codex": True}, {"genus": "B", "up_to": 1}]}, 5)
         self.assertEqual((kept["species"], kept["up_to"], kept["new_to_codex"]), ([{"genus": "A", "up_to": 1, "new_to_codex": True}], 1, True))
 
+    def test_left_behind_first_footfall(self):
+        """Issue #34: with Count first footfall (the fifth limit), a body the tool marks first_footfall_x5 is judged with
+        its ×5 against both minimums; the worth said stays bonus-free; off, or a ×1 body, as before."""
+        left = {"systems": [{"name": "Feet", "distance": 2.0, "unfound": 0, "maps": [], "maps_total": 0,
+                             "bio": [{"body": "1", "genera": ["Frutexa"], "value": 7_774_700, "factor": 5,
+                                      "left": [{"genus": "Frutexa", "value": 7_774_700}]},
+                                     {"body": "2", "genera": ["Frutexa"], "value": 7_774_700, "factor": 1,
+                                      "left": [{"genus": "Frutexa", "value": 7_774_700}]}]}]}
+
+        async def get(path, params):
+            return left
+        go = lambda limits: asyncio.run(ask.fixed_answer("left_behind", get, limits=limits))   # noqa: E731
+        nothing = "Nothing worth going back for within 100 light years."
+        self.assertEqual(go((500_000, 10_000_000, 0, True)), nothing)
+        self.assertEqual(go((500_000, 10_000_000, 0, True, True)),
+                         "Left behind nearby: Feet, 2.0 light years: biology on 1, worth up to 7.8 million.")
+        self.assertEqual(go((500_000, 1, 10_000_000, True)), nothing)                  # the per-species minimum too
+        self.assertTrue(go((500_000, 1, 10_000_000, True, True)).startswith("Left behind nearby: Feet, 2.0 light years: biology on 1,"))
+
     def test_settings(self):
         with contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(ask.assistant_settings({}), ask.ASSISTANT)

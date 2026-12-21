@@ -155,7 +155,8 @@ not promises. Where they show, and how a finished species looks, is under [Here]
   can differ.
 - **Showing less:** ⚙ Settings → Display can leave out of Here's bio column the species you have finished and the
   bodies with few signals, and show each species' colour word in that colour ("Red" in red; this device).
-- **What is worth stopping for:** ⚙ Settings → Worth stopping for has two levels, both before the first-footfall bonus.
+- **What is worth stopping for:** ⚙ Settings → Worth stopping for has two levels, both before the first-footfall bonus
+  unless you tick **Count first footfall**.
   The **bio minimum** (10M by default) is what a body's species left to sample must add up to. **Skip a species worth
   under** (off by default) leaves the cheaper species out first: they are not counted in what a body could pay, Now's
   next stop and the suggested order do not name them, and a body is done once only they are left. A species you have
@@ -164,6 +165,11 @@ not promises. Where they show, and how a finished species looks, is under [Here]
   body whose signals could be a species new to your codex (✦ or ✪ beside it on Here) is kept too while codex finds
   count, whatever the two levels. The overlay, the voice's answers and the tablets follow the two levels and **Codex
   finds count** set on the PC's page, so Left behind and the voice's "what did I leave behind" keep a codex find too.
+- **Count first footfall** (off by default): both levels then judge a species with its ×5 on a body nobody had set
+  foot on when you scanned it (👣×5 on Here and the overlay), so with a 10M minimum a 7.8M Frutexa there counts as
+  39M and is kept. The ×5 is known from your FSS or autoscan of the body, before the DSS. Only what counts changes:
+  the values shown stay as they were. A body you have not scanned yourself counts ×1, and a populated system pays no
+  ×5. The overlay, the voice's answers and the tablets follow the PC's choice.
 
 <a id="-star-and-planet-types-new-to-your-codex"></a>
 

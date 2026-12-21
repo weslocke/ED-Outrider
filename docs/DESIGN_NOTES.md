@@ -984,7 +984,8 @@ upstream project's choices, not rules of the game.
   `high_gravity`; Now `body_highlight_level`, `high_gravity`, `codex_interesting`, `unsold_warn` and `unsold_urgent`;
   Bio signals `high_gravity` and `codex_interesting`. The bio minimum and the per-species minimum are the ones the
   desktop page sent (POST api/levels, `State.bio_levels`; issue #31, 2026-12-11: before, a minimum changed in Settings
-  never reached the overlay), else the config's `bio_min` / `bio_species_min`. Now leaves out what only the page knows (the skip floor, the high-g approach
+  never reached the overlay), else the config's `bio_min` / `bio_species_min`; Count first footfall the same way
+  (`State.bio_footfall`, else `bio_min_footfall`; issue #34). Now leaves out what only the page knows (the skip floor, the high-g approach
   stakes, captions).
 - **The overlay copies some of the page's rules in Python:** Now's suggested order (`overlay.plan_items`; the page's
   `worthLeavingFor` + `planItems`, with the first stop you picked: `first` / `planFirstFor`; the order itself
@@ -2136,6 +2137,23 @@ at all left it stays `bio_done_last`, with anything worth it `bio_done_more`.
   (a guess's `codex_new` / `codex_galaxy_new`; a species already sampled or tagged has its entry). A value of 0 or
   unknown is never small. The legend shows a value only with the body's data (obData), which gives the ×5: a tagged
   species' value comes from the server (`bio_tags_here`'s `value`, ×1), a sampled one's from the body's organics.
+
+### Count first footfall in the bio levels (issue #34, 2026-12-21)
+Zafford asked for the two bio levels to count the first-footfall ×5: a 7.78M Frutexa pays 38.9M on a body nobody had
+set foot on, and a 10M minimum skipped it. An opt-in switch, off by default so nobody's levels move: `[defaults]
+bio_min_footfall`, browser `bioFootfallCounts`, shared like the minimums (SHARED_LEVELS, `State.bio_footfall`). On, a
+species' value, or a body's sum, is multiplied by the body's factor before it meets either level (page.js `ffFactor`,
+overlay.py `ff_factor`, ask.py's `factor`: the same rule). Only the judging changes: `potential`, Left behind's Worth
+and every value shown stay what they were, so nothing is counted ×5 twice.
+- **The factor** is the server's per body: 5 where your Scan said `WasFootfalled` false and the system has no
+  population (own_firsts.bio_x5), else 1. It comes with the FSS or autoscan, so it is known before the DSS. A body
+  with no Scan of yours (Spansh's record only) counts ×1. /api/left carries it now (`factor`), and the voice's
+  left_behind tool as `first_footfall_x5`.
+- **Where:** bioCounting / worthLeavingFor (Now, the suggested order, the leaving warnings, Here's to-do line),
+  speciesIsSmall (Here and the surface legend's "small"), bioSmall / bioDoneKey (the species-complete lines), leftWorth
+  (Left behind); overlay plan_items / bio_counting / bio_blocks; ask.left_behind. Not the arrival brief's "biology on
+  A 1, up to …" (judged at the jump, before any Scan of yours) nor the run elsewhere's nag (`elsewhereText`), whose
+  value has the ×5 in already.
 
 ### One way to write a species (2026-12-12)
 The author asked for the same form in the surface legend and in Here's Bio column, the legend's order winning: the

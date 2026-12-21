@@ -788,6 +788,26 @@ class NowPanel(unittest.TestCase):
         # round 13 #9: a body the rules cannot price (None, nothing in `left`) stays None, was 0 (it dropped out)
         self.assertIsNone(O.bio_counting({"body": "x", "partial": {}, "genera": None, "potential": None, "left": []}, 5_000_000)["potential"])
 
+    def test_first_footfall_in_the_plan(self):
+        """Issue #34 (Zafford; page.js ffFactor, the same rule): with footfall counting, both bio levels judge a body's
+        species with its first-footfall factor, so a 7.78M Frutexa on a 👣×5 body (38.9M) passes a 10M level; the values
+        stay bonus-free, and a ×1 body is judged as before."""
+        fx = lambda name, f: {"body": name, "signals": 1, "genera": ["Frutexa"], "partial": {}, "potential": 7_774_700,   # noqa: E731
+                              "factor": f, "dist_ls": 10, "left": [{"genus": "Frutexa", "value": 7_774_700}]}
+        leaving = {"honked": True, "unscanned": 0, "bio_pending": [fx("F 1", 5), fx("F 2", 1)], "unmapped": []}
+        bodies = lambda **kw: [it["body"] for it in O.plan_items(leaving, 500_000, 10_000_000, memo=None, **kw)]   # noqa: E731
+        self.assertEqual(bodies(), [])
+        self.assertEqual(bodies(footfall=True), ["F 1"])
+        self.assertEqual(bodies(species_min=10_000_000), [])
+        self.assertEqual(bodies(species_min=10_000_000, footfall=True), ["F 1"])
+        c = O.bio_counting(leaving["bio_pending"][0], 10_000_000, footfall=True)
+        self.assertEqual((c["potential"], c["skipped"]), (7_774_700, 0))            # kept, and still bonus-free
+        self.assertEqual(O.bio_counting(leaving["bio_pending"][0], 10_000_000)["skipped"], 1)
+        plan = O.plan_items(leaving, 500_000, 10_000_000, memo=None, footfall=True)
+        self.assertEqual(plan[0]["value"], 5 * 7_774_700)                           # what it pays, as before
+        self.assertEqual(O.ff_factor({"factor": 5}, False), 1)
+        self.assertEqual(O.ff_factor({}, True), 1)
+
     def test_plan_as_the_page(self):
         plan = O.plan_items(LEAVING, 500_000, 10_000_000)
         self.assertEqual([(it["kind"], it["body"]) for it in plan],
@@ -999,6 +1019,18 @@ class BioPanel(unittest.TestCase):
         self.assertEqual(state(species_min=2_000_000, codex=False), "todo")
         self.assertEqual(O.bio_blocks({"bodies": [dict(body, value_parts={"bio_left": 8_000_000, "bio_factor": 1})]},
                                       bio_min=10_000_000, species_min=2_000_000)[0][0]["state"], "under")   # under bio_min anyway
+
+    def test_first_footfall(self):
+        """Issue #34: with footfall counting, a 👣×5 body's species and its sum are judged with the ×5 (A 4's 1M guess,
+        5M with it, passes a 2M per-species minimum and a 4M bio minimum); a ×1 body as before."""
+        state = lambda **kw: {b["name"]: b["state"] for b in O.bio_blocks(BIO_DETAIL, **kw)[0]}   # noqa: E731
+        self.assertEqual(state(bio_min=4_000_000)["A 4"], "under")
+        self.assertEqual(state(bio_min=4_000_000, footfall=True)["A 4"], "todo")
+        self.assertEqual(state(bio_min=500_000, species_min=2_000_000, footfall=True)["A 4"], "todo")
+        self.assertEqual(state(bio_min=500_000, species_min=2_000_000)["A 4"], "under")
+        rows = next(b for b in O.bio_blocks(BIO_DETAIL, bio_min=4_000_000, footfall=True)[0] if b["name"] == "A 4")["rows"]
+        self.assertEqual(rows[0]["right"], ("up to 5.0M", "accent"))                 # what it shows: unchanged
+        self.assertEqual(state(bio_min=25_000_000, footfall=True)["B 1"], "todo")     # a run under way, as ever
 
     def test_panel(self):
         pal = O.palette()

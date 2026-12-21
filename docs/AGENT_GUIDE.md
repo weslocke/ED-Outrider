@@ -130,7 +130,7 @@ which `locate` reads, so ☆ can bookmark them; not an AI tool: it asks Spansh);
 tool's recipes by group and grade), `travel_today` (`local_midnight`; "session" in the question: the latest alone),
 `route_next` (the tool behind "next stop" (`next_jump`) and the status report: whichever route you follow, worded by `route_words`), `where_am_i` (S9-S18: `current_status`'s system, region and body), `this_body` (/api/status's `on_body`, then `near_body` (`State.zone_body`, D1's zone), then `target_body` (the
 destination, `State.destination`), through body_detail) and `left_behind` (the tool's per-item values over `limits`:
-`State.ask` passes BODY_HIGHLIGHT, `State.bio_levels()` (the PC page's minimums) and `State.codex_counts()`; `species_worth`
+`State.ask` passes BODY_HIGHLIGHT, `State.bio_levels()` (the PC page's minimums), `State.codex_counts()` and `State.bio_footfall()` (issue #34: the levels judge a body's species with its ×5, the tool's `first_footfall_x5`); `species_worth`
 drops the species under the per-species minimum but never one `new_to_codex` while codex finds count, and keeps a body
 with a run `started`, issue #31; a body `new_to_codex` is kept under the bio minimum too and said "(new to your codex)")), S32's `hush_mode`/`hush_minutes`/`hush_words` (only ever "10m",
 "30m" or "jump": `set_hush` reads anything else as "jump"; `HUSH_SAID` a copy of page.js's words, test_hush_mode keeps the two equal;

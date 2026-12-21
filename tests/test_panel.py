@@ -238,6 +238,43 @@ class ShipPanel(unittest.TestCase):
         self.assertTrue(self.state.set_levels({"codexNewCounts": None}))
         self.assertIs(self.state.codex_counts(), ed_outrider.CODEX_INTERESTING)
 
+    def test_count_first_footfall_shared_with_the_server(self):
+        """Issue #34 (Zafford): Count first footfall (bioFootfallCounts) reaches the server like the bio minimums
+        (bio_footfall over the config's bio_min_footfall; null is the config's), the overlay's system, Now and Bio
+        panels and the voice's answers are given it, and the config's default reaches a new browser."""
+        from unittest import mock
+        import outrider.overlay
+        self.assertIs(self.state.bio_footfall(), ed_outrider.BIO_MIN_FOOTFALL)
+        self.assertIs(ed_outrider.BIO_MIN_FOOTFALL, False)                           # off unless asked for
+        self.assertTrue(self.state.set_levels({"bioFootfallCounts": True}))
+        self.assertIs(self.state.bio_footfall(), True)
+        self.assertIs(self.state.payload()["levels"]["bioFootfallCounts"], True)    # the tablets
+        self.assertIs(self.state.payload()["defaults"]["bio_min_footfall"], False)  # a new browser's default
+        for bad in ({"bioFootfallCounts": "yes"}, {"bioFootfallCounts": 1}):
+            self.assertFalse(self.state.set_levels(bad), bad)
+        self.j.pos = {"id64": 1, "name": "Sys", "x": 0, "y": 0, "z": 0, "ts": "2026-01-01T00:00:00Z"}
+        self.state.overlay_cfg = dict(outrider.overlay.DEFAULTS, enabled=True, now_panel=True, bio_panel=True, system_panel=True)
+        self.j.status_json = {"live": True, "flags": SHIP | ed_outrider.FLAG_SUPERCRUISE, "gui_focus": 0, "ts": "2026-01-01T00:00:00Z"}
+        got = {}
+        with mock.patch.object(outrider.overlay, "now_panel", lambda *a, **k: got.setdefault("now", k.get("footfall"))), \
+                mock.patch.object(outrider.overlay, "bio_panel", lambda *a, **k: got.setdefault("bio", k.get("footfall"))), \
+                mock.patch.object(outrider.overlay, "system_panel", lambda *a, **k: got.setdefault("system", k.get("footfall"))):
+            self.state.overlay_panels()
+        self.assertEqual(got, {"now": True, "bio": True, "system": True})
+        self.assertTrue(self.state.set_levels({"bioFootfallCounts": None}))
+        self.assertIs(self.state.bio_footfall(), ed_outrider.BIO_MIN_FOOTFALL)
+        # the voice's "what did I leave behind" is given it, last after Codex finds count
+        seen = {}
+
+        async def answer(cmd, get, text="", limits=None):
+            seen["limits"] = limits
+            return "ok"
+        import asyncio
+        with mock.patch.object(outrider.ask, "fixed_answer", answer):
+            self.assertTrue(self.state.set_levels({"bioFootfallCounts": True}))
+            asyncio.run(self.state._ask("what did I leave behind", None, "left_behind", lambda *a, **k: None))
+        self.assertEqual(seen["limits"][-2:], (ed_outrider.CODEX_INTERESTING, True))
+
     def test_levels_route(self):
         import asyncio
         from aiohttp.test_utils import TestClient, TestServer

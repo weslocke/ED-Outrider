@@ -79,7 +79,8 @@ profane ones included: the co-pilot likes new things.
 - **Sampling:** leaving a body with sampling unfinished and each species completed are spoken (see
   [What it says](#-what-it-says)). When the species you just finished was the last one worth sampling and only small
   ones are left, it says so and that there is nothing worth staying for. Small means under your per-species minimum;
-  with that off, each is under the bio minimum and together they still are. While codex finds count, a species new to
+  with that off, each is under the bio minimum and together they still are (with Count first footfall ticked, judged
+  with the body's ×5). While codex finds count, a species new to
   your codex is never small: "Stratum Tectonicas complete, 19.2M credits. Only 2 small ones left here. Nothing worth staying for."
 - **The wrong suit** (under **Exobiology unfinished**): stepping out on a body you scanned that still has biology to
   sample, in a suit other than the Artemis (the only one with a Genetic Sampler). "Maverick suit on A 3: no Genetic
@@ -265,6 +266,7 @@ what a new browser starts with.
 | Unsold data | 50M / 250M | When the header turns amber and red, or as a multiple of your rebuy (none for a ship bought with Arx: its hull has no credit value). |
 | Body highlights | 500k / 10M | Here's row turns green (scan + map) or its bio violet (species) over these. Bonuses left out. |
 | Approach warning | 2 g | Gravity at which orbital cruise at a landable body warns you, with data over the amber level. |
+| Count first footfall | off | Both Exobiology levels above judge a species with its ×5 on a body nobody had set foot on when you scanned it (👣×5): with a 10M minimum, a 7.8M species there counts as 39M. Only what counts changes, not the values shown. The PC's tick reaches the tablets, the overlay and the voice. |
 | Max with bonuses | on | Whether Here's Max column counts first-discovery, mapping and footfall bonuses. |
 | Codex finds count | on | A body whose likeliest species is new to your codex in this region (✦) is worth stopping for, whatever its value. Before the DSS, a body whose signals could be such a species (Here lists it beside the likeliest, marked ✦ or ✪) counts too, so a DSS settles it: in Now's next stops, the leaving warnings, Left behind, the overlay and the voice's "what did I leave behind" (which says "new to your codex"), and such a species is never skipped by the per-species minimum. The PC's tick reaches the tablets, the overlay and the voice. On an Exomastery route, the arrival line adds the species new to your codex there ("two would be new to your codex: the best, Frutexa Flammasis") and Next counts them ("3 species to sample there, 2 new ✦"). |
 | Discovery streak | 10 / 5 | Known or undiscovered systems in a row for a spoken line (0 turns it off). |
@@ -746,7 +748,8 @@ at start).
   the latest session.
 - **this body:** the body you are on, fly near or have targeted: its type, gravity, value, biology and geology.
 - **left behind:** the nearest one or two systems within 100 ly with work over your `body_highlight_level` and your
-  bio minimums (as the PC's page set them; species under the per-species minimum left out).
+  bio minimums (as the PC's page set them; species under the per-species minimum left out; with Count first footfall,
+  judged with each body's ×5).
 - **bookmark this system** (any words after it are its note: "bookmark this system ringed water world") and **remove
   the bookmark**.
 - **say that again:** the last line, again, in the window that speaks.

@@ -330,6 +330,8 @@ async def left_behind(get, args, rows):
                 **({"species": [{"genus": s.get("genus"), "up_to": s.get("value"), **({"new_to_codex": True} if new(s) else {})}
                                 for s in b["left"]]} if b.get("left") else {}),
                 **({"started": b["started"]} if b.get("started") else {}),
+                # nobody had set foot there when you scanned it: its samples pay x5 (issue #34; up_to is bonus-free)
+                **({"first_footfall_x5": True} if b.get("factor") == 5 else {}),
                 **({"new_to_codex": True} if new(b) else {}),
                 # another genus the signals could be is new to your codex (2026-12-13): kept with the species left out
                 **({"maybe_new_to_codex": True} if b.get("maybe_new") or b.get("maybe_galaxy") else {})}

@@ -221,6 +221,18 @@ class Registry(unittest.TestCase):
                                      "species": [{"genus": "Stratum", "up_to": 19_000_000},
                                                  {"genus": "Bacterium", "up_to": 1_000_000, "new_to_codex": True}]}])
 
+    def test_left_behind_first_footfall(self):
+        """Issue #34: a body whose samples pay the first-footfall x5 is marked first_footfall_x5; up_to stays bonus-free."""
+        left = {"systems": [{"name": "Back", "distance": 4.0, "unfound": 0, "maps_total": 0, "maps": [],
+                             "bio": [{"body": "B 1", "genera": ["Frutexa"], "value": 7_774_700, "factor": 5},
+                                     {"body": "B 2", "genera": ["Frutexa"], "value": 7_774_700, "factor": 1}]}]}
+
+        async def get(path, params):
+            return left
+        x = asyncio.run(tools.call("left_behind", {}, get))["systems"][0]
+        self.assertEqual(x["bio"], [{"body": "B 1", "up_to": 7_774_700, "first_footfall_x5": True},
+                                    {"body": "B 2", "up_to": 7_774_700}])
+
     def test_lists_are_capped_and_arguments_clamped(self):
         calls = []
         lb = asyncio.run(tools.call("left_behind", {"radius_ly": 9000}, fake_get(calls), rows=10))

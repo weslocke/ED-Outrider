@@ -1196,6 +1196,44 @@ t("sampleValueHtml: a Samples row's value, by code else name, with the first-foo
     [" · 38.9M", " · 6.8M", "", "", ""]);
   eq(`sampleValueHtml({species: "Stratum Paleas"}, {organics: [{species: "Stratum Paleas", value: 1362000}]})`, ` <span class="unk lg-nw"><span class="lg-sep">· </span>1.4M</span>`);
 });
+t("issue #34: Count first footfall judges both bio levels with a body's ×5, the values shown stay bonus-free", () => {
+  const out = JSON.parse(ev(`(() => { const keep = [bioSpeciesMinCfg, bioMinCfg, bioFootfallCounts, data && data.defaults], o = {};
+    const txt = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };
+    // a 7.78M Frutexa on a 👣×5 body (38.9M) and on a ×1 one, a 10M bio minimum (Zafford's example)
+    const fx = (body, factor) => ({body, signals: 1, genera: ["Frutexa"], partial: {}, potential: 7774700, factor,
+                                   left: [{genus: "Frutexa", value: 7774700}]});
+    const l = {bio_pending: [fx("F 1", 5), fx("F 2", 1)], unmapped: []};
+    const m = f => ({body: "F 1", partial: {}, untouched: [{genus: "Frutexa", value: 7774700}], unidentified: 0, touched: true, factor: f});
+    const row = {maps: [], bio: [{body: "1", genera: ["Frutexa"], value: 7774700, factor: 5, left: [{genus: "Frutexa", value: 7774700}]},
+                                 {body: "2", genera: ["Frutexa"], value: 7774700, factor: 1, left: [{genus: "Frutexa", value: 7774700}]}]};
+    const all = () => [worthLeavingFor(l).bio_pending.map(b => b.body), bioDoneKey(m(5)), bioLeftText(m(5)),
+                       leftWorth(row).bio.map(b => b.body), leftWorth(row).worth];
+    try {
+      bioMinCfg = 10000000; bioSpeciesMinCfg = null; if (data) data.defaults = {};
+      o.default = bioFootfallCounts();
+      o.off = all();
+      bioFootfallCounts = () => true;
+      o.on = all();
+      o.value = worthLeavingFor(l).bio_pending[0].potential;
+      bioMinCfg = 1; bioSpeciesMinCfg = 10000000;                     // the per-species minimum
+      o.speciesOn = [worthLeavingFor(l).bio_pending.map(b => b.body), speciesIsSmall(7774700, false, 5), speciesIsSmall(7774700, false, 1),
+                     txt(sampleValueHtml({species: "Frutexa Acus"}, {value_parts: {bio_factor: 5}, organics: [{species: "Frutexa Acus", value: 7774700}]}))];
+      bioFootfallCounts = keep[2];
+      o.speciesOff = [worthLeavingFor(l).bio_pending.map(b => b.body), speciesIsSmall(7774700, false, 5)];
+      const had = data; data = {...(data || {}), defaults: {bio_min_footfall: true}};   // the config's default, nothing set here
+      o.cfg = bioFootfallCounts(); data = had;
+      o.shared = SHARED_LEVELS.includes("bioFootfallCounts") && SETTINGS_KEYS.includes("bioFootfallCounts");
+      return JSON.stringify(o);
+    } finally { [bioSpeciesMinCfg, bioMinCfg, bioFootfallCounts] = keep; if (data) data.defaults = keep[3]; } })()`));
+  assert.deepStrictEqual(out, {
+    default: false,
+    off: [[], "bio_done_enough", "only 1 small one", [], 0],          // judged bonus-free, as before
+    on: [["F 1"], "bio_done_more", "Frutexa", ["1"], 7774700],         // 38.9M with the ×5; the worth shown stays 7.8M
+    value: 7774700,
+    speciesOn: [["F 1"], false, true, " · 38.9M"],                    // not "small" on the ×5 body
+    speciesOff: [[], true],
+    cfg: true, shared: true});
+});
 t("speciesSmallHtml: \"small\" under the per-species minimum (bonus-free), none when off or new to your codex", () => {
   const out = JSON.parse(ev(`(() => { const keep = [bioSpeciesMinCfg, data && data.defaults, codexNewCounts];
     const txt = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };

@@ -6,7 +6,7 @@
 const SETTINGS_KEYS = ["alerts", "alertSound", "alertSpeak", "speech", "speechStyles", "speechMix", "speechNames", "chatterNames",
   "chatRead", "chatChannels", "chatHeader", "chatMuted", "speechSpeed",
   "speechProfanity", "speechProfanityPct", "speechDangerBusiness", "speechShift", "sayBio", "sayGeo", "sayCodex", "sayHazard",
-  "sayMapped", "honkAnnounce", "sound", "unsoldCfg", "highlightCfg", "bioMinCfg", "bioSpeciesMinCfg", "maxBonus", "codexNewCounts",
+  "sayMapped", "honkAnnounce", "sound", "unsoldCfg", "highlightCfg", "bioMinCfg", "bioSpeciesMinCfg", "bioFootfallCounts", "maxBonus", "codexNewCounts",
   "highG", "streakCfg", "skipFloor", "sort", "sorts", "showVisited", "showExplored", "oneJump", "map",
   "log", "lbRadius", "fShowLost", "fWithin", "mHeld", "bioSort", "bState", "bDays", "hDays", "routineQuiet", "fuelJumps",
   "surfaceCfg", "moduleWarn", "tilesCollapsed", "highway", "miningRings", "mining"];
@@ -37,10 +37,10 @@ const textScale = () => { const v = store.get("textScale", 1); return TEXT_SCALE
 const tpx = n => Math.round(n * textScale());   // a canvas label's px at this device's text size
 // The warning levels a tablet takes from the PC (the author, 2026-11-09: the unsold levels set on the PC did not reach
 // the Ship page): a desktop page sends them to the server as it saves them (POST api/levels, data.levels), and a tablet
-// uses the server's over its own. Every other setting stays per device. The bio minimums (issue #31) and Codex finds
-// count (the author, 2026-12-12) also reach the overlay and the voice's answers on the server (State.bio_levels,
-// codex_counts), which used the config's alone.
-const SHARED_LEVELS = ["unsoldCfg", "fuelJumps", "bioMinCfg", "bioSpeciesMinCfg", "codexNewCounts"];
+// uses the server's over its own. Every other setting stays per device. The bio minimums (issue #31), "count first
+// footfall" (issue #34) and Codex finds count (the author, 2026-12-12) also reach the overlay and the voice's answers
+// on the server (State.bio_levels, bio_footfall, codex_counts), which used the config's alone.
+const SHARED_LEVELS = ["unsoldCfg", "fuelJumps", "bioMinCfg", "bioSpeciesMinCfg", "bioFootfallCounts", "codexNewCounts"];
 function shareLevels(body) {
   if (TABLET || typeof fetch !== "function") return;
   fetch("api/levels", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => {});
@@ -1303,6 +1303,15 @@ const bioSpeciesMinNow = () => { const v = Number(sharedLevel("bioSpeciesMinCfg"
 // a single species' worth judged on its own (the sampling alerts' "small one"): the species minimum when set, else the
 // body's, as before it existed
 const speciesLevel = () => bioSpeciesMinNow() || bioMinNow();
+// Issue #34 (Zafford): the two bio levels count the first-footfall ×5 where a body pays it: per browser, else
+// [defaults] bio_min_footfall, else off (bonus-free, as they always judged); shared with the tablets, the overlay and
+// the voice's answers (SHARED_LEVELS). Only the judging changes: every value shown stays as it was.
+function bioFootfallCounts() {
+  return !!(sharedLevel("bioFootfallCounts", () => store.get("bioFootfallCounts", null)) ?? (data && data.defaults && data.defaults.bio_min_footfall) ?? false);
+}
+// what a bio level judges a body's species by: its first-footfall factor (5 where nobody had set foot when you scanned
+// it) with the switch on, else 1 (overlay.ff_factor, the same rule)
+const ffFactor = f => bioFootfallCounts() ? (f || 1) : 1;
 // a leaving summary's bio_pending entry with the species under the species minimum left out (overlay.bio_counting, the
 // same rule): the runs under way always count; potential becomes the server's less the skipped species' values (so a
 // run under way keeps its share, review round 13 C: the sum of the kept ones dropped it), 0 when nothing priced is
@@ -1310,9 +1319,9 @@ const speciesLevel = () => bioSpeciesMinNow() || bioMinNow();
 // #9); genera the counting ones and the runs, the codex marks the counting ones'; skipped: how many were left out.
 // Unchanged with the minimum off or without the server's left list.
 function bioCounting(b) {
-  const min = bioSpeciesMinNow();
+  const min = bioSpeciesMinNow(), k = ffFactor(b.factor);
   if (!min || !Array.isArray(b.left)) return b;
-  const keep = b.left.filter(u => u.value == null || u.value >= min || (codexNewCounts() && (u.codex_new || u.codex_galaxy)));
+  const keep = b.left.filter(u => u.value == null || u.value * k >= min || (codexNewCounts() && (u.codex_new || u.codex_galaxy)));
   const known = keep.filter(u => u.value != null), names = new Set(keep.map(u => u.genus)), partial = b.partial || {};
   const cut = b.left.filter(u => !keep.includes(u)).reduce((n, u) => n + (u.value || 0), 0);
   const rest = b.potential == null ? null : b.potential - cut;
@@ -1328,7 +1337,7 @@ function worthLeavingFor(l) {
   // un-started bio only counts if a single body could pay over bioMin (started sampling always counts).
   if (!l) return null;
   // a body the rules cannot price (potential null) is kept: unknown is not the same as worthless
-  const bio = l.bio_pending.map(bioCounting).filter(b => Object.keys(b.partial || {}).length || b.potential == null || b.potential >= bioMinNow()
+  const bio = l.bio_pending.map(bioCounting).filter(b => Object.keys(b.partial || {}).length || b.potential == null || b.potential * ffFactor(b.factor) >= bioMinNow()
     || (codexNewCounts() && b.codex_new));   // a species new to your codex here is worth stopping for (vouchers)
   // mapping only counts when it would add at least the green-row level (bonus-free, like the highlight),
   // or the body is special: a first-discovered / first-map ELW, water world, ammonia world or terraformable.
@@ -2465,7 +2474,7 @@ const sampleOrganic = (b, body) => body && (body.organics || []).find(o => b.cod
 const sampleValue = (b, body) => body ? ((sampleOrganic(b, body) || {}).value || b.value || null) : null;
 function sampleValueHtml(b, body) {
   const v = sampleValue(b, body);
-  return v ? ` <span class="unk lg-nw"><span class="lg-sep">· </span>${credits(v * bioFactor(body))}</span>${speciesSmallHtml(v)}` : "";
+  return v ? ` <span class="unk lg-nw"><span class="lg-sep">· </span>${credits(v * bioFactor(body))}</span>${speciesSmallHtml(v, false, bioFactor(body))}` : "";
 }
 // a species' name after its genus ("Bacterium Aurasus" -> "Aurasus"), or the whole name when it does not start with
 // the genus (the server's short_species: "Roseum Brain Tree", "Luteolum Anemone", "Bark Mound" stay whole; review
@@ -2495,14 +2504,15 @@ function optionName(x) {
 // after its value (the author, 2026-12-12), the level in its hover. By bioCounting's rule: its bonus-free value, and
 // never one new to your codex while codex finds count (`codexNew`). Its row is "small" too: the name dimmed and in
 // italics (page.css .lg-row.small; the author, 2026-12-12)
-function speciesIsSmall(value, codexNew = false) {
+// `f`: the body's first-footfall factor, which the value is judged with when first footfall counts (issue #34)
+function speciesIsSmall(value, codexNew = false, f = 1) {
   const min = bioSpeciesMinNow();
-  return !!(min && value > 0 && value < min && !(codexNew && codexNewCounts()));
+  return !!(min && value > 0 && value * ffFactor(f) < min && !(codexNew && codexNewCounts()));
 }
-function speciesSmallHtml(value, codexNew = false) {
+function speciesSmallHtml(value, codexNew = false, f = 1) {
   const min = bioSpeciesMinNow();
-  return speciesIsSmall(value, codexNew)
-    ? ` <span class="unk skipq" title="under your ${credits(min)} per-species minimum (Settings → Worth stopping for)">small</span>` : "";
+  return speciesIsSmall(value, codexNew, f)
+    ? ` <span class="unk skipq" title="under your ${credits(min)} per-species minimum${bioFootfallCounts() && ffFactor(f) > 1 ? ", with its first-footfall ×5" : ""} (Settings → Worth stopping for)">small</span>` : "";
 }
 // a species' codex marks on its legend row, after its name (the author, 2026-12-12: Here's marks on the map too):
 // 📖 when your codex has it from this body (Here's codexOf: by its colour, else the species), with 💰 a voucher or ✦
@@ -2539,12 +2549,12 @@ function surfaceLegend(s, L, cfg) {
     for (const g of known) {
       const o = (ob_b.organics || []).find(o => o.genus === g), x = (ob_b.bio_guess || []).find(q => q.genus === g);
       if (o && !o.lost || !o && tagged.has(g)) continue;
-      const small = o ? speciesIsSmall(o.value) : !!(x && x.best) && speciesIsSmall(x.value, x.codex_new || x.codex_galaxy_new);
+      const small = o ? speciesIsSmall(o.value, false, f) : !!(x && x.best) && speciesIsSmall(x.value, x.codex_new || x.codex_galaxy_new, f);
       const cx = o ? legendCodexHtml(ob_b, o) : x && x.best ? legendCodexHtml(ob_b, x.seen ? {variant: x.variant, species: x.best} : null, x, obData.region) : "";
       todo.push(row(`class="lg-row lg-todo${small ? " small" : ""}"`, `<span class="tg bio">🧬</span>`, `<b>${esc(g)}</b>${cx}` + lgDt(o
-        ? ` <span class="bad">lost ✗</span> <span class="unk">sample again${o.value ? ` · ${credits(o.value * f)}` : ""}</span>${o.value ? speciesSmallHtml(o.value) : ""}`
+        ? ` <span class="bad">lost ✗</span> <span class="unk">sample again${o.value ? ` · ${credits(o.value * f)}` : ""}</span>${o.value ? speciesSmallHtml(o.value, false, f) : ""}`
         : x && x.best ? ` <span class="unk">likely ${esc(x.best.split(" ").slice(1).join(" "))}${x.value ? ` · ${credits(x.value * f)}` : ""}</span>` +
-          (x.value ? speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new) : "") : "")));
+          (x.value ? speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new, f) : "") : "")));
     }
     const unk = bioUnknown(ob_b), extra = [...tagged].filter(g => !known.includes(g));
     const left = unk ? unk.n - extra.length : 0;
@@ -2562,17 +2572,17 @@ function surfaceLegend(s, L, cfg) {
   // a sampled or tagged species' codex mark: its entry from this body, else the body's guess for it while new to you
   const spCodex = b => legendCodexHtml(ob_b, b, ob_b && (ob_b.bio_guess || []).find(q => q.best === b.species), ob_b && obData.region);
   if (species.length || done.length) rows.push(`<div class="lg-h">Samples</div>` + species.map(({b, it}) =>
-    row(`class="lg-row lg-bio${b.current ? " cur" : " faint"}${speciesIsSmall(sampleValue(b, ob_b)) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
+    row(`class="lg-row lg-bio${b.current ? " cur" : " faint"}${speciesIsSmall(sampleValue(b, ob_b), false, ob_b ? bioFactor(ob_b) : 1) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
       spLegendName(b) + spCodex(b) + lgDt(` ${b.samples ?? "?"}/3${sampleValueHtml(b, ob_b)}${b.need ? ` <span class="unk lg-nw">· ${b.need} m</span>` : ""}` +
       (b.clear ? ` <span class="lg-nw">· <span class="ok">✓ clear</span></span>` : it && b.need ? ` <span class="unk lg-nw">· ${Math.round(it.dist)} of ${b.need} m</span>` : "")))).join("") +
-    done.map(b => row(`class="lg-row lg-bio done${speciesIsSmall(sampleValue(b, ob_b)) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
+    done.map(b => row(`class="lg-row lg-bio done${speciesIsSmall(sampleValue(b, ob_b), false, ob_b ? bioFactor(ob_b) : 1) ? " small" : ""}" data-species="${esc(b.species)}"`, `<i class="sw" style="background:${colours.get(b.species)}"></i>`,
       spLegendName(b) + spCodex(b) + lgDt(`${sampleValueHtml(b, ob_b)} <span class="ok">✓ done</span>${b.points && b.points.length ? "" : ` <span class="unk" title="sampled while Outrider was not reading the game live: no positions">(no spots)</span>`}`, true))).join(""));
   // plants you tagged with the composition scanner, per species: how many, the nearest one a sample would count at
   const tagged = new Map();
   for (const it of by("tag")) { const g = tagged.get(it.species) || {n: 0, near: null}; g.n++; if (!it.faint && !g.near) g.near = it; tagged.set(it.species, g); }
   if (tagged.size) rows.push(`<div class="lg-h">Tagged <span class="unk">(○ a sample would count · faint: inside a colony)</span></div>` +
     [...tagged].map(([sp, g]) => { const t = (s.tags || []).find(t => t.species === sp) || {species: sp};
-      return row(`class="lg-row lg-tag${speciesIsSmall(sampleValue(t, ob_b)) ? " small" : ""}"`, `<i class="sw ring" style="border-color:${colours.get(sp)}"></i>`,
+      return row(`class="lg-row lg-tag${speciesIsSmall(sampleValue(t, ob_b), false, ob_b ? bioFactor(ob_b) : 1) ? " small" : ""}"`, `<i class="sw ring" style="border-color:${colours.get(sp)}"></i>`,
         spLegendName(t) + spCodex(t) +
         lgDt(` ${g.n}${sampleValueHtml(t, ob_b)}` + (g.near ? ` · <span class="unk">nearest ${surfWhere(g.near)}</span>` : ""))); }).join(""));
   const rigs = by("rig"), slot = n => rigs.find(r => r.n === n);
@@ -4825,7 +4835,7 @@ function leftBodyText(m) {
   const parts = Object.entries(m.partial || {}).map(([g, n]) => `${g} ${n} of 3`);
   if (m.touched) {
     for (const u of m.untouched || [])
-      if (!bioSmall(u)) parts.push(`${u.genus} untouched${u.value ? `, up to ${credits(u.value * (m.factor || 1))}` : ""}`);
+      if (!bioSmall(u, m.factor)) parts.push(`${u.genus} untouched${u.value ? `, up to ${credits(u.value * (m.factor || 1))}` : ""}`);
     if (m.unidentified) parts.push(`${m.unidentified} signal${m.unidentified === 1 ? "" : "s"} not identified`);
   }
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}` : parts[0] || "";
@@ -4834,11 +4844,12 @@ function leftBodyText(m) {
 // genera under your bio threshold left: "only 1 small one", so the line never says the body is finished);
 // signals no DSS has named (unidentified) are always left, whatever they turn out to be
 // a species not started that is "small": priced under speciesLevel() and not new to your codex while codex finds count
-// (review round 13 D: bioCounting's rule; the moment's untouched carry codex_new / codex_galaxy)
-const bioSmall = u => !u.started && u.value != null && u.value < speciesLevel() && !(codexNewCounts() && (u.codex_new || u.codex_galaxy));
+// (review round 13 D: bioCounting's rule; the moment's untouched carry codex_new / codex_galaxy). `f`: the body's
+// first-footfall factor (the moment's `factor`), the value judged with it when first footfall counts (issue #34)
+const bioSmall = (u, f = 1) => !u.started && u.value != null && u.value * ffFactor(f) < speciesLevel() && !(codexNewCounts() && (u.codex_new || u.codex_galaxy));
 function bioLeftParts(m) {
   const all = [...Object.keys(m.partial || {}).map(g => ({genus: g, value: null, started: true})), ...(m.untouched || [])];
-  const big = all.filter(u => !bioSmall(u)), smalls = all.filter(bioSmall), small = smalls.length;
+  const big = all.filter(u => !bioSmall(u, m.factor)), smalls = all.filter(u => bioSmall(u, m.factor)), small = smalls.length;
   const names = big.map(u => u.genus);
   if (m.unidentified > 0) names.push(`${m.unidentified} more signal${m.unidentified === 1 ? "" : "s"} not identified`);
   return {names, small: small ? `${small} small one${small === 1 ? "" : "s"}` : "", smallSum: smalls.reduce((n, u) => n + u.value, 0)};
@@ -4848,7 +4859,7 @@ function bioLeftParts(m) {
 // it (review round 13 E: 7M + 6M left said "nothing worth staying for" while Now kept the body at 13M); else as before
 function bioDoneKey(m) {
   const {names, small, smallSum} = bioLeftParts(m);
-  if (!names.length && small && (bioSpeciesMinNow() || smallSum < bioMinNow())) return "bio_done_enough";
+  if (!names.length && small && (bioSpeciesMinNow() || smallSum * ffFactor(m.factor) < bioMinNow())) return "bio_done_enough";
   return names.length || small ? "bio_done_more" : "bio_done_last";
 }
 function bioLeftText(m) {
@@ -6334,8 +6345,9 @@ function renderHere() {
     // a voucher), then the samples or ✓, then what it pays
     const cxIcons = c => c ? ` 📖${c.voucher ? "💰" : c.new ? "✦" : ""}` : "";
     // under your per-species minimum: the item's name dimmed and in italics, "small" after its value, as the map's legend
-    // (the author, 2026-12-12; speciesIsSmall's rule: bonus-free, never one new to your codex while codex finds count)
-    const smCls = (v, codexNew) => speciesIsSmall(v, codexNew) ? " small" : "";
+    // (the author, 2026-12-12; speciesIsSmall's rule: bonus-free unless first footfall counts, never one new to your codex
+    // while codex finds count)
+    const smCls = (v, codexNew) => speciesIsSmall(v, codexNew, f) ? " small" : "";
     // a composition scan's codex row on this body: by its English name, else by its code (review round 13 W: a game in
     // another language, or no colour tables, never matched by name, so the entry showed twice)
     const seenCx = x => b.codex.find(c => c.name === x.variant || (x.variant_code && c.code === x.variant_code));
@@ -6343,7 +6355,7 @@ function renderHere() {
       // your codex entry on this body names it (a composition scan, the ship's too: the author, 2026-10-23): no guess
       ? ` <span class="sp seen${smCls(x.value)}" title="your codex entry on this body: ${esc(x.variant || x.best)} (a composition scan)${n && colonyM(x.genus) ? ` · samples ${colonyM(x.genus)} m apart` : ""}"${spPicData("", "", x.variant || x.best)}>${dual(colourName(x.variant || x.best), esc(n ? x.genus : shortSpecies(x.best, x.genus)), {title: false})}` +
         // its codex line is merged into the row: its marks with it (💰 a voucher, ✦ new: review 2026-10-23 M3)
-        `${(c => c ? clCam(c.own_pic) + cxIcons(c) : " 📖")(seenCx(x))}${n ? ` ${n}` : ""} <span class="unk">${credits(x.value * f)}</span>${speciesSmallHtml(x.value)}</span>`
+        `${(c => c ? clCam(c.own_pic) + cxIcons(c) : " 📖")(seenCx(x))}${n ? ` ${n}` : ""} <span class="unk">${credits(x.value * f)}</span>${speciesSmallHtml(x.value, false, f)}</span>`
       : ` <span class="unk" title="likeliest by value: ${esc(x.species.join(" / ") + historyTip(x))}"${spPicData("", "", x.best)}>(${esc(shortSpecies(x.best, x.genus))}? ${credits(x.value * f)})</span>` + codexMark(x, h.region);
     // S23: the species commanders' uploads reported to Spansh here, with the colour they reported: facts, beside the guess
     const rep = b.reported || [], repShown = new Set();
@@ -6369,7 +6381,7 @@ function renderHere() {
                  `${spPicData(o.code, o.variant_code || (c && c.code), name !== g ? name : "")}>` +
                  // its ✓ where a run's "2/3" is (the author, 2026-12-12), after the marks as in the map's legend
                  `${dual(colourName(name), esc(g), {title: false})}${clCam(o.own_pic || (c && c.own_pic))}${cxIcons(c)} ✓` +
-                 `${o.value ? ` <span class="unk">${credits(o.value * f)}</span>${speciesSmallHtml(o.value)}` : ""}</span>`);
+                 `${o.value ? ` <span class="unk">${credits(o.value * f)}</span>${speciesSmallHtml(o.value, false, f)}` : ""}</span>`);
         continue;
       }
       // a run under way: its species (its codex entry from this body merged in, as a finished one's: the author,
@@ -6377,14 +6389,14 @@ function renderHere() {
       const c = o && !o.lost ? codexOf(o) : null, name = c ? c.name : o && (o.variant || o.species) || g;
       if (c) merged.add(c);
       bio.push(o ? `<span class="sp ${o.lost ? "lost" : "part" + smCls(o.value)}" title="${c ? `codex: ${esc(name)} · ` : ""}${esc(o.species || "")}${!c && o.variant ? " · " + esc(o.variant) : ""}${o.lost ? " · lost with the ship, sample again" : ""}${colonyTxt(g)}"${spPicData(o.code, o.variant_code || (c && c.code), o.variant || o.species)}>` +
-                   `${o.lost ? esc(g) : dual(colourName(name), esc(g), {title: false})}${clCam(o.own_pic || (c && c.own_pic))}${cxIcons(c)} ${o.lost ? "lost ✗" : `${o.samples}/3`}${!o.lost && o.value ? ` <span class="unk">${credits(o.value * f)}</span>${speciesSmallHtml(o.value)}` : ""}</span>` +
+                   `${o.lost ? esc(g) : dual(colourName(name), esc(g), {title: false})}${clCam(o.own_pic || (c && c.own_pic))}${cxIcons(c)} ${o.lost ? "lost ✗" : `${o.samples}/3`}${!o.lost && o.value ? ` <span class="unk">${credits(o.value * f)}</span>${speciesSmallHtml(o.value, false, f)}` : ""}</span>` +
                    // a run under way prices the species you logged (known from its first sample), like the pop-up and
                    // the panel; the predictor's guess is only for a lost run or one whose species has no price
                    (o.lost || (!o.done && !o.value) ? guessTxt(guessOf(g)) : "") + repTxt(g)
                  : (x => x && x.best && x.seen ? guessTxt(x, "0/3").trimStart()
                    // not started: the genus and the likeliest species ("Bacterium Aurasus? 0/3 ✪ Green 5.0M"), the guess muted
                    : x && x.best ? `<span class="sp guess${smCls(x.value, x.codex_new || x.codex_galaxy_new)}" title="likeliest by value: ${esc(x.species.join(" / ") + colonyTxt(g) + historyTip(x))}"${spPicData("", "", x.best)}>` +
-                     `${dual(guessName(g, x.best), esc(g), {title: false})}${codexMark(x, h.region)} 0/3 <span class="unk">${credits(x.value * f)}</span>${speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new)}</span>`
+                     `${dual(guessName(g, x.best), esc(g), {title: false})}${codexMark(x, h.region)} 0/3 <span class="unk">${credits(x.value * f)}</span>${speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new, f)}</span>`
                    : `<span class="sp"${ct(g)}>${esc(g)} 0/3</span>`)(guessOf(g)) + repTxt(g));
       { const x = !o && guessOf(g), c = x && x.seen && seenCx(x);
         if (c) merged.add(c); }   // its codex line is the row's already
@@ -7419,11 +7431,13 @@ function leftWorth(r) {
   // While codex finds count, a species new to your codex is never left out and keeps its body whatever the value, as
   // the leaving warnings judge it (the author, 2026-12-12: the list dropped them; /api/left's codex_new, codex_galaxy)
   const min = bioSpeciesMinNow(), cx = codexNewCounts(), isNew = u => cx && !!(u.codex_new || u.codex_galaxy);
+  // with first footfall counting (issue #34), both minimums judge a body with its ×5 (/api/left's factor); the values
+  // and the Worth column stay bonus-free
   const counted = r.bio.map(b => !min || !Array.isArray(b.left) ? b : (k => ({...b, left: k, value: k.reduce((n, u) => n + (u.value || 0), 0),
     codex_new: k.some(u => u.codex_new) || !!b.maybe_new, codex_galaxy: k.some(u => u.codex_galaxy) || !!b.maybe_galaxy,
-    genera: b.genera == null || (b.started || []).length ? b.genera : b.genera.filter(g => k.some(u => u.genus === g))}))(b.left.filter(u => u.value == null || u.value >= min || isNew(u))));
+    genera: b.genera == null || (b.started || []).length ? b.genera : b.genera.filter(g => k.some(u => u.genus === g))}))(b.left.filter(u => u.value == null || u.value * ffFactor(b.factor) >= min || isNew(u))));
   const maps = r.maps.filter(m => m.increment >= hlLevel("body")),
-    bio = counted.filter(b => (min && (b.started || []).length) || b.value >= bioMinNow() || isNew(b));
+    bio = counted.filter(b => (min && (b.started || []).length) || b.value * ffFactor(b.factor) >= bioMinNow() || isNew(b));
   return {maps, bio, worth: maps.reduce((n, m) => n + m.increment, 0) + bio.reduce((n, b) => n + b.value, 0)};
 }
 // a Left behind body's codex mark while codex finds count: ✪ new to your codex anywhere, else ✦ new in its region
@@ -13752,6 +13766,7 @@ function drawSpeechStyles() {
   document.getElementById("sayHazard").checked = sayHazard();
   document.getElementById("sayMapped").checked = sayMapped();
   document.getElementById("codexNewCounts").checked = codexNewCounts();   // the config's default once the payload says it
+  document.getElementById("bioFootfallCounts").checked = bioFootfallCounts();
   document.getElementById("routineQuiet").checked = routineQuiet();
   speedBox.value = speechSpeed(); speedOut.textContent = speechSpeed().toFixed(2) + "×";
   const pr = document.getElementById("speechProfanity");
@@ -16570,6 +16585,9 @@ for (const [id, key] of [["rebuyWarn", "rebuyWarn"], ["rebuyUrgent", "rebuyUrgen
 const codexNewEl = document.getElementById("codexNewCounts");
 codexNewEl.checked = codexNewCounts();
 codexNewEl.onchange = () => { store.set("codexNewCounts", codexNewEl.checked); render(); };
+const bioFootEl = document.getElementById("bioFootfallCounts");
+bioFootEl.checked = bioFootfallCounts();
+bioFootEl.onchange = () => { store.set("bioFootfallCounts", bioFootEl.checked); render(); };
 const maxBonusEl = document.getElementById("maxBonus");
 const showMaxBonus = () => { maxBonusEl.checked = maxBonus(); };
 maxBonusEl.onchange = () => { maxBonusCfg = maxBonusEl.checked; store.set("maxBonus", maxBonusCfg); renderHere(); };

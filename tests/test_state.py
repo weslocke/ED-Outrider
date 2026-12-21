@@ -757,6 +757,24 @@ class Batch5(unittest.TestCase):
         self.assertEqual((src["polonium"][0]["body"], src["polonium"][0]["pct"]), ("4", 0.8))
         self.assertEqual(src["arsenic"], [])
 
+    def test_left_behind_carries_the_first_footfall_factor(self):
+        """Issue #34: each Left behind bio body carries its first-footfall factor (5 where your Scan said nobody had set
+        foot there, else 1), as the leaving summary does, for Count first footfall; its value stays bonus-free."""
+        self.jump("2026-01-01T00:01:00Z", 2, 30)
+        for bid, ff, t in ((4, False, "00:02"), (5, True, "00:03")):
+            ev = scan(f"2026-01-01T{t}:00Z", "S2", 2, bid, f"S2 {bid}")[2]
+            ev.update(PlanetClass="High metal content body", MassEM=1.0, Landable=True, Atmosphere="thin carbon dioxide",
+                      AtmosphereType="CarbonDioxide", SurfaceTemperature=180, SurfaceGravity=0.5 * 9.81, WasFootfalled=ff)
+            self.j.handle(ev)
+            self.j.handle({"event": "SAASignalsFound", "timestamp": f"2026-01-01T{t}:30Z", "SystemAddress": 2, "BodyID": bid,
+                           "BodyName": f"S2 {bid}", "Signals": [],
+                           "Genuses": [{"Genus": "$Codex_Ent_Stratum_Genus_Name;", "Genus_Localised": "Stratum"}]})
+        self.jump("2026-01-01T00:04:00Z", 1, 0)
+        self.db.commit()
+        bio = {b["body"]: b for b in self.state.left_behind(100)["systems"][0]["bio"]}
+        self.assertEqual((bio["4"]["factor"], bio["5"]["factor"]), (5, 1))
+        self.assertEqual(bio["4"]["value"], bio["5"]["value"])                  # bonus-free both
+
     def test_left_behind_marks_codex_finds(self):
         """The author, 2026-12-12: each species left (and each body) says whether its likeliest species is new to your
         codex in that system's region (codex_new) or anywhere (codex_galaxy), as the leaving summary judges it, so the

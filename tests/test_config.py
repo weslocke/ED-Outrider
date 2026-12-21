@@ -92,6 +92,14 @@ class Config(unittest.TestCase):
         self.assertIn("aiohttp must then be installed for that `python3` too", readme)
         self.assertNotIn("is found even when you start Outrider with plain", readme)
 
+    def test_bio_min_footfall(self):   # issue #34: the bio levels count the first-footfall x5 only when asked
+        import tomllib
+        args = argparse.Namespace(journals=None, legacy=None, host=None, port=None, radius=None, db=None)
+        self.assertFalse(ed_outrider.settings_from({}, args, None, ([], []))["bio_min_footfall"])
+        st = ed_outrider.settings_from({"defaults": {"bio_min_footfall": True}}, args, None, ([], []))
+        self.assertTrue(st["bio_min_footfall"])
+        self.assertIs(tomllib.loads(ed_outrider.config_text(st))["defaults"]["bio_min_footfall"], True)
+
     def test_codex_interesting(self):   # a codex find as a reason to stay: on unless the config says otherwise
         import tomllib
         args = argparse.Namespace(journals=None, legacy=None, host=None, port=None, radius=None, db=None)

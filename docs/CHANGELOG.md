@@ -2,6 +2,23 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-21 · Count first footfall in the bio levels (issue #34)
+- **Why:** Zafford asked for the bio levels to count the first-footfall ×5: a Frutexa worth 7.78M pays 38.9M on a
+  body nobody had set foot on, and a 10M minimum skipped it. Both levels judged the bonus-free value only (Max
+  includes bonuses changes Here's Max figure, not the levels).
+- **The change:** Settings → Worth stopping for gains **Count first footfall** (off by default; `[defaults]
+  bio_min_footfall`, browser `bioFootfallCounts`, shared with the tablets, the overlay and the voice like the
+  minimums: `State.bio_footfall`). On, a species' value or a body's sum is multiplied by the body's factor (5 where
+  your Scan said `WasFootfalled` false outside a populated system) before either level judges it: page.js `ffFactor`
+  in bioCounting, worthLeavingFor, speciesIsSmall, bioSmall / bioDoneKey and leftWorth; overlay.py `ff_factor` in
+  bio_counting, plan_items and bio_blocks; ask.left_behind. The values shown stay bonus-free. /api/left carries each
+  bio body's `factor`, the left_behind tool `first_footfall_x5`. Docs: exploration.md, overlay.md,
+  voice-and-alerts.md, settings.md, DESIGN_NOTES. Nothing stored changes, no re-read.
+- **Tests:** page_unit (the switch off and on for the body minimum, the per-species minimum, "small", the
+  species-complete line and Left behind; the config's default; shared), test_overlay (the plan, bio_counting,
+  bio_blocks), test_ask and test_mcp (left_behind), test_panel (set_levels, bio_footfall, the overlay panels and the
+  voice given it), test_config (bio_min_footfall read and written), test_state (/api/left's factor).
+
 ## 2026-12-21 · An upload switch EDMC holds says why, greyed out
 - **Why:** a Reddit player who runs EDMC could not tick EDDN in Settings → Uploads: the box flipped back unticked,
   and the reason ("EDMC on this PC is sending to EDDN: switch its EDDN off first") went only to the note at the box's
