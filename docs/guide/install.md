@@ -143,7 +143,10 @@ These are not from pip, and optional too. Windows needs nothing.
     missing, it prints a block with the command for your package manager (apt, dnf, pacman or zypper) and the one
     that installs both.
 - **The game's window:** on Linux the [in-game overlay](overlay.md) finds Elite's window with **`wmctrl`** and
-  **`xprop`** / **`xwininfo`** (the `x11-utils` package): `sudo apt install wmctrl x11-utils`. Auto-target uses the
+  **`xprop`** / **`xwininfo`**: `sudo apt install wmctrl x11-utils` on Debian and Ubuntu,
+  `sudo pacman -S wmctrl xorg-xprop xorg-xwininfo` on Arch and CachyOS, `sudo dnf install wmctrl xprop xwininfo` on
+  Fedora. `xwininfo` matters on a desktop with more than one monitor, KDE Plasma on Wayland especially: without it
+  the overlay can be drawn in the wrong place. Auto-target uses the
   same two to bring the game window to the front before pressing keys, and the tablet's control rail to press only
   while the game is the window in front.
 

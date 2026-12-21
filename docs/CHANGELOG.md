@@ -2,6 +2,21 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-21 · Say when a missing xwininfo puts the overlay in the wrong place (#33)
+- **Why:** the player's log line (KDE Plasma on Wayland, CachyOS, three monitors) said wmctrl put Elite's window at
+  0,2350 3440x1440 on a monitor at 0,1175, and had no xwininfo rectangle. wmctrl adds a window's place in its parent
+  to its place on the desktop: under KWin on Wayland the parent is the desktop itself, so the place doubles off the
+  top-left monitor (GNOME frames the window, so the sum stays right). xwininfo's absolute place corrects it, and
+  xwininfo is a package of its own on Arch (`xorg-xwininfo`), so it was likely not installed. The overlay sat 1175
+  pixels too low, with only its top strip on the screen and the panels held there.
+- **The change:** the X11 tracker notes a missing xwininfo (`xwininfo_missing`) and `choice` ends ", xwininfo not
+  installed" (or ", no rectangle from xwininfo" when it gave nothing). A warning, once, with the packages to install,
+  only when xwininfo is missing and wmctrl's window then has its centre on no monitor: most players (one monitor, or
+  GNOME) never need xwininfo and are not told to install it. The launcher's check is as before. install.md and
+  overlay.md give the Arch and Fedora packages. Nothing stored changes, no re-read.
+- **Tests:** test_overlay_window (the player's rectangles: wmctrl's alone, said in the line and warned once; on a
+  screen, no warning; with xwininfo, its place).
+
 ## 2026-12-20 · The overlay logs which window it follows (#33)
 - **Why:** a KDE Plasma player (CachyOS) could not drag the panels above a strip at the bottom of the screen, and they
   were drawn small: the overlay had laid them out in a game window it found that short, and nothing in the log said

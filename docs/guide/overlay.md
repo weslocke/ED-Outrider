@@ -189,7 +189,10 @@ text, newest first, three at most.
    - If installing fails, Settings → In-game overlay says why, and Outrider tries again once you switch the overlay
      off and on.
    - On Linux the window finds Elite's with `wmctrl` and `xprop` / `xwininfo`, system programs pip cannot install
-     (Debian and Ubuntu: `sudo apt install wmctrl x11-utils`). The launcher says when `wmctrl` is missing.
+     (Debian and Ubuntu: `sudo apt install wmctrl x11-utils`; Arch and CachyOS: `sudo pacman -S wmctrl xorg-xprop
+     xorg-xwininfo`; Fedora: `sudo dnf install wmctrl xprop xwininfo`). The launcher says when `wmctrl` is missing.
+     Without `xwininfo` the overlay can sit in the wrong place, part way down or off the screen, on a desktop with
+     more than one monitor (KDE Plasma on Wayland especially).
 3. Play Elite **borderless or windowed**; exclusive fullscreen hides anything drawn over it.
 
 Start Outrider from your desktop (the launcher, or a terminal in your session): the window needs your screen.
@@ -369,7 +372,8 @@ panels as a source of their own instead:
 - **Panels in the wrong place, or the wrong size:** Settings → Server → **Show log** says which window the overlay
   follows each time that changes, in an `overlay window: overlay: game window …` line: the window's title, the
   rectangles `wmctrl` and `xwininfo` gave for it (on Linux), any other windows whose title matched, and the rectangle
-  the panels are drawn in with the screen's scale. Paste that line into an issue if the panels sit wrong.
+  the panels are drawn in with the screen's scale. It ends "xwininfo not installed" when that is missing, and a warning
+  says so when the game's window then looks to be off every screen: install it (above) first. Paste that line into an issue if the panels sit wrong.
 - **Exclusive fullscreen and gamescope** (the Steam Deck's game mode) are not supported: nothing can draw over them.
   The overlay pill turns red when the game's DisplaySettings.xml says exclusive fullscreen.
 - **Credit:** the window's code for finding and following the game's window, and drawing over it, is adapted from

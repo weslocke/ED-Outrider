@@ -25,6 +25,13 @@ Changed on 2026-12-20 for issue #33 (a KDE player's panels held in a strip at th
 tracker keeps `choice`, a line saying which window it took (id, title, wmctrl's and xwininfo's rectangles) and which
 others matched the title (`describe_choice`); the overlay window logs it when it changes. It no longer stops reading
 wmctrl's list at the window in front, so the other matches are all there (the one in front still wins).
+Changed on 2026-12-21 for issue #33's answer: the player's log said wmctrl put Elite's window at 0,2350 on a monitor at
+0,1175, twice its real height on the desktop, with no xwininfo rectangle beside it. wmctrl adds a window's place in its
+parent to its place on the desktop, which doubles it for a window the window manager has not put in a frame (KWin's on
+Wayland, not GNOME's), and xwininfo's absolute place, which corrects it, was missing. The tracker now says so:
+`xwininfo_missing`, in `choice` why there is no xwininfo rectangle (not installed, or no answer), and a warning once
+when it is missing and wmctrl's window is on no monitor (by its centre): only when the overlay is placed wrong, not
+for the many who never need xwininfo (one monitor, or GNOME).
 """
 from __future__ import annotations
 
@@ -164,6 +171,13 @@ def _find_monitor_for_rect(monitors: List[MonitorSnapshot], x: int, y: int, widt
     return best
 
 
+def _centre_on_a_monitor(state: WindowState, monitors: List[MonitorSnapshot]) -> bool:
+    """Whether the window's centre (wmctrl's rectangle) is on one of the monitors (issue #33: off them all when wmctrl
+    doubled its place and xwininfo was not there to correct it)."""
+    cx, cy = state.x + state.width / 2, state.y + state.height / 2
+    return any(ox <= cx < ox + mw and oy <= cy < oy + mh for _name, ox, oy, mw, mh in monitors)
+
+
 def _augment_state_with_monitors(state: WindowState, monitors: List[MonitorSnapshot], logger: logging.Logger, *,
                                  absolute_geometry: Optional[Tuple[int, int, int, int]] = None) -> WindowState:
     width, height = state.width, state.height
@@ -206,6 +220,8 @@ class X11Tracker:
         self._min_interval: float = min_interval
         self._wmctrl_missing = False
         self._xprop_missing = False
+        self._xwininfo_missing = False
+        self._xwininfo_warned = False
         self._monitor_provider = monitor_provider
         self._run = run or subprocess.run
         # S25: with the game not in front, also ask whether it is out of sight or covered (the overlay window sets it
@@ -218,6 +234,12 @@ class X11Tracker:
     def missing(self) -> bool:
         """wmctrl is not installed (the window cannot follow the game)."""
         return self._wmctrl_missing
+
+    @property
+    def xwininfo_missing(self) -> bool:
+        """xwininfo is not installed: the window's place is wmctrl's alone, which is wrong off the desktop's top-left
+        monitor where the window manager puts no frame round it (issue #33, KDE on Wayland)."""
+        return self._xwininfo_missing
 
     @property
     def xprop_missing(self) -> bool:
@@ -289,6 +311,14 @@ class X11Tracker:
         monitors = _invoke_monitor_provider(self._monitor_provider, self._logger)
         geometry = self._absolute_geometry(target_state.identifier) if monitors else None
         self.choice = describe_choice(target_state.identifier, matches, geometry)
+        if monitors and geometry is None and self.choice != f"game window {target_state.identifier}":
+            self.choice += ", xwininfo not installed" if self._xwininfo_missing else ", no rectangle from xwininfo"
+            if self._xwininfo_missing and not self._xwininfo_warned and not _centre_on_a_monitor(target_state, monitors):
+                self._xwininfo_warned = True
+                self._logger.warning("Elite's window is on none of the screens by wmctrl's place for it, and xwininfo, "
+                                     "which corrects that, is not installed: install it (x11-utils on Debian and "
+                                     "Ubuntu, xorg-xwininfo on Arch and CachyOS, xwininfo on Fedora) and restart "
+                                     "Outrider")
         state = _augment_state_with_monitors(target_state, monitors, self._logger, absolute_geometry=geometry)
         if hidden or covered:
             state.is_visible = state.is_visible and not hidden
@@ -340,11 +370,20 @@ class X11Tracker:
         out = self._xprop(["-id", win_id_hex, "_NET_WM_STATE"])
         return bool(out) and "_NET_WM_STATE_HIDDEN" in out
 
+    def _xwininfo(self, win_id_hex: str):
+        """xwininfo -id's run, or None when it could not run (noting, and warning once, when it is not installed)."""
+        try:
+            return self._run(["xwininfo", "-id", win_id_hex], check=False, capture_output=True, text=True, errors="replace", timeout=0.5)
+        except FileNotFoundError:
+            self._xwininfo_missing = True
+            return None
+        except (subprocess.SubprocessError, ValueError, OSError):
+            return None
+
     def _viewable(self, win_id_hex: str) -> Optional[bool]:
         """Whether the window is mapped and on screen (xwininfo's Map State IsViewable); None when xwininfo cannot say."""
-        try:
-            result = self._run(["xwininfo", "-id", win_id_hex], check=False, capture_output=True, text=True, errors="replace", timeout=0.5)
-        except (subprocess.SubprocessError, ValueError, OSError):   # FileNotFoundError is an OSError
+        result = self._xwininfo(win_id_hex)
+        if result is None:
             return None
         match = re.search(r"Map State:\s*(\w+)", result.stdout or "") if result.returncode == 0 else None
         return match.group(1) == "IsViewable" if match else None
@@ -366,11 +405,8 @@ class X11Tracker:
         return self._active_window_id()
 
     def _absolute_geometry(self, win_id_hex: str) -> Optional[Tuple[int, int, int, int]]:
-        try:
-            result = self._run(["xwininfo", "-id", win_id_hex], check=False, capture_output=True, text=True, errors="replace", timeout=0.5)
-        except (subprocess.SubprocessError, ValueError, OSError):   # FileNotFoundError is an OSError
-            return None
-        if result.returncode != 0:
+        result = self._xwininfo(win_id_hex)
+        if result is None or result.returncode != 0:
             return None
         abs_x = abs_y = width = height = None
         for line in result.stdout.splitlines():

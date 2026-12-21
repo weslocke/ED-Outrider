@@ -359,6 +359,50 @@ class Tracking(unittest.TestCase):
         self.assertEqual(T.title_bar_offset((0, 0, 1920, 1080), 30), (0, 30, 1920, 1050))
         self.assertEqual(T.title_bar_offset((0, 0, 1920, 1080), 0), (0, 0, 1920, 1080))
 
+    def test_xwininfo_missing_is_said(self):
+        """Issue #33's answer: the player's log said wmctrl 0,2350 3440x1440 for Elite's window on a monitor at 0,1175
+        (twice its place: wmctrl adds the window's place in its parent, the desktop itself under KWin on Wayland) and
+        no xwininfo rectangle, which would have put it right. The tracker now says xwininfo is not installed in the
+        log line, and warns once when the window is then on no screen (only then: most never need xwininfo); with
+        xwininfo there the window is where xwininfo says."""
+        wm = "0x04200001  0 0    2350 3440 1440 steam_app_359320.steam_app_359320  pc Elite - Dangerous (CLIENT)\n"
+        monitors = lambda: [("DP-1", 0, 0, 2560, 1175), ("DP-3", 0, 1175, 3440, 1440), ("HDMI-A-1", 3440, 1175, 1920, 1080)]
+
+        def run(xwininfo):
+            def go(cmd, **kw):
+                if cmd[0] == "xwininfo" and xwininfo is None:
+                    raise FileNotFoundError("xwininfo")
+                out = {"wmctrl": wm, "xprop": "_NET_ACTIVE_WINDOW(WINDOW): window id # 0x04200001\n",
+                       "xwininfo": xwininfo}[cmd[0]]
+                return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+            return go
+        t = T.X11Tracker(LOG, monitor_provider=monitors, run=run(None))
+        with self.assertLogs(LOG, "WARNING") as said:
+            st = t.poll()
+            t._last_state = None
+            t.poll()   # warned once, not on every look
+        self.assertEqual(len(said.records), 1)
+        self.assertIn("xorg-xwininfo", said.output[0])
+        self.assertTrue(t.xwininfo_missing)
+        self.assertEqual((st.x, st.y), (0, 2350))   # wmctrl's alone: nothing to correct it with
+        self.assertEqual(t.choice, 'game window 0x04200001 "Elite - Dangerous (CLIENT)": wmctrl 0,2350 3440x1440, '
+                                   'xwininfo not installed')
+        t = T.X11Tracker(LOG, monitor_provider=monitors, run=run(
+            "  Absolute upper-left X:  0\n  Absolute upper-left Y:  1175\n  Width: 3440\n  Height: 1440\n"))
+        st = t.poll()
+        self.assertFalse(t.xwininfo_missing)
+        self.assertEqual((st.x, st.y, st.width, st.height), (0, 1175, 3440, 1440))
+        self.assertTrue(t.choice.endswith("xwininfo 0,1175 3440x1440"))
+        t = T.X11Tracker(LOG, monitor_provider=monitors, run=run("X Error: BadWindow\n"))
+        t.poll()
+        self.assertTrue(t.choice.endswith(", no rectangle from xwininfo"))
+        wm = wm.replace(" 2350 ", " 1175 ")   # one monitor, or GNOME: wmctrl's place is right, no warning
+        t = T.X11Tracker(LOG, monitor_provider=monitors, run=run(None))
+        with self.assertNoLogs(LOG, "WARNING"):
+            t.poll()
+        self.assertTrue(t.xwininfo_missing)
+        self.assertTrue(t.choice.endswith(", xwininfo not installed"))
+
     def test_factory(self):
         self.assertIsInstance(T.create_tracker(LOG, platform="linux"), T.X11Tracker)
         self.assertIsNone(T.create_tracker(LOG, platform="darwin"))
