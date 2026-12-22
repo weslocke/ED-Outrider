@@ -122,6 +122,14 @@ class Pure(unittest.TestCase):
         body = E.request([{"message": '{"event":"FSDJump"}'}], "0123456789abcdef")
         self.assertEqual(body, {"cmdr_id": "0123456789abcdef", "events": [{"event": "FSDJump"}]})   # no name unless shared
         self.assertEqual(E.request([{"message": "{}"}], "0123456789abcdef", "Briadin")["cmdr"], "Briadin")
+        # EDDB2 takes a name of at most 64 bytes: a longer one is left out, never cut (64 characters of é is 128 bytes)
+        self.assertNotIn("cmdr", E.request([{"message": "{}"}], "0123456789abcdef", "é" * 40))
+        self.assertEqual(E.request([{"message": "{}"}], "0123456789abcdef", "é" * 32)["cmdr"], "é" * 32)
+        # the live link: a 429 waits EDDB2's Retry-After, not the backoff; a refused key 10 min; else the backoff
+        self.assertEqual(E.live_wait(429, 1, "120"), 120)
+        self.assertEqual(E.live_wait(429, 2, None), E.LIVE_BACKOFF_S[1])
+        self.assertEqual(E.live_wait(401, 1), 600)
+        self.assertEqual((E.live_wait(None, 1), E.live_wait(503, 99)), (E.LIVE_BACKOFF_S[0], E.LIVE_BACKOFF_S[-1]))
 
     def test_commander_ids_and_keys(self):
         a, b = E.new_cmdr_id(), E.new_cmdr_id()
@@ -600,6 +608,40 @@ class Live(unittest.TestCase):
         self.assertEqual(answers, [{"id": "c1", "ok": True}, {"id": "c2", "ok": False}])
         self.assertTrue(st.eddb2.get("plan_due"))                      # the plan is fetched next
         self.assertEqual(st.eddb2["last_copy"]["text"], "Shinrarta Dezhra")
+
+    def test_too_many_links_keeps_its_retry_after(self):
+        """EDDB2 refuses a sixth link on an account with a 429 and Retry-After: the link keeps the wait for its loop
+        (outrider.eddb2.live_wait), and a later answer without one forgets it."""
+        from aiohttp import ClientSession, web
+        db = ed_outrider.open_db(":memory:")
+        self.addCleanup(db.close)
+        st = ed_outrider.State(db, ed_outrider.Journals(db), types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+        st.upload_cfg["eddb2"].update(enabled=True)
+        ed_outrider.meta_set(db, "eddb2_account", {"key": KEY, "ids": {}})
+        st.eddb2["supported"] = True
+        answers = [web.json_response({"error": "too many"}, status=429, headers={"Retry-After": "120"}),
+                   web.json_response({"error": "oops"}, status=500)]
+
+        async def live(request):
+            return answers.pop(0)
+
+        async def go():
+            app = web.Application()
+            app.router.add_get(E.LIVE_PATH, live)
+            runner = web.AppRunner(app)
+            await runner.setup()
+            site = web.TCPSite(runner, "127.0.0.1", 0)
+            await site.start()
+            port = site._server.sockets[0].getsockname()[1]
+            out = []
+            with unittest.mock.patch.object(E, "BASE_URL", f"http://127.0.0.1:{port}"), unittest.mock.patch("sys.stdout"):
+                async with ClientSession() as s:
+                    st.upload_session = s
+                    for _ in range(2):
+                        out.append((await st.eddb2_live_once(st.eddb2["live_gen"]), st.eddb2.get("live_retry")))
+            await runner.cleanup()
+            return out
+        self.assertEqual(asyncio.run(go()), [(429, "120"), (500, None)])
 
     def test_copies_off_or_no_clipboard(self):
         db = ed_outrider.open_db(":memory:")

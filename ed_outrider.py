@@ -19297,10 +19297,9 @@ class State:
                         fails = 0
                 else:
                     fails += 1
-                    wait = X.LIVE_BACKOFF_S[min(fails - 1, len(X.LIVE_BACKOFF_S) - 1)]
+                    wait = X.live_wait(status, fails, self.eddb2.pop("live_retry", None))
                     if status == 401:
                         self.eddb2_live_set("error", "the API key was not accepted")
-                        wait = 600
                     elif status == 426:
                         self.eddb2_unsupported("EDDB2 no longer takes this version of Outrider: update Outrider")
                     elif status == 429:
@@ -19311,7 +19310,7 @@ class State:
                 raise
             except Exception as e:  # noqa: BLE001 -- unreachable, or silent too long: again after a wait
                 fails += 1
-                wait = X.LIVE_BACKOFF_S[min(fails - 1, len(X.LIVE_BACKOFF_S) - 1)]
+                wait = X.live_wait(None, fails)
                 kind, _ = outrider.health.classify(e)
                 self.eddb2_live_set("error", "no ping for 45 s" if isinstance(e, asyncio.TimeoutError) else
                                     outrider.readclient.reach_words(e) if kind else f"{type(e).__name__}")
@@ -19330,6 +19329,7 @@ class State:
         timeout = ClientTimeout(total=None, sock_connect=15, sock_read=X.LIVE_SILENT_S)
         async with self.upload_session.get(X.BASE_URL + X.LIVE_PATH, headers=headers, timeout=timeout) as resp:
             if resp.status != 200:
+                self.eddb2["live_retry"] = resp.headers.get("Retry-After") if resp.status == 429 else None
                 return resp.status
             self.eddb2_live_set("connected")
             sse = X.SSE()

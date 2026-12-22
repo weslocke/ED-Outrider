@@ -66,6 +66,7 @@ CHECK_EVERY_S = 3600    # plugin/check again after `supported` false: at most ho
 PLAN_POLL_S = 60        # the active plan without the live link (EDDB2 allows every 15 s or slower)
 LIVE_SILENT_S = 45      # no line (a ping every 15 s) this long: reconnect
 LIVE_BACKOFF_S = (5, 10, 20, 40, 80, 160, 300)   # after a failed link, up to 5 minutes
+CMDR_MAX_BYTES = 64     # plugin/events' cmdr: at most 64 bytes (UTF-8)
 LINE_MAX = 4096         # a live line longer than this is skipped
 COPY_MAX = 100          # copy: one line, at most this many characters
 COPY_RATE = (10, 10)    # at most 10 copies in 10 s
@@ -183,8 +184,8 @@ def same_batch(rows):
 def request(rows, cmdr_id, cmdr=None):
     """POST plugin/events' body for a batch (its messages are the lines, oldest first)."""
     body = {"cmdr_id": cmdr_id, "events": [json.loads(r["message"]) for r in rows]}
-    if cmdr:
-        body["cmdr"] = str(cmdr)[:64]
+    if cmdr and len(str(cmdr).encode("utf-8")) <= CMDR_MAX_BYTES:   # longer: left out (a cut name is a wrong one)
+        body["cmdr"] = str(cmdr)
     return body
 
 
@@ -210,6 +211,17 @@ def retry_after(value, default=60):
         return max(1, min(3600, int(float(value))))
     except (TypeError, ValueError):
         return default
+
+
+def live_wait(status, fails, retry=None):
+    """Seconds before the live link is opened again after it failed (status: the answer's, None when unreachable or
+    silent; fails: the failures in a row, 1 for the first): a refused key 10 min, a 429 (EDDB2's 5 links an account)
+    its Retry-After, else LIVE_BACKOFF_S."""
+    if status == 401:
+        return 600
+    if status == 429 and retry is not None:
+        return retry_after(retry, LIVE_BACKOFF_S[min(fails - 1, len(LIVE_BACKOFF_S) - 1)])
+    return LIVE_BACKOFF_S[min(max(fails, 1) - 1, len(LIVE_BACKOFF_S) - 1)]
 
 
 # ---- the EDDN marks: what Outrider sent to EDDN, so EDDB2 can match its log to you ----

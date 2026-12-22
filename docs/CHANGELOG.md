@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-22 · EDDB2 checked against its released API docs
+- **Why:** EDDB2 published its API docs (eddb2.io/docs/api, OpenAPI 1.1.0). Everything matched but two details.
+- **The change:** the commander name goes only when it is at most 64 bytes, EDDB2's limit (`CMDR_MAX_BYTES`): a
+  longer one is left out rather than cut to 64 characters, which a non-ASCII name could still overrun and get the
+  batch refused. The live link refused with a 429 (EDDB2's five links an account) waits the answer's Retry-After
+  (`outrider.eddb2.live_wait`) instead of the backoff. Nothing stored changes.
+
 ## 2026-12-22 · EDDB2: reports, live link and flight plans
 - **Why:** EDDB2's maintainer opened a plugin API (v1.1.0) and asked for more apps to report to the site. A goodwill
   client: what it gives over EDDN is private to your EDDB2 account (its trade form and flight plans from where you
