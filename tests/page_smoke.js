@@ -8708,9 +8708,23 @@ const releasePayloads = async () => {
       w.eval(`drawBoxel = window.__k.db`);
     }
     got.ends = ends;
+    // Fable round 14: a second 🎯 refused during the run (409) leaves the run going, and its end frees the first 🎯
+    w.fetch = (u, o) => /api\/highway\/target/.test(String(u))
+      ? Promise.resolve({ok: true, status: 200, json: async () => ({seq: 9, in: 0, system: "X", dry_run: false, kind: "next"})}) : realFetch(u, o);
+    w.eval(`data.autotarget = Object.assign({}, data.autotarget, {test: {seq: 6, state: "done"}}); render();
+      document.querySelector('#rows tr[data-id="' + window.__id + '"] [data-aim]').click()`);
+    await settle(300);
+    w.fetch = (u, o) => /api\/highway\/target/.test(String(u))
+      ? Promise.resolve({ok: false, status: 409, json: async () => ({error: "auto-target is already running"})}) : realFetch(u, o);
+    await w.eval(`hwyAutoStart("target", {route: "boxel", id: 1})`);
+    got.refusedKept = w.eval(`!!hwyRun && hwyRun.seq === 9 && !hwyRun.done`);
+    w.eval(`data.autotarget = Object.assign({}, data.autotarget, {test: {seq: 9, state: "done", system: "X"}}); render()`);
+    await settle(100);
+    got.refusedEnd = lab().endsWith("|false");
     w.fetch = realFetch;
     w.eval(`(() => { const k = window.__k; drawBoxel = k.db; data.game_pc = k.pc; data.autotarget = k.at; hwyRun = null; view = k.view; render(); })()`);
-    const want = {doneBefore: "targeting…|true", supersededBefore: "targeting…|true", ends: [["done", true, true], ["superseded", true, true]]};
+    const want = {doneBefore: "targeting…|true", supersededBefore: "targeting…|true", ends: [["done", true, true], ["superseded", true, true]],
+                  refusedKept: true, refusedEnd: true};
     const good = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && good;
     console.log(good ? "OK" : "FAIL", "| 🎯 run's end |", good ? "a done or superseded run redraws the boxel's 🎯 and the rest" : JSON.stringify({got, want}), errors.slice(before));
@@ -12429,6 +12443,7 @@ const releasePayloads = async () => {
         x.__answer = data;
         x.fetch = u => { asked.push(String(u));
           if (x.__answer instanceof Error) return Promise.reject(x.__answer);
+          if (x.__answer === 401) return Promise.resolve({ok: false, status: 401, json: async () => ({error: "signin_required"})});
           return Promise.resolve({ok: true, status: 200, json: async () => x.__answer}); };
         x.addEventListener("error", e => errors.push("obs page: " + e.message));
       }}).window;
@@ -12468,11 +12483,15 @@ const releasePayloads = async () => {
     ow.__answer = data;
     await ow.eval("obsPoll()");
     const reloaded = ow.eval("window.__reloads");
+    // signed out: the page again (to Outrider's sign-in), not a wait for an answer that never comes
+    ow.__answer = 401;
+    await ow.eval("obsPoll()");
+    const signin = ow.eval("window.__reloads") - reloaded;
     ow.eval(`obsFailedAt = null; obsData = {enabled: false, panels: []}; obsDraw()`); hints.push(hint());
     ow.eval(`obsData = {enabled: true, panels: []}; obsDraw()`); hints.push(hint());
     ow.eval(`window.obsstudio = {pluginVersion: "2.24"}; obsDraw()`); hints.push(hint());
     ow.close();
-    got.after = [sameKept, since, keptBriefly, cleared, reloaded];
+    got.after = [sameKept, since, keptBriefly, cleared, reloaded, signin];
     got.hints = hints;
     const want = {
       tf: [["system", "translate(853.52,616.2) scale(0.75)", "0.9"], ["radar", "translate(492,3.84) scale(0.4)", "1"],
@@ -12482,14 +12501,14 @@ const releasePayloads = async () => {
       t2: ["middle", "63.95", "   ? Bacterium", ["12", "15bold"]],
       shapes: "rect,circle,polyline,circle,path,polygon,path", rect: ["rgba(0,0,0,0.502)", "2"],
       frames: ["", "rect,rect,rect", "", "rect,rect"],
-      after: [true, "/api/overlay?since=v1", 4, "", 1],
+      after: [true, "/api/overlay?since=v1", 4, "", 1, 1],
       hints: [null, "Outrider is not answering: the panels come back when it does.",
               "The in-game overlay is off: switch it on in Outrider's Settings → In-game overlay.",
               "Nothing to draw now: the panels appear while the game is running. Show test panels (Settings → In-game overlay) shows them now.",
               null]};
     const okO = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && okO;
-    console.log(okO ? "OK" : "FAIL", "| obs page #32 |", okO ? "panels placed and scaled as the window does, every item and frame, same kept, cleared, reload after a restart, a browser tab's note" : JSON.stringify(got), errors.slice(before));
+    console.log(okO ? "OK" : "FAIL", "| obs page #32 |", okO ? "panels placed and scaled as the window does, every item and frame, same kept, cleared, reload after a restart and when signed out, a browser tab's note" : JSON.stringify(got), errors.slice(before));
   }
   // 🎯 on a Search result (the author, 2026-10-19): where auto-target can work, never on the system you are in
   search_target: { if (skip("search_target")) break search_target;

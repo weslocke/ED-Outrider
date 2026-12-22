@@ -2,6 +2,27 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-22 · Fable round 14, batch 5: the carrier path, boxels, the overlay on a second monitor, /obs signed out
+- **Why:** six bugs from the Fable sweep of 2026-12-22.
+  - A carrier's path put a booked jump that was never sighted after a later sighting elsewhere, so the Galaxy map drew
+    its legs out of order and measured the next jump from the wrong place.
+  - A boxel row's 🎯 stuck on "in N s" / "targeting…" when a second 🎯 was refused during the run.
+  - Mass code h's line said "nothing above average" over a table with Wolf-Rayets and black holes far above it.
+  - The boxel table's "yours" figures read every own body again on each fetch, on the server's event loop.
+  - The overlay's missing-xwininfo warning fired for a game on the second monitor of a scaled desktop (#33's fix
+    multiplied the monitor's origin as well as its size).
+  - /obs signed out (a [server] password, the session ended or never began) stayed a blank source with nothing to
+    sign in to.
+- **The change:** cargo.py's `carrier_path` and `carrier_burns` settle a booking that was not seen before the next
+  sighting. page.js's `hwyAutoStart` leaves a running 🎯 as it is when a second is refused. boxel_codes.py's
+  `kind_line` names black holes, neutron stars and Wolf-Rayets when nothing in BEST is above average.
+  `State.boxel_code_stats` is kept until your bodies, signals or visits change. overlay_window.py's new
+  `native_monitors` multiplies only a screen's size. obs.js reloads on a 401, which Outrider sends to its sign-in.
+  Left as it was: the overlay's placement on such a monitor, which cannot be tried here.
+- **Tests:** test_cargo (a booking settled before the next sighting), test_boxel_codes (code h's line), test_boxel
+  (the stats kept, then fetched again after a jump), test_overlay_window (the second monitor's origin), page_smoke
+  (the 🎯 kept on a refusal; /obs reloads when signed out).
+
 ## 2026-12-22 · Fable round 14, batch 4: the Ship page and the crew audition
 - **Why:** six bugs from the Fable sweep of 2026-12-22.
   - The oxygen countdown restarted from the payload's figure on every redraw (tapping to Ship), up to ~45 s too much.

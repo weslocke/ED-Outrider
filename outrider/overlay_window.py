@@ -271,6 +271,18 @@ def window_note(choice, rect, screen):
     return f"{choice}; {text}" if choice else text
 
 
+def native_monitors(screens):
+    """The monitors in native pixels, for the missing-xwininfo check: [(name, x, y, width, height)] from Qt's screens.
+    Qt keeps a screen's top-left native and divides only its size by the device pixel ratio, so only the size is
+    multiplied back (Fable round 14: the origin was multiplied too, which put a second monitor at twice its place on a
+    200 % desktop, and a game rightly on it was warned about)."""
+    out = []
+    for i, s in enumerate(screens):
+        g, dpr = s.geometry(), s.devicePixelRatio()
+        out.append((s.name() or f"screen-{i}", g.x(), g.y(), round(g.width() * dpr), round(g.height() * dpr)))
+    return out
+
+
 def screen_for(infos, nx, ny):
     """Of the screens (overlay_tracking.ScreenInfo), the one whose native rectangle holds the point (nx, ny), else the
     first; None with no screens."""
@@ -628,14 +640,9 @@ def run_window(client, title_hint=None):   # pragma: no cover - needs a display;
                                                   (s.name() or f"screen-{i}", s.geometry().x(), s.geometry().y(),
                                                    s.geometry().width(), s.geometry().height())
                                                   for i, s in enumerate(QGuiApplication.screens())],
-                                              # the same in native pixels, as screen_of counts them (issue #33's
-                                              # missing-xwininfo check: wmctrl's rectangle is native)
-                                              native_monitor_provider=lambda: [
-                                                  (s.name() or f"screen-{i}", round(s.geometry().x() * s.devicePixelRatio()),
-                                                   round(s.geometry().y() * s.devicePixelRatio()),
-                                                   round(s.geometry().width() * s.devicePixelRatio()),
-                                                   round(s.geometry().height() * s.devicePixelRatio()))
-                                                  for i, s in enumerate(QGuiApplication.screens())])
+                                              # the same in native pixels (issue #33's missing-xwininfo check:
+                                              # wmctrl's rectangle is native)
+                                              native_monitor_provider=lambda: native_monitors(QGuiApplication.screens()))
 
     def screen_of(st):
         """The screen the game's window is on (by its centre, in native pixels), as overlay_tracking.ScreenInfo."""

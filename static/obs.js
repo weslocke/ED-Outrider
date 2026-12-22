@@ -180,6 +180,9 @@ function obsReload() { location.reload(); }
 async function obsPoll() {
   try {
     const r = await fetch("/api/overlay" + (obsVersion ? "?since=" + encodeURIComponent(obsVersion) : ""), {cache: "no-store"});
+    // signed out (a [server] password, the session ended or never began): the page again, which Outrider sends to its
+    // sign-in (Fable round 14: it waited for a 200 that never came, a blank source with nothing to sign in to)
+    if (r.status === 401) { obsReload(); return; }
     if (!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
     if (obsFailedAt !== null) { obsFailedAt = null; obsReload(); return; }

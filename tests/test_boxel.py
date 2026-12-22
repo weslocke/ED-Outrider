@@ -338,6 +338,10 @@ class Server(unittest.TestCase):
         self.assertEqual({k: v for k, v in c["has"].items() if v}, {"elw": 1, "hmc": 1, "tf": 1, "ring_met": 1, "wd": 1, "geo": 1})
         self.assertEqual(st["d"]["systems"], 1)
         self.assertEqual(set(c["has"]) - set(outrider.boxel_codes.KEYS), set())   # every one a table row
+        # Fable round 14: worked out again only when the scans, signals or visits change, not for every refetch
+        self.assertIs(self.state.boxel_code_stats(), st)
+        self.jump(30, REAL[3])
+        self.assertIsNot(self.state.boxel_code_stats(), st)
         t = self.state.boxel_nearby()["table"]
         self.assertEqual(list(t["codes"]), list("abcdefgh"))
         self.assertEqual(t["codes"]["d"]["values"]["elw"], 1.38)

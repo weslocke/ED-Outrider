@@ -11304,7 +11304,10 @@ function hwyRunTrack() {
 // with `aim` (Settings -> Auto-target's typed system) runs as a 🎯 on it, reported as the test
 async function hwyAutoStart(kind, aim = null) {
   const url = kind === "test" && !aim ? "api/highway/autotarget/test" : "api/highway/target", w = kind === "test" ? "test" : "target";
-  const show = msg => { hwyRun = {seq: null, kind, done: true, msg}; drawHwyAuto(); renderHwyLine(); if (kind !== "test") toast(msg); };
+  // a refusal while a run is going (a second 🎯: "auto-target is already running") leaves that run as it is. Fable
+  // round 14: it was replaced by the refusal, so its end never redrew the 🎯 it counted down on
+  const show = msg => { if (hwyRun && !hwyRun.done) { toast(msg); return; }
+    hwyRun = {seq: null, kind, done: true, msg}; drawHwyAuto(); renderHwyLine(); if (kind !== "test") toast(msg); };
   let r, j;
   // no countdown from the tablet: the game keeps the keyboard focus (the desktop page's click took it)
   const body = Object.assign(TABLET && kind !== "test" ? {countdown: 0} : {}, aim || {});

@@ -60,6 +60,9 @@ STAR_WORDS = {"brown dwarf": "brown dwarfs", "neutron": "neutron stars", "black 
 BEST = (("elw", "Earth-likes"), ("tf", "terraformables"), ("ww", "water worlds"), ("hmc", "high metal content"),
         ("ring_met", "metallic rings"), ("mr", "metal-rich bodies"), ("aw", "ammonia worlds"), ("gg_wl", "water-life giants"),
         ("gg_al", "ammonia-life giants"), ("ring_icy", "icy rings"), ("wd", "white dwarfs"), ("anemones", "anemones"))
+# the stars past the main ones, said only for a code with nothing in BEST above the average (Fable round 14: h read
+# "nothing above average" over a table with its Wolf-Rayets 500× the average)
+REMNANTS = (("bh", "black holes"), ("ns", "neutron stars"), ("wr", "Wolf-Rayets"))
 
 
 def values(code):
@@ -99,7 +102,8 @@ def kind_line(code):
     rich = signals_where_life(code) / signals_where_life("all")
     if rich >= LIFT:
         bio += f", {signals_where_life(code):.1f} signals where there is life"
-    more = [f"{word} {_times(lift(code, k))}" for k, word in BEST if v[k] >= MIN_SHARE and (lift(code, k) or 0) >= LIFT]
+    more = [f"{word} {_times(lift(code, k))}" for k, word in BEST if v[k] >= MIN_SHARE and (lift(code, k) or 0) >= LIFT] \
+        or [f"{word} {_times(lift(code, k))}" for k, word in REMNANTS if v[k] >= MIN_SHARE and (lift(code, k) or 0) >= LIFT]
     return bio + " · " + ("more " + ", ".join(more[:BEST_MAX]) if more else "nothing above average")
 
 

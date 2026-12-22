@@ -20364,7 +20364,14 @@ class State:
     def boxel_code_stats(self):
         """Your own figures per mass code (the recommendations' "from your scans"): {code: {systems, bio (systems with a
         biological signal), elw, ww, aw, hmc, terraformable (bodies), has {key: systems with at least one}}}, `has` in
-        outrider.boxel_codes' keys so the table's cells can set yours beside everyone's."""
+        outrider.boxel_codes' keys so the table's cells can set yours beside everyone's. Worked out again only when your
+        scans, signals or visits change (Fable round 14: a whole pass over own_bodies on the event loop for every
+        refetch, each Spansh answer included, which stuttered with a few hundred thousand bodies)."""
+        stamp = (tuple(self.db.execute("SELECT max(rowid), count(*), max(ts) FROM own_bodies").fetchone()),
+               tuple(self.db.execute("SELECT max(rowid), count(*), sum(bio > 0), sum(geo > 0) FROM own_signals").fetchone()),
+               tuple(self.db.execute("SELECT max(rowid), count(*) FROM visits").fetchone()))
+        if getattr(self, "_boxel_stats", (None,))[0] == stamp:
+            return self._boxel_stats[1]
         bio = {r[0] for r in self.db.execute("SELECT DISTINCT system FROM own_signals WHERE bio > 0")}
         geo = {r[0] for r in self.db.execute("SELECT DISTINCT system FROM own_signals WHERE geo > 0")}
         counts, has = {}, {}
@@ -20400,6 +20407,7 @@ class State:
                 o[k] += v
             for key in (has.get(id64) or set()) | ({"bio"} if id64 in bio else set()) | ({"geo"} if id64 in geo else set()):
                 o["has"][key] += 1
+        self._boxel_stats = (stamp, out)
         return out
 
     def boxel_nearby(self):

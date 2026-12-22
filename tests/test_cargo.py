@@ -836,6 +836,18 @@ class CarrierBurns(unittest.TestCase):
         self.assertEqual(cargo.carrier_burns(CARRIER, unseen, where), [])
         self.assertEqual([(p["id64"], p["kind"]) for p in cargo.carrier_path(CARRIER, unseen)],
                          [(1000, "start"), (1200, "jump"), (1400, "jump")])
+        # Fable round 14: booked, never sighted there, then seen somewhere else (a move from another PC or a gap) before
+        # the next booking: the booking goes first, at its own time, not after the sighting
+        loc = lambda t, sys: (t, ev(t, "CarrierLocation", CarrierID=CARRIER, SystemAddress=sys))   # noqa: E731
+        gap = start + self.jump("2026-01-01T00:02", 1000, 1200)[:1] + [loc("2026-01-05T00:00:00Z", 1300)] + \
+            self.jump("2026-01-05T00:01", 1300, 1400)
+        path = cargo.carrier_path(CARRIER, gap)
+        self.assertEqual([(p["id64"], p["kind"]) for p in path], [(1000, "start"), (1200, "jump"), (1300, "seen"), (1400, "jump")])
+        self.assertEqual([p["ts"] for p in path], sorted(p["ts"] for p in path))
+        # seen still where it was booked from, after the departure: that booking was not made
+        stayed = start + self.jump("2026-01-01T00:02", 1000, 1200)[:1] + [loc("2026-01-05T00:00:00Z", 1000)] + \
+            self.jump("2026-01-05T00:01", 1000, 1400)
+        self.assertEqual([p["id64"] for p in cargo.carrier_path(CARRIER, stayed)], [1000, 1400])
         # booked again before the first one's departure (a cancel the journal lost): no stop made up
         early = start + [("2026-01-01T00:02:00Z", ev("2026-01-01T00:02:00Z", "CarrierJumpRequest", CarrierID=CARRIER, SystemAddress=1200,
                                                        DepartureTime="2026-01-01T00:20:00Z"))] + self.jump("2026-01-01T00:05", 1200, 1400)

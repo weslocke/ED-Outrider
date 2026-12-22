@@ -41,6 +41,8 @@ class Line(unittest.TestCase):
         self.assertEqual(C.kind_line("d"), "biology in 26% of systems (0.9×), 6.6 signals where there is life · more Earth-likes "
                          "1.8×, terraformables 1.7×, water worlds 1.6×, high metal content 1.3×, metallic rings 1.8×")
         self.assertEqual(C.kind_line("a"), "biology in 25% of systems (0.9×) · nothing above average")
+        # Fable round 14: h has its remnant stars far above the average, not "nothing"
+        self.assertEqual(C.kind_line("h"), "biology in 7% of systems (0.3×) · more black holes 32×, Wolf-Rayets 506×")
         self.assertEqual(C.kind_line("e"), "biology in 12% of systems (0.4×) · more metallic rings 2.5×, metal-rich bodies 2.4×, "
                          "white dwarfs 3.5×, anemones 26×")
         self.assertEqual(B.KINDS, {c: C.main_line(c) for c in B.CODES})

@@ -427,6 +427,42 @@ class Tracking(unittest.TestCase):
         with self.assertLogs(LOG, "WARNING"):
             t.poll()
 
+    def test_native_monitors_keep_their_origin(self):
+        """Fable round 14: Qt keeps a screen's top-left native and divides only its size (two 3840x2160 screens at
+        200 %: 0,0 and 3840,0, each 1920x1080). The second monitor was put at 7680,0, so a game on it was warned about.
+        Read from Qt's high-DPI rules, not tried on a two-monitor scaled desktop."""
+        class G:
+            def __init__(self, *r):
+                self.r = r
+
+            def x(self):
+                return self.r[0]
+
+            def y(self):
+                return self.r[1]
+
+            def width(self):
+                return self.r[2]
+
+            def height(self):
+                return self.r[3]
+
+        class S:
+            def __init__(self, name, r):
+                self.n, self.g = name, G(*r)
+
+            def name(self):
+                return self.n
+
+            def geometry(self):
+                return self.g
+
+            def devicePixelRatio(self):
+                return 2.0
+        mons = W.native_monitors([S("A", (0, 0, 1920, 1080)), S("B", (3840, 0, 1920, 1080))])
+        self.assertEqual(mons, [("A", 0, 0, 3840, 2160), ("B", 3840, 0, 3840, 2160)])
+        self.assertTrue(T._centre_on_a_monitor(T.WindowState(3840, 0, 3840, 2160, True, True), mons))
+
     def test_factory(self):
         self.assertIsInstance(T.create_tracker(LOG, platform="linux"), T.X11Tracker)
         self.assertIsNone(T.create_tracker(LOG, platform="darwin"))

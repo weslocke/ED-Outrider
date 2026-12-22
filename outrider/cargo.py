@@ -717,6 +717,11 @@ def carrier_burns(carrier_id, events, where=None):
             continue
         if name in ("CarrierLocation", "CarrierJump") and ev.get("SystemAddress") is not None:
             here = ev["SystemAddress"]
+            if pending and pending["id64"] != here and booking_made(pending, ts):
+                # seen elsewhere after the departure (settle_booking): the booked move, then a gap
+                if here != system and system is not None and system != pending["id64"]:
+                    moves.append((pending["ts"], system, pending["id64"]))
+                pending = None
             if pending and pending["id64"] == here and system is not None and system != here:
                 moves.append((min(pending["ts"], ts), system, here))
             if pending and pending["id64"] == here:
@@ -773,6 +778,16 @@ def carrier_path(carrier_id, events):
         elif name in ("CarrierLocation", "CarrierJump") and ev.get("SystemAddress") is not None:
             here = ev["SystemAddress"]
             booked = bool(pending) and pending["id64"] == here
+            if pending and not booked and booking_made(pending, ts):
+                # seen somewhere else after the booked departure: the booking was made (a jump from another PC or a
+                # gap in the journals came after it), so it goes first, at its own time. Fable round 14: it stayed
+                # pending and the next booking put it after this sighting, the path zigzagging back. Seen still
+                # where it was booked from: it was not made
+                if here != system and pending["id64"] != system:
+                    out.append({"ts": pending["ts"], "id64": pending["id64"], "name": pending["name"],
+                                "kind": "start" if system is None else "jump"})
+                    system = pending["id64"]
+                pending = None
             if here != system:
                 out.append({"ts": min(pending["ts"], ts) if booked else ts, "id64": here,
                             "name": ev.get("StarSystem") or (pending["name"] if booked else None),
