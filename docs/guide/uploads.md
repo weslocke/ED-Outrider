@@ -1,12 +1,12 @@
 [ED Outrider](../../README.md) · [What's new](whats-new.md) · [Install and run](install.md) · [The views](views.md) · [Now](now.md) · [Exploring](exploration.md) · [Plot Route](plot-route.md) · [Cargo and trading](cargo-and-trading.md) · [Voice and alerts](voice-and-alerts.md) · [Automation](automation.md) · [On a tablet](tablet.md) · [In-game overlay](overlay.md) · **Uploads** · [Settings](settings.md) · [For the curious](for-developers.md)
 
-# Uploads: EDDN, EDSM and Inara
+# Uploads: EDDN, EDSM, Inara and EDDB2
 
-Outrider can send what your journals say to three community services, as EDMC does, so you need not run EDMC just to
+Outrider can send what your journals say to four community services, as EDMC does, so you need not run EDMC just to
 upload. **All are off unless you switch them on**, in Settings → Uploads.
 
-The switch applies at once and is kept in the config file (`[eddn] enabled`, `[edsm] enabled`, `[inara] enabled`) for
-the next start. It is the only place to switch them (they are not among the Server settings).
+The switch applies at once and is kept in the config file (`[eddn] enabled`, `[edsm] enabled`, `[inara] enabled`,
+`[eddb2] enabled`) for the next start. It is the only place to switch them (they are not among the Server settings).
 
 - **EDDN**, the Elite Dangerous Data Network: systems, scans, signals, codex entries, biology samples, settlement
   approaches, docking answers, markets, outfitting, shipyards, carrier materials, plotted routes, sent as they happen.
@@ -64,6 +64,49 @@ the next start. It is the only place to switch them (they are not among the Serv
   - **Check** beside the key asks Inara for that commander's profile with the key (the one typed, else the one saved),
     without sending anything. It answers "✓ Inara: CMDR …" with a link to the profile, "✗ Inara refused the key: …", or
     "Couldn't reach Inara: timeout". It keeps to the same 35-second pace as the sending, so it can take a moment.
+- **EDDB2** ([eddb2.io](https://eddb2.io/)), a database of systems, stations, markets and trade routes fed by EDDN.
+  Outrider reports to your own EDDB2 account, as EDDB2's plugin for EDMC does, and its flight plans become your trade
+  route here. What it gets stays with your account: EDDB2 shows it to nobody else. Your scans and markets reach EDDB2
+  through EDDN anyway; this is about your account.
+  - **What it gets**, each with its own switch under EDDB2 in Settings → Uploads (EDDB2's own defaults):
+    - **Location** (on): where you are (jumps, carrier jumps, docking and undocking), for its trade tools and so a flight
+      plan moves on as you fly it.
+    - **Ship** (on): your ship's outfit (the Loadout), for the cargo, jump range and landing pad its trade tools use.
+    - **Plotted route** (on): the systems of the route you plot in the galaxy map.
+    - **Names** (off): your commander's and ships' names. Without it EDDB2 gets only a random ID for each commander, and
+      your ships without their names.
+    - **Find my EDDN messages** (off): the event, time and place of each message Outrider sends to EDDN (never what is in
+      it), so EDDB2 can show you your own EDDN messages. EDDN gives every uploader a new anonymous ID every few
+      minutes, so EDDB2 matches on these instead. Only what Outrider itself sends to EDDN is marked: with EDDN sent by
+      EDMC, it has nothing to mark.
+  - **What comes back:**
+    - **Flight plans** (on): the trade route you plan on EDDB2 becomes Outrider's trade route, in Plot Route, the line
+      under the tiles, the overlay, 🎯 and the voice, as one Spansh plots. Outrider follows it with its own tracker
+      (the tonnes you buy and sell at each stop's market, undocking to move on), not EDDB2's. A new plan on EDDB2
+      replaces it, and a plan you stop there clears it here. While you have another route of yours here (an exo
+      route, a Spansh trade route not finished), a new plan waits for you to choose: a card ("EDDB2 flight plan ready:
+      3 stops, about 3,000,000 cr: load it as your trade route?") with **Load it**, and the same button in Settings.
+    - **Copies from EDDB2** (off): EDDB2's copy buttons put the name on this PC's clipboard, even while you browse
+      EDDB2 on a phone (switch that on in your EDDB2 account too). Only a name of a system or station is taken: one
+      line, at most 100 characters, never a link or anything else. The game PC only.
+  - **The key:** one EDDB2 API key for the account ([eddb2.io → Account](https://eddb2.io/account)), set in Settings
+    → Uploads. It stays on this Outrider: the page shows only its first and last four characters. **Check** asks EDDB2
+    whether it accepts the key (the one typed, else the one saved), without sending anything, and lists the programs
+    on the account. No key yet: the commander you are playing is held until you save one, as for EDSM.
+  - **Commander IDs:** EDDB2 knows your commanders by a random ID (16 characters, 0-9 and a-f), never by name.
+    Outrider makes one per commander when it first reports. If you also use EDDB2's plugin in EDMC, type the ID it
+    shows into the commander's ID field here (or this one there), so EDDB2 sees one commander, not two. The IDs are in
+    your backups: a new PC or a restore keeps them.
+  - **Its own plugin first:** while EDDB2's plugin for EDMC or EDDiscovery is connected to your account, Outrider
+    steps back: it sends nothing and closes its live link, and the switch's line says so. Once that plugin closes,
+    Outrider reports again (where you are and your ship first). Flight plans still load meanwhile.
+  - **The live link:** while it reports, Outrider keeps a link open to EDDB2, so EDDB2 shows Outrider as connected and
+    a new flight plan or a copy arrives at once. Settings shows it ("live link open since 12:04"). Without it, the
+    plan is asked for once a minute.
+  - **An old Outrider:** if EDDB2 stops taking this version, everything stops and a card says to update; EDDB2 is
+    asked again once an hour.
+  - **Pace and catching up:** where you are goes at once (a flight plan moves on it), the rest within a few seconds.
+    What was played while Outrider was off goes at the next start, for the last hour only.
 
 ## Catching up, and what is never sent
 

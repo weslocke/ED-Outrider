@@ -146,6 +146,8 @@ outrider.eddn.UPLOAD_URL = OFF        # nor EDDN (uploads are off there anyway)
 outrider.edsm.UPLOAD_URL = outrider.edsm.DISCARD_URL = OFF   # nor EDSM's journal upload
 import outrider.inara, outrider.readclient, outrider.codex_images
 outrider.inara.URL = OFF             # nor Inara (its upload and the key Check)
+import outrider.eddb2
+outrider.eddb2.BASE_URL = OFF        # nor EDDB2 (its reports, live link, flight plans and the key Check)
 for k in outrider.readclient.URLS:   # nor EDSM's account reads (the key Check, its flight log)
     setattr(outrider.readclient, k, OFF)
 outrider.codex_images.REF = OFF      # nor Canonn for the checklists' pictures (the shipped list stays)

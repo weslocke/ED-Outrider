@@ -53,7 +53,7 @@ The rest of the file is set in its own sections:
 | `[highway] autotarget_*` | Auto-target |
 | `[overlay]` | In-game overlay |
 | `[screenshots]` | Screenshots |
-| `[eddn]`, `[edsm]` and `[inara]` | Uploads |
+| `[eddn]`, `[edsm]`, `[inara]` and `[eddb2]` | Uploads |
 
 The file keeps every key, to edit by hand if you like: see [The config file](#-the-config-file).
 
@@ -93,7 +93,7 @@ The passwords (`[server]`'s and `[mcp]`'s) and the AI key are never shown, only 
 ### Not saved yet
 
 The sections with a Save button of their own keep what you type until you save it. They are Auto honk, Auto-target,
-Screenshots, Server, and the EDSM and Inara keys in Uploads.
+Screenshots, Server, and the EDSM, Inara and EDDB2 keys (and EDDB2's commander IDs) in Uploads.
 
 - **The mark:** while a field there differs from what is saved, its section's heading says **· not saved**.
 - **Done (or Esc)** keeps Settings open on it once, with "Not saved yet: **Save** keeps it · **Discard**". Discard puts
@@ -198,6 +198,7 @@ Each section's keys, with their defaults in brackets. `[overlay]` and `[screensh
 | `[assistant]` | `enabled` (false), `base_url` (""), `api_key` (""), `model` (""), `timeout` (20 s), `max_rounds` (4): the voice's optional AI layer |
 | `[mcp]` | `url` (this PC at `[server] port`), `max_rows` (25), `password` (""): for the MCP bridge (see [Ask an AI about your game](voice-and-alerts.md#-ask-an-ai-about-your-game)) |
 | `[eddn]`, `[edsm]`, `[inara]` | `enabled` (false): written by the switches in Settings → Uploads (the only place to change them) |
+| `[eddb2]` | `enabled` (false), and what EDDB2 gets and gives back: `location`, `ship`, `route` (true), `name`, `eddn`, `copy` (false), `plans` (true); written by Settings → Uploads ([Uploads](uploads.md)) |
 | `[overlay]` | The in-game overlay: see [The `[overlay]` keys](#the-overlay-keys) |
 | `[screenshots]` | Screenshots: see [The `[screenshots]` keys](#the-screenshots-keys) |
 | `[highway]` | `clipboard` (true), `efficiency` (60 %), `conservative` (false), `conservative_ly` (5 ly), `voice_plot` (true: the voice's "nearest station"... also plots a neutron route there past `voice_plot_ly`, 500 ly), `background_image` ("": none), `background_extent` ([-45000, 45000, -20000, 70000]), `background_opacity` (0.6); auto-target: `autotarget` (false), `autotarget_delay` (5 s) (once the Plot Route tab's or Settings → Auto-target's switch or delay has been used, Outrider keeps their last state in the database and these two keys are no longer read), `autotarget_entry` ("type"), `autotarget_map_wait` (5 s), `autotarget_search_wait` (3 s: a second more for each 200 ly to the system, up to 7), `autotarget_key_delay` (0.05 s: the typing delay, between the name's characters when typed), `autotarget_step_pause` (0.25 s: the pause after each key of the steps), `autotarget_target` (the Target System steps) and `autotarget_route_target` (true: a route's next stop one jump away is targeted, not plotted), `autotarget_keys` ({}: read from your controls preset), `autotarget_search`, `autotarget_submit`, `autotarget_plot` (the galaxy map's steps: see the example file), `autotarget_dry_run` (false) |
@@ -274,7 +275,7 @@ Command-line flags override the file for a single run:
 | `--journals PATH`, `--legacy PATH` | Journal folders to follow, or older ones to import once (repeatable) |
 | `--rescan` | Rebuild from the journals, keeping the Spansh cache |
 | `--restore [ZIP]`, `--list-backups` | See [Backups](install.md#-backups) |
-| `--simulate` | For screenshots and demos: the panels show the last known values (fuel...) as if the game were running; auto honk, auto-target, the co-pilot button, the clipboard, the in-game overlay's window, the screenshot conversion and the uploads (nothing goes to EDDN, EDSM or Inara) are off |
+| `--simulate` | For screenshots and demos: the panels show the last known values (fuel...) as if the game were running; auto honk, auto-target, the co-pilot button, the clipboard, the in-game overlay's window, the screenshot conversion and the uploads (nothing goes to EDDN, EDSM, Inara or EDDB2) are off |
 | `--install-service`, `--uninstall-service` | Start Outrider with your computer, or stop doing so: see [Start with your computer](install.md#start-with-your-computer) |
 
 The environment variable `ED_JOURNALS` also names the live journal folders, separated by `:` on Linux and `;` on

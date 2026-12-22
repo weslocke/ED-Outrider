@@ -34,7 +34,7 @@ class ConfigEdit(unittest.TestCase):
         secs = ce.entries(ed_outrider.config_text(st))
         self.assertEqual([s["section"] for s in secs],
                          ["journals", "server", "defaults", "spansh", "speech", "autohonk", "copilot", "highway", "overlay", "screenshots",
-                          "assistant", "mcp", "eddn", "edsm", "inara"])
+                          "assistant", "mcp", "eddn", "edsm", "inara", "eddb2"])
         keys = [(s["section"], k["key"]) for s in secs for k in s["keys"]]
         self.assertGreaterEqual(len(keys), 80)
         for want in [("server", "password"), ("server", "db"), ("server", "backup_dir"), ("journals", "live"), ("assistant", "api_key"),

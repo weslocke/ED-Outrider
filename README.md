@@ -23,7 +23,7 @@ about to jump away from something you'll regret leaving.**
 It runs on your own machine. It asks [Spansh](https://spansh.co.uk) (and
 [EDSM](https://www.edsm.net) as a backup) what the community already knows about the systems
 around you, then layers your own scans on top. Nothing is uploaded unless you switch on sharing with
-[EDDN, EDSM or Inara](docs/guide/uploads.md), as EDMC does. A tablet can sit beside you as a cockpit
+[EDDN, EDSM, Inara or EDDB2](docs/guide/uploads.md), as EDMC does. A tablet can sit beside you as a cockpit
 display ([ED Outrider for Android](https://github.com/weslocke/ED-Outrider-Android), or any browser), and Outrider can
 also run 24/7 on a home server in Docker.
 
@@ -110,7 +110,7 @@ other devices and backups is in **[Install and run](docs/guide/install.md)**.
 | <a id="-auto-honk"></a><a id="-the-co-pilot-button"></a>**[Automation](docs/guide/automation.md)** | Auto honk, the co-pilot button and screenshots (on the game PC) |
 | <a id="-on-a-tablet"></a>**[On a tablet](docs/guide/tablet.md)** | The touch layout at /tablet, its eleven themes, the Ship page, the control rail, the Android app |
 | **[In-game overlay](docs/guide/overlay.md)** | Panels drawn over the game: the system worth your time, the body you are heading to, a surface radar, the system strip, Now (To-Do & Info), bio signals, alerts; arranging them; on a stream, as an OBS Browser Source |
-| **[Uploads](docs/guide/uploads.md)** | EDDN, EDSM and Inara (opt-in, off by default): what is sent and never sent, one uploader at a time, the keys |
+| **[Uploads](docs/guide/uploads.md)** | EDDN, EDSM, Inara and EDDB2 (opt-in, off by default): what is sent and never sent, one uploader at a time, the keys, EDDB2's flight plans |
 | <a id="-settings"></a><a id="-good-to-know"></a>**[Settings](docs/guide/settings.md)** | The Settings panel and Find a setting, Server (Restart, Show log, Backups), notices, every config key, the command line |
 | <a id="-for-the-curious"></a>**[For the curious](docs/guide/for-developers.md)** | What's in the box, the code's layout, the status API for overlays; contributors start with the agent guide |
 

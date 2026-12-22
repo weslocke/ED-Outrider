@@ -187,6 +187,10 @@ from the station you are docked at. It takes the [survey place](#-survey-routes)
 - **Undocking with only part traded** (the station had less than Spansh said) moves on: the voice says what fell
   short instead of the profit.
 - **💱** in the line under the tiles, with 🎯 on the next system.
+- **A flight plan from EDDB2:** with EDDB2 on in [Uploads](uploads.md), the trade route you plan on
+  [eddb2.io](https://eddb2.io/) takes this place too, followed the same way ("EDDB2 flight plan from …", EDDB2's
+  prices). A new plan there replaces it, one you stop there clears it, and while a route of yours is here a card asks
+  first.
 
 ## 🚀 Carrier trips
 

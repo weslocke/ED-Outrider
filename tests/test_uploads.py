@@ -296,9 +296,15 @@ class Settings(unittest.TestCase):
 
     def test_config(self):
         self.assertEqual(U.upload_settings({})["uploads"], {"eddn": {"enabled": False}, "edsm": {"enabled": False},
-                                                          "inara": {"enabled": False}})
+                                                          "inara": {"enabled": False}, "eddb2": U.DEFAULTS["eddb2"]})
+        self.assertEqual(U.DEFAULTS["eddb2"], {"enabled": False, "location": True, "ship": True, "route": True,
+                                               "name": False, "eddn": False, "copy": False, "plans": True})
+        # EDDB2's switches: bools only, anything else its default
+        eb = U.upload_settings({"eddb2": {"enabled": True, "name": "yes", "copy": True, "ship": False}})["uploads"]["eddb2"]
+        self.assertEqual((eb["enabled"], eb["name"], eb["copy"], eb["ship"], eb["location"]), (True, False, True, False, True))
         got = U.upload_settings({"eddn": {"enabled": True, "test": True}, "edsm": {"enabled": "yes"}, "inara": {"enabled": True}})["uploads"]
-        self.assertEqual(got, {"eddn": {"enabled": True}, "edsm": {"enabled": False}, "inara": {"enabled": True}})   # a non-bool is the default
+        self.assertEqual(got, {"eddn": {"enabled": True}, "edsm": {"enabled": False}, "inara": {"enabled": True},
+                               "eddb2": U.DEFAULTS["eddb2"]})   # a non-bool is the default
 
     def test_test_mode_is_the_developers(self):
         """EDDN's test schemas: an environment variable, never a setting (nothing in the config reads it)."""
@@ -337,7 +343,8 @@ class StateSwitches(unittest.TestCase):
         self.assertEqual(self.written()["eddn"]["enabled"], False)   # written into the config file
         st.set_upload("edsm", True)
         self.assertTrue(st.upload_on("edsm"))
-        self.assertEqual(self.written(), {"eddn": {"enabled": False}, "edsm": {"enabled": True}, "inara": {"enabled": False}})
+        self.assertEqual(self.written(), {"eddn": {"enabled": False}, "edsm": {"enabled": True}, "inara": {"enabled": False},
+                                          "eddb2": U.DEFAULTS["eddb2"]})
         st.upload_report("edsm", {"error": None, "at": 1, "results": [(1, "held", "203 Commander name/API Key not found", None)]})
         self.assertFalse(st.upload_on("edsm"))                   # waiting on the player
         self.assertEqual(st.uploads_summary()["edsm"]["held"], "203 Commander name/API Key not found")
@@ -350,11 +357,11 @@ class StateSwitches(unittest.TestCase):
         """The console says whether each upload is on, and EDDN's test schemas whenever OUTRIDER_EDDN_TEST is set."""
         st = self.state
         with unittest.mock.patch.dict(os.environ, {U.TEST_ENV: ""}):
-            self.assertEqual(st.uploads_line(), "uploads: EDDN off, EDSM off, Inara off (change them in Settings -> Uploads)")
+            self.assertEqual(st.uploads_line(), "uploads: EDDN off, EDSM off, Inara off, EDDB2 off (change them in Settings -> Uploads)")
         st.upload_cfg["eddn"]["enabled"] = True
         with unittest.mock.patch.dict(os.environ, {U.TEST_ENV: "1"}):
             self.assertEqual(st.uploads_line(), "uploads: EDDN on (TEST: EDDN's test schemas only, OUTRIDER_EDDN_TEST is set), "
-                                                "EDSM off, Inara off (change them in Settings -> Uploads)")
+                                                "EDSM off, Inara off, EDDB2 off (change them in Settings -> Uploads)")
             self.assertTrue(st.uploads_summary()["eddn"]["test"])
 
     def test_written_in_place(self):

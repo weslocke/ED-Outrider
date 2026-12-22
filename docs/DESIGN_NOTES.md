@@ -326,8 +326,8 @@ upstream project's choices, not rules of the game.
   remnants move: rarer far from the core, commoner off the plane, said once under the table). f's phenomena, space
   crystals and Lagrange clouds come from one sector (Wepaa), a place and not a mass code, so they are left out. Your
   own share sits in a cell's title rather than a second table, to keep the panel small.
-- **Nothing is uploaded unless the player switches it on.** EDDN, EDSM and Inara (Settings → Uploads, off by default)
-  are the only uploads. Every other outside call is a read-only lookup: Spansh, EDSM, GitHub (the bio rules, ExploData's
+- **Nothing is uploaded unless the player switches it on.** EDDN, EDSM, Inara and EDDB2 (Settings → Uploads, off by
+  default) are the only uploads. Every other outside call is a read-only lookup: Spansh, EDSM, GitHub (the bio rules, ExploData's
   colour tables and the update check), Hugging Face for voices (Piper's repository, and a community voice's own pinned
   one; the page plays a voice's ▶ sample from Piper's samples site, or a community voice's from its repository), Canonn (its codex reference once a day; the page loads the checklists' pictures from Canonn's storage), EDAstro
   for the DSSA carrier list when the Nearest finder opens or the nearest places to sell are looked up (at most hourly)
@@ -2144,6 +2144,43 @@ at all left it stays `bio_done_last`, with anything worth it `bio_done_more`.
   unknown is never small. The legend shows a value only with the body's data (obData), which gives the ×5: a tagged
   species' value comes from the server (`bio_tags_here`'s `value`, ×1), a sampled one's from the body's organics.
 
+### EDDB2: reports, live link and flight plans (2026-12-22)
+A goodwill client for EDDB2 (eddb2.io), whose maintainer asked for more apps to report to it; its plugin API v1.1.0
+(`/api/v1/plugin/*`). What it gives over EDDN is small and private to your account: its trade form and flight plans
+start from where you are and your ship, "Your EDDN messages" lists what you sent, and the site's copy buttons can put
+a system name on the game PC's clipboard. No commander profile is built. All of it sits under one switch (`[eddb2]
+enabled`, off by default) and one key; with the switch off nothing is sent, no live link is held and no plan is read.
+- **One key, an ID per commander.** The key belongs to the account (meta `eddb2_account`, live-only, never in the
+  toml or served to the page); each commander gets a random 16-hex `cmdr_id` made on first use (`new_cmdr_id`), which
+  the player may replace with the one EDDB2's own plugin uses so the site keeps one history.
+- **What is reported:** position (Location, FSDJump, CarrierJump, Docked, Undocked), the ship (Loadout) and the
+  plotted route (NavRoute with the route file, NavRouteClear), each its own
+  option; ship names and idents only with `name` on (`strip`). NavRoute waits up to `ROUTE_WAIT_S` for
+  NavRoute.json, then goes with an empty route rather than a stale one. A catch-up sends at most the last hour
+  (`CATCHUP_MAX_S`): an old position is no use to a live map.
+- **EDDN marks only for what Outrider sent.** With `eddn` on, each EDDN message Outrider really sent (its queue row
+  `sent`) is queued as a small `EDDNMark` with the event and the system/market fields, so "Your EDDN messages" lists
+  them. The uploader ID EDDN publishes is rehashed every few minutes, so EDDB2 cannot match it by itself.
+- **Stepping back.** EDDB2's own EDMC / EDDiscovery plugins (`YIELD_APPS`) also report; while `status` says one of
+  them is connected, Outrider holds its reports (the switch shows why) and drops the live link, and resends a
+  Location and the last Loadout when it takes over again. Its EDMC plugin 1.3.0 never steps back, so the rule is one
+  way: an older plugin of his and Outrider both send for a while, which the site takes as two reports.
+- **Answers:** 5xx, 429 (Retry-After) and no answer keep the batch and retry; 401 holds for a new key; 426 marks the
+  version unsupported (the check every `CHECK_EVERY_S`, 404 counting as supported); anything else drops the batch,
+  so one bad line can't stall the queue. Batches stay under 500 events and `MAX_BYTES`.
+- **The live link** (SSE) is open while EDDB2 is on with a key it takes, and not stepped back: it is what shows
+  Outrider connected on the site, and it brings copies and plan changes. Copies are off by
+  default and happen only on the game PC (not a remote browser), at most `COPY_RATE`, `COPY_MAX` characters,
+  printable text only (`copy_ok`), each answered with `copied` within EDDB2's 4 s. Backoff `LIVE_BACKOFF_S`; a
+  silent stream past `LIVE_SILENT_S` is reopened.
+- **Flight plans** go in the survey slot as a trade route (`plan_rows`), so they use the slot's own tracker, voice
+  and progress, not EDDB2's next_stop: a sale at a stop counts there as on a Spansh route. An empty slot, or one
+  holding an older EDDB2 plan, loads it at once; your own route in the slot gets an offer (a notice and a card with
+  Load), never an overwrite. A plan stopped on the site clears it from the slot; a done plan stays until you clear
+  it. The plan's own progress changes nothing (`plan_fingerprint` ignores it). Polled every `PLAN_POLL_S` with its
+  ETag, and at once on the live link's flight-plan event. Profit per hop is units × (sell − the buy at the stop
+  before), EDDB2's prices at planning time (the card says so).
+
 ### Count first footfall in the bio levels (issue #34, 2026-12-21)
 Zafford asked for the two bio levels to count the first-footfall ×5: a 7.78M Frutexa pays 38.9M on a body nobody had
 set foot on, and a 10M minimum skipped it. An opt-in switch, off by default so nobody's levels move: `[defaults]
@@ -2320,6 +2357,8 @@ default (the `tints` box leaves the outlines), it opens on the whole galaxy tilt
 These were built and tested with synthetic events, recorded files, fakes or headless browsers, but not
 confirmed while playing. Treat reports about them as likely real.
 
+- EDDB2 (2026-12-22): reports, the live link (copy buttons), stepping back and flight plans, tested with fakes and
+  a local SSE server only; nothing had been sent to eddb2.io when it was built.
 - Carrier jump stages (2026-12-12): the tile's locked in / lockdown / jumping / cooldown and the Quartermaster's
   lines (row `carrierjump`), timed from the booked jump's departure; tested with synthetic events only. A squadron
   carrier's stages from an officer's journal are synthetic only too. (The galaxy map with the carrier path, Show,

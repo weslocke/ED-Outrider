@@ -371,3 +371,17 @@
 # batches. Switched in Settings -> Uploads, which writes this; your Inara API key is set there too. Switch Inara off in
 # EDMC, EDDI or EDDiscovery first: two apps sending can get the key revoked.
 # enabled = false
+
+[eddb2]
+# EDDB2 (eddb2.io): your position, ship and plotted route to your own EDDB2 account (private to it: its trade tools and
+# flight plans), and the flight plan you make there loaded as Outrider's trade route. Switched in Settings -> Uploads,
+# which writes this; your EDDB2 API key and commander IDs are set there too. Outrider steps back while EDDB2's own
+# plugin for EDMC or EDDiscovery is connected.
+# enabled = false
+# location = true
+# ship = true
+# route = true
+# name = false
+# eddn = false
+# copy = false
+# plans = true

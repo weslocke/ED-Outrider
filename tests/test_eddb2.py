@@ -1,0 +1,618 @@
+"""Unit tests: EDDB2's plugin API (outrider/eddb2.py) and the server's side of it (State.eddb2_*): what journal lines
+become, the batches and EDDB2's answers, the EDDN marks, stepping back for EDDB2's own plugins, the live link, the
+copies from the site, and the flight plans loaded as the trade route. Nothing is sent anywhere: a fake session, or a
+local aiohttp server for the live link.
+
+Run all: python3 -m unittest discover tests (or scripts/verify.sh).
+"""
+import asyncio
+import json
+import os
+import shutil
+import tempfile
+import time
+import types
+import unittest
+import unittest.mock
+
+from support import ed_outrider  # also puts the repository root on sys.path
+import outrider.eddb2 as E  # noqa: E402
+import outrider.uploads as U  # noqa: E402
+from outrider.core import iso_ts  # noqa: E402
+
+KEY = "eddb2_k3y_0123456789abcdef"
+
+
+def login(stamp, cmdr="Briadin"):
+    return [{"timestamp": stamp, "event": "Fileheader", "part": 1, "gameversion": "4.5.0.0", "build": "r1/r0 "},
+            {"timestamp": stamp, "event": "Commander", "FID": "F123", "Name": cmdr},
+            {"timestamp": stamp, "event": "LoadGame", "FID": "F123", "Commander": cmdr, "Odyssey": True,
+             "Ship": "python", "ShipID": 7, "ShipName": "Wanderer", "ShipIdent": "WS-01"}]
+
+
+def jump(stamp, name="Sys A", addr=77):
+    return {"timestamp": stamp, "event": "FSDJump", "StarSystem": name, "SystemAddress": addr, "StarPos": [1.0, 2.0, 3.0],
+            "JumpDist": 12.5}
+
+
+def loadout(stamp):
+    return {"timestamp": stamp, "event": "Loadout", "Ship": "python", "ShipID": 7, "ShipName": "Wanderer",
+            "ShipIdent": "WS-01", "CargoCapacity": 256, "MaxJumpRange": 22.1, "Modules": []}
+
+
+def stop(name, id64, station=None, market=None, sell=None, buy=None, **kw):
+    return dict({"system_name": name, "system_id64": id64, "station_name": station, "market_id": market, "pad": "L",
+                 "distance_to_arrival": 812.4, "distance_ly": 14.25, "jumps": 1, "sell": sell, "buy": buy,
+                 "reached_at": None, "skipped": False}, **kw)
+
+
+def good(name, units, price):
+    return {"commodity_id": 1, "name": name, "symbol": name.lower(), "units": units, "price": price}
+
+
+def plan(pid="p-1", **kw):
+    return dict({"id": pid, "status": "active", "created_at": "2026-12-22T10:00:00Z", "next_stop": 0, "docked_at_stop": None,
+                 "profit": 3_000_000,
+                 "stops": [stop("Sys A", 77, "Alpha Port", 1001, buy=good("Gold", 100, 40_000)),
+                           stop("Sys B", 88, "Beta Hub", 1002, sell=good("Gold", 100, 55_000), buy=good("Silver", 100, 4_000)),
+                           stop("Sys C", 99, "Gamma Dock", 1003, sell=good("Silver", 100, 19_000))]}, **kw)
+
+
+class Pure(unittest.TestCase):
+    """outrider/eddb2.py on its own."""
+
+    def session(self, folder=None):
+        s = U.Session()
+        s.dir, s.now, s.source = folder, 1000.0, "Journal.x.log:10"
+        return s
+
+    def test_what_a_line_sends(self):
+        opts = E.options({})
+        s = self.session()
+        got = E.build(dict(jump("2026-12-22T10:00:00Z")), s, opts)
+        self.assertEqual(got, [("FSDJump", jump("2026-12-22T10:00:00Z"))])   # the line itself
+        lo = E.build(loadout("2026-12-22T10:00:00Z"), s, opts)[0][1]
+        self.assertNotIn("ShipName", lo)                                       # names only when shared
+        self.assertNotIn("ShipIdent", lo)
+        self.assertEqual(lo["CargoCapacity"], 256)
+        self.assertEqual(E.build(loadout("2026-12-22T10:00:00Z"), s, dict(opts, name=True))[0][1]["ShipName"], "Wanderer")
+        self.assertEqual(E.build(jump("t"), s, dict(opts, location=False)), [])
+        self.assertEqual(E.build(loadout("t"), s, dict(opts, ship=False)), [])
+        self.assertEqual(E.build({"timestamp": "t", "event": "Scan"}, s, opts), [])       # never anything else
+        self.assertEqual(E.build({"timestamp": "t", "event": "NavRouteClear"}, s, opts),
+                         [("NavRouteClear", {"timestamp": "t", "event": "NavRouteClear"})])
+        self.assertEqual(E.build({"timestamp": "t", "event": "NavRouteClear"}, s, dict(opts, route=False)), [])
+
+    def test_navroute_waits_for_its_file(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        s, opts = self.session(d), E.options({})
+        ev = {"timestamp": "2026-12-22T10:00:00Z", "event": "NavRoute"}
+        self.assertEqual(E.build(ev, s, opts), [])                    # no file yet: it waits
+        self.assertIn("eddb2_route", s.pending)
+        self.assertEqual(E.idle(s), [])
+        route = [{"StarSystem": "Sys A", "SystemAddress": 77, "StarPos": [1, 2, 3], "StarClass": "K"}]
+        with open(os.path.join(d, "NavRoute.json"), "w", encoding="utf-8") as f:
+            json.dump({"timestamp": "2026-12-22T10:00:01Z", "event": "NavRoute", "Route": route}, f)
+        self.assertEqual(E.idle(s), [("NavRoute", dict(ev, Route=route), "Journal.x.log:10")])
+        self.assertNotIn("eddb2_route", s.pending)
+        # the file there already: sent at once, the Route as the file has it
+        self.assertEqual(E.build(ev, s, opts), [("NavRoute", dict(ev, Route=route))])
+        # a file from another plot (its time too far off): given up after ROUTE_WAIT_S, sent with an empty Route
+        late = {"timestamp": "2026-12-22T11:00:00Z", "event": "NavRoute"}
+        self.assertEqual(E.build(late, s, opts), [])
+        s.now += E.ROUTE_WAIT_S + 1
+        self.assertEqual(E.idle(s), [("NavRoute", dict(late, Route=[]), "Journal.x.log:10")])
+
+    def test_batches_and_answers(self):
+        rows = [{"cmdr": "A", "message": "{}"}] * 3 + [{"cmdr": "B", "message": "{}"}]
+        self.assertEqual(len(E.same_batch(rows)), 3)                  # one commander a request
+        self.assertEqual(len(E.same_batch([{"cmdr": "A", "message": "{}"}] * 600)), E.BATCH)
+        self.assertEqual(E.hold({"event": "FSDJump"}, None), 0)       # a position goes at once
+        self.assertEqual(E.hold({"event": "Loadout"}, None), E.HOLD_S)
+        self.assertEqual(E.outcome(200), ("sent", None, None))
+        self.assertEqual(E.outcome(400)[0], "dropped")
+        self.assertEqual(E.outcome(404)[0], "dropped")
+        self.assertEqual(E.outcome(401)[0], "held")
+        self.assertEqual(E.outcome(426)[0], "held")
+        self.assertEqual(E.outcome(429)[0], "queued")
+        self.assertEqual(E.outcome(503)[0], "queued")
+        self.assertEqual((E.retry_after("30"), E.retry_after(None), E.retry_after("Wed, 21 Oct 2026"), E.retry_after("99999")),
+                         (30, 60, 60, 3600))
+        body = E.request([{"message": '{"event":"FSDJump"}'}], "0123456789abcdef")
+        self.assertEqual(body, {"cmdr_id": "0123456789abcdef", "events": [{"event": "FSDJump"}]})   # no name unless shared
+        self.assertEqual(E.request([{"message": "{}"}], "0123456789abcdef", "Briadin")["cmdr"], "Briadin")
+
+    def test_commander_ids_and_keys(self):
+        a, b = E.new_cmdr_id(), E.new_cmdr_id()
+        self.assertTrue(E.cmdr_id_ok(a))
+        self.assertNotEqual(a, b)                                     # random, never made from the name
+        self.assertFalse(E.cmdr_id_ok("0123456789ABCDEF"))
+        self.assertFalse(E.cmdr_id_ok("0123456789abcde"))
+        self.assertTrue(E.key_ok(KEY))
+        self.assertFalse(E.key_ok("has a space"))
+        self.assertFalse(E.key_ok("short"))
+        self.assertEqual(E.user_agent("2026.12.22"), "ED-Outrider/2026.12.22")
+        self.assertRegex(E.user_agent("2026.12.22"), r"^[A-Za-z][0-9A-Za-z._-]{1,39}/[0-9A-Za-z.+_-]{1,32}( .*)?$")
+
+    def test_eddn_marks(self):
+        env = lambda msg: json.dumps({"$schemaRef": "x", "header": {}, "message": msg})
+        scan = E.mark("journal/1", env({"timestamp": "t1", "event": "Scan", "StarSystem": "Sys A", "SystemAddress": 77,
+                                         "BodyName": "Sys A 1", "Materials": []}))
+        self.assertEqual(scan, {"event": "Scan", "timestamp": "t1", "StarSystem": "Sys A", "SystemAddress": 77})
+        market = E.mark("commodity/3", env({"timestamp": "t2", "systemName": "Sys A", "stationName": "P", "marketId": 5,
+                                             "commodities": []}))
+        self.assertEqual(market, {"event": "Market", "timestamp": "t2", "StarSystem": "Sys A", "MarketID": 5})
+        fss = E.mark("fssdiscoveryscan/1", env({"timestamp": "t3", "event": "FSSDiscoveryScan", "SystemName": "Sys A",
+                                                 "SystemAddress": 77, "BodyCount": 9}))
+        self.assertEqual(fss, {"event": "FSSDiscoveryScan", "timestamp": "t3", "SystemName": "Sys A", "SystemAddress": 77})
+        self.assertIsNone(E.mark("journal/1", env({"event": "Scan"})))   # no time: nothing to match
+        self.assertIsNone(E.mark("journal/1", "not json"))
+
+    def test_stepping_back(self):
+        st = lambda *p: {"programs": list(p)}
+        edmc = {"app": "eddb2-edmc", "name": "EDMC plugin", "connected": True}
+        self.assertEqual(E.yield_to(st(edmc)), "EDDB2's EDMC plugin")
+        self.assertEqual(E.yield_to(st(dict(edmc, app="eddb2-edd"))), "EDDB2's EDDiscovery plugin")
+        # only reported in the last 30 days: closed long ago, maybe
+        self.assertIsNone(E.yield_to(st(dict(edmc, connected=False, last_report_at="2026-12-21T00:00:00Z"))))
+        # never "anyone else": another program (Outrider itself, a stranger) is not stepped back for
+        self.assertIsNone(E.yield_to(st(dict(edmc, app="ED-Outrider"), dict(edmc, app="SomeTool"))))
+        self.assertIsNone(E.yield_to(None))
+
+    def test_live_events(self):
+        sse, got = E.SSE(), []
+        for line in [b": keep-alive\n", b"event: hello\n", b"data: {}\n", b"\n", b"event: copy\n",
+                     b'data: {"id": "c1",\n', b'data: "text": "Shinrarta Dezhra"}\n', b"\n", b"\n",
+                     b"event: ping\n", b"\n", b"event: flight-plan\n", b"data: not json\n", b"\n"]:
+            ev = sse.feed(line)
+            if ev:
+                got.append(ev)
+        self.assertEqual(got, [("hello", {}), ("copy", {"id": "c1", "text": "Shinrarta Dezhra"}), ("ping", {}),
+                               ("flight-plan", {})])
+
+    def test_what_may_be_copied(self):
+        for ok in ("Shinrarta Dezhra", "Col 285 Sector AB-C d1-23", "Jameson Memorial", "HIP 12345", "Ohm's Law (FC)"):
+            self.assertTrue(E.copy_ok(ok), ok)
+        for bad in ("", " Sol", "a\nb", "https://evil.example/x", "www.example.com", "-rf", "+1", "x" * 101,
+                    "rm -rf /; echo $HOME", "<script>", None, 5):
+            self.assertFalse(E.copy_ok(bad), bad)
+
+    def test_plan_as_trade_stops(self):
+        rows = E.plan_rows(plan(), {77: (1, 2, 3), 88: (4, 5, 6)})
+        self.assertEqual([r["system"] for r in rows], ["Sys A", "Sys B", "Sys C"])
+        self.assertEqual([r["station"] for r in rows], ["Alpha Port", "Beta Hub", "Gamma Dock"])
+        self.assertEqual((rows[0]["x"], rows[2]["x"]), (1, None))     # unknown coordinates stay unknown
+        self.assertEqual(rows[0]["buy"], [{"name": "Gold", "amount": 100, "price": 40_000, "supply": None, "sell_price": 55_000}])
+        self.assertEqual(rows[1]["sell"], [{"name": "Gold", "amount": 100, "price": 55_000, "demand": None}])
+        self.assertEqual([r["profit"] for r in rows], [0, 1_500_000, 1_500_000])   # units x (sell - the buy before)
+        self.assertEqual(rows[-1]["cumulative"], 3_000_000)
+        self.assertEqual((rows[0]["distance"], rows[1]["distance"], rows[1]["ls"]), (None, 14.25, 812))
+        self.assertEqual(set(rows[0]), {"system", "id64", "x", "y", "z", "jumps", "bodies", "station", "market_id", "ls",
+                                        "updated", "distance", "sell", "buy", "profit", "cumulative"})   # trade_rows' shape
+        self.assertEqual(E.plan_rows(dict(plan(), stops=plan()["stops"][:1]), {}), [])   # one stop is no route
+        self.assertEqual(E.plan_words(plan()), "3 stops, about 3,000,000 cr")
+
+    def test_plan_progress_is_not_a_new_plan(self):
+        p = plan()
+        moved = plan(next_stop=1, docked_at_stop=1)
+        moved["stops"][0] = dict(moved["stops"][0], reached_at="2026-12-22T10:05:00Z")
+        self.assertEqual(E.plan_fingerprint(p), E.plan_fingerprint(moved))
+        other = plan()
+        other["stops"][1] = dict(other["stops"][1], station_name="Elsewhere")
+        self.assertNotEqual(E.plan_fingerprint(p), E.plan_fingerprint(other))
+
+    def test_what_a_plan_does_to_the_slot(self):
+        p, fp = plan(), E.plan_fingerprint(plan())
+        self.assertEqual(E.plan_decision(p, None), "load")                                         # nothing there
+        self.assertEqual(E.plan_decision(p, {"kind": "trade", "source": "eddb2", "plan": "old"}), "load")   # an older one
+        self.assertEqual(E.plan_decision(p, {"kind": "exo", "done": True}), "load")               # a finished route
+        self.assertEqual(E.plan_decision(p, {"kind": "exo"}), "offer")                            # yours: you choose
+        self.assertEqual(E.plan_decision(p, {"kind": None, "busy": True}), "offer")               # a plot under way
+        self.assertEqual(E.plan_decision(p, {"kind": "trade", "source": "eddb2", "plan": "p-1", "fp": fp}), "same")
+        self.assertEqual(E.plan_decision(p, {"kind": "trade", "source": "eddb2", "plan": "p-1", "fp": "x"}), "reload")
+        self.assertEqual(E.plan_decision(dict(p, status="stopped"), None), "ignore")
+        self.assertEqual(E.plan_decision(dict(p, stops=[]), None), "ignore")
+
+
+class Resp:
+    def __init__(self, status=200, body=None, headers=None):
+        self.status, self.body, self.headers = status, body, headers or {}
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    async def json(self, content_type=None):
+        if self.body is None:
+            raise ValueError("no JSON")
+        return self.body
+
+    async def read(self):
+        return b""
+
+
+class Session:
+    """A fake aiohttp session: answers by (method, path) from `answers` (a Resp, or a list taken in turn), records
+    every call."""
+
+    def __init__(self, answers):
+        self.answers, self.calls = answers, []
+
+    def _go(self, method, url, **kw):
+        path = url[len(E.BASE_URL):]
+        self.calls.append((method, path, kw))
+        a = self.answers.get((method, path))
+        if isinstance(a, list):
+            a = a.pop(0)
+        return a or Resp(404)
+
+    def post(self, url, **kw):
+        return self._go("POST", url, **kw)
+
+    def get(self, url, **kw):
+        return self._go("GET", url, **kw)
+
+
+class Server(unittest.TestCase):
+    """The server's side: the switch, the key (never served), the sender, the marks, stepping back, the flight plans."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        p = unittest.mock.patch.object(ed_outrider, "LIVE_DIRS", [self.dir])
+        p.start()
+        self.addCleanup(p.stop)
+        self.db = ed_outrider.open_db(":memory:")
+        self.addCleanup(self.db.close)
+        self.j = ed_outrider.Journals(self.db)
+        self.state = ed_outrider.State(self.db, self.j, types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+        self.state.game_pc = False
+        self.state.config_path = os.path.join(self.dir, "ed_outrider.toml")
+        self.path = os.path.join(self.dir, "Journal.2026-12-22T100000.01.log")
+        quiet = unittest.mock.patch("sys.stdout")
+        quiet.start()
+        self.addCleanup(quiet.stop)
+
+    def write(self, *events):
+        with open(self.path, "a", encoding="utf-8") as f:
+            for e in events:
+                f.write(json.dumps(e) + "\n")
+
+    def rows(self):
+        return [dict(r) for r in self.db.execute("SELECT * FROM upload_queue WHERE service='eddb2' ORDER BY id")]
+
+    def stamp(self, ago):
+        return iso_ts(time.time() - ago)
+
+    def live_login(self):
+        self.write(*login(self.stamp(120)))
+        self.j.scan_dir(self.dir, commit_each=True, upload="catchup")
+
+    def play(self, *events):
+        self.write(*events)
+        self.j.scan_dir(self.dir, upload="live")
+        self.db.commit()
+
+    def test_live_lines_are_queued(self):
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.play(jump(self.stamp(60)), loadout(self.stamp(59)), {"timestamp": self.stamp(58), "event": "Scan"})
+        rows = self.rows()
+        self.assertEqual([r["schema"] for r in rows], ["FSDJump", "Loadout"])
+        self.assertEqual(json.loads(rows[0]["message"])["StarSystem"], "Sys A")
+        self.assertEqual(rows[0]["next_try"], 0)                     # a position goes at once
+        self.assertGreater(rows[1]["next_try"], 0)                   # the ship waits a moment for company
+        self.assertNotIn("ShipName", json.loads(rows[1]["message"]))
+        self.assertEqual(rows[0]["cmdr"], "Briadin")
+        # a switch off: its kind is not queued
+        self.state.set_eddb2({"options": {"location": False}})
+        self.play(jump(self.stamp(30), "Sys B", 88))
+        self.assertEqual(len(self.rows()), 2)
+        with open(self.state.config_path, encoding="utf-8") as f:
+            self.assertRegex(f.read(), r"\[eddb2\][^\[]*\nlocation = false")   # written into the config file
+
+    def test_off_queues_nothing(self):
+        self.live_login()
+        self.play(jump(self.stamp(60)))
+        self.assertEqual(self.rows(), [])
+
+    def test_key_never_served_and_the_sender(self):
+        out, status = self.state.set_eddb2({"api_key": "short"})
+        self.assertEqual(status, 400)
+        out, status = self.state.set_eddb2({"api_key": KEY})
+        self.assertEqual((status, out["hint"]), (200, "eddb…cdef (26 characters)"))
+        self.assertNotIn(KEY, json.dumps(self.state.uploads_summary()))   # the page never gets the key
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.play(jump(self.stamp(60)))
+        rows = U.due(self.db, "eddb2", time.time())
+        self.state.upload_session = s = Session({("POST", E.EVENTS_PATH): Resp(200, {"ok": True, "stored": 1})})
+        got = asyncio.run(self.state.eddb2_send(rows))
+        self.assertEqual([x[1] for x in got], ["sent"])
+        method, path, kw = s.calls[0]
+        self.assertEqual(kw["headers"]["Authorization"], f"Bearer {KEY}")
+        self.assertEqual((kw["headers"]["X-Eddb2-EDDN"], kw["headers"]["X-Eddb2-Copy"]), ("0", "0"))
+        cid = kw["json"]["cmdr_id"]
+        self.assertTrue(E.cmdr_id_ok(cid))
+        self.assertNotIn("cmdr", kw["json"])                          # the name only when shared
+        self.assertEqual(kw["json"]["events"][0]["event"], "FSDJump")
+        self.assertEqual(self.state.eddb2_account()["ids"], {"Briadin": cid})   # kept: the same id next time
+        self.assertEqual(asyncio.run(self.state.eddb2_send(rows)) and s.calls[1][2]["json"]["cmdr_id"], cid)
+        # EDDB2's refusals
+        for status, state in ((400, "dropped"), (401, "held"), (429, "queued")):
+            self.state.upload_session = Session({("POST", E.EVENTS_PATH): Resp(status, {"error": "no"}, {"Retry-After": "7"})})
+            got = asyncio.run(self.state.eddb2_send(rows))[0]
+            self.assertEqual(got[1], state, status)
+            if status == 429:
+                self.assertEqual(got[3], 7)                           # its Retry-After
+        self.state.upload_session = Session({("POST", E.EVENTS_PATH): Resp(503)})
+        with self.assertRaises(ed_outrider.outrider.health.HttpError):   # the loop's backoff
+            asyncio.run(self.state.eddb2_send(rows))
+        self.state.upload_session = Session({("POST", E.EVENTS_PATH): Resp(426, {"error": "update"})})
+        got = asyncio.run(self.state.eddb2_send(rows))[0]
+        self.assertEqual(got[1], "held")
+        self.assertIs(self.state.eddb2["supported"], False)          # everything stops until the check says otherwise
+        self.assertIn("update Outrider", self.state.uploads_summary()["eddb2"]["held"])
+
+    def test_no_key_holds_the_commander_playing(self):
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.play(jump(self.stamp(60)))
+        rows = U.due(self.db, "eddb2", time.time())
+        self.j.commander = {"name": "Briadin"}
+        self.assertEqual(asyncio.run(self.state.eddb2_send(rows))[0][1], "held")
+        self.j.commander = {"name": "Alt"}
+        self.assertEqual(asyncio.run(self.state.eddb2_send(rows))[0][1], "dropped")
+
+    def test_shared_name(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.set_eddb2({"options": {"name": True, "eddn": True}})
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.play(loadout(self.stamp(60)))
+        rows = U.due(self.db, "eddb2", time.time() + 10)
+        self.state.upload_session = s = Session({("POST", E.EVENTS_PATH): Resp(200, {"ok": True})})
+        asyncio.run(self.state.eddb2_send(rows))
+        kw = s.calls[0][2]
+        self.assertEqual(kw["json"]["cmdr"], "Briadin")
+        self.assertEqual(kw["json"]["events"][0]["ShipName"], "Wanderer")
+        self.assertEqual(kw["headers"]["X-Eddb2-EDDN"], "1")
+
+    def test_commander_ids(self):
+        out, status = self.state.set_eddb2({"commander": "Briadin", "cmdr_id": "0123456789ABCDEF"})
+        self.assertEqual(status, 200)                                 # typed in capitals: taken as EDDB2 writes it
+        self.assertEqual(self.state.eddb2_account()["ids"]["Briadin"], "0123456789abcdef")
+        self.assertEqual(self.state.set_eddb2({"commander": "Briadin", "cmdr_id": "nope"})[1], 400)
+        self.assertEqual(self.state.set_eddb2({"options": {"bogus": True}})[1], 400)
+        self.assertEqual(self.state.set_eddb2({"options": {"copy": "yes"}})[1], 400)
+        self.assertNotIn("eddb2_account", ed_outrider.RESET_JOURNAL_DATA)   # live-only: a re-read keeps them
+
+    def test_eddn_marks(self):
+        """What Outrider really sent to EDDN goes to EDDB2 as a mark (the switch on), nothing that was refused."""
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.state.set_eddb2({"options": {"eddn": True}})
+        sess = types.SimpleNamespace(cmdr="Briadin", gameversion="4.5.0.0", gamebuild="r1")
+        msg = {"$schemaRef": "https://eddn.edcd.io/schemas/journal/1", "header": {},
+               "message": {"timestamp": self.stamp(10), "event": "Scan", "StarSystem": "Sys A", "SystemAddress": 77}}
+        U.enqueue(self.db, "eddn", "journal", "Journal.x.log:5", msg["message"]["timestamp"], sess, msg)
+        row = U.due(self.db, "eddn", time.time())
+
+        class R(Resp):
+            async def text(self):
+                return "OK"
+        for status in (400, 200):
+            self.state.upload_session = types.SimpleNamespace(post=lambda *a, status=status, **k: R(status))
+            asyncio.run(self.state.eddn_send(row))
+        marks = self.rows()
+        self.assertEqual(len(marks), 1)                               # the refused send made none
+        self.assertEqual(json.loads(marks[0]["message"]), {"event": "Scan", "timestamp": msg["message"]["timestamp"],
+                                                           "StarSystem": "Sys A", "SystemAddress": 77})
+        self.assertEqual(marks[0]["cmdr"], "Briadin")
+        self.state.set_eddb2({"options": {"eddn": False}})            # off: none
+        asyncio.run(self.state.eddn_send(row))
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_stepping_back_for_its_own_plugin(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.j.status_json = {"live": True}
+        edmc = {"programs": [{"app": "eddb2-edmc", "name": "EDMC", "connected": True}]}
+        self.state.upload_session = Session({("GET", E.STATUS_PATH): [Resp(200, edmc), Resp(200, {"programs": []})]})
+        asyncio.run(self.state.eddb2_status(KEY))
+        self.assertFalse(self.state.upload_on("eddb2"))
+        self.assertIn("EDDB2's EDMC plugin is connected", self.state.uploads_summary()["eddb2"]["held"])
+        self.play(jump(self.stamp(30)))
+        self.assertEqual(self.rows(), [])                             # its stretch is the plugin's: nothing queued
+        self.assertFalse(self.state.eddb2_live_wanted())              # and the live link closed
+        asyncio.run(self.state.eddb2_status(KEY))                     # the plugin gone: Outrider reports again
+        self.assertTrue(self.state.upload_on("eddb2"))
+        self.assertEqual([r["schema"] for r in self.rows()], ["Location"])   # where you are now, at once
+        self.assertEqual(json.loads(self.rows()[0]["message"])["StarSystem"], "Sys A")
+
+    def test_the_version_check(self):
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        self.state.upload_session = Session({("GET", E.CHECK_PATH): [
+            Resp(200, {"supported": False, "app": "ED-Outrider", "version": "1", "minimum": "2", "latest": "3", "url": ""}),
+            Resp(200, {"supported": True})]})
+        self.assertIs(asyncio.run(self.state.eddb2_check()), False)
+        self.assertFalse(self.state.upload_on("eddb2"))
+        self.assertIn("update Outrider (to 3 or later)", self.state.uploads_summary()["eddb2"]["held"])
+        self.assertFalse(self.state.eddb2_live_wanted())
+        self.assertIs(asyncio.run(self.state.eddb2_check()), True)    # taken again: the hold goes
+        self.assertTrue(self.state.upload_on("eddb2"))
+        self.assertNotIn("Authorization", self.state.upload_session.calls[0][2].get("headers") or {})   # no key sent
+
+    def slot(self):
+        rc = ed_outrider.meta_get(self.db, "riches") or {}
+        return rc, [r.get("station") for r in self.j.riches_route(rc)] if rc else []
+
+    def test_flight_plans(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        active = ("GET", E.PLAN_PATH.format(id="active"))
+        self.state.upload_session = Session({active: Resp(200, {"plan": plan()}, {"ETag": '"v1"'})})
+        self.assertEqual(asyncio.run(self.state.eddb2_plan_sync(KEY)), "load")
+        rc, stations = self.slot()
+        self.assertEqual((rc["kind"], rc["eddb2"]["plan"], rc["options"]["source"]), ("trade", "p-1", "eddb2"))
+        self.assertEqual(stations, ["Alpha Port", "Beta Hub", "Gamma Dock"])
+        self.assertEqual(self.state.uploads_summary()["eddb2"]["plan"], "p-1")
+        # the same plan again (its progress moved on the site): left as it is, Outrider's own progress kept
+        self.state.upload_session = s = Session({active: Resp(200, {"plan": plan(next_stop=1)})})
+        self.state.eddb2["etag"] = '"v1"'
+        self.assertEqual(asyncio.run(self.state.eddb2_plan_sync(KEY)), "same")
+        self.assertEqual(s.calls[0][2]["headers"]["If-None-Match"], '"v1"')
+        self.assertEqual(self.slot()[0]["id"], rc["id"])
+        # stopped on the site: the route goes
+        self.state.upload_session = Session({active: Resp(200, {"plan": None}),
+                                             ("GET", E.PLAN_PATH.format(id="p-1")): Resp(200, {"plan": plan(status="stopped")})})
+        self.assertEqual(asyncio.run(self.state.eddb2_plan_sync(KEY)), "cleared")
+        self.assertEqual(self.slot(), ({}, []))
+
+    def test_a_plan_done_on_the_site_stays(self):
+        self.state.set_eddb2({"api_key": KEY})
+        asyncio.run(self.state.eddb2_take_plan(plan(), KEY))
+        self.state.upload_session = Session({("GET", E.PLAN_PATH.format(id="p-1")): Resp(200, {"plan": plan(status="done")})})
+        self.assertEqual(asyncio.run(self.state.eddb2_take_plan(None, KEY)), "none")
+        self.assertEqual(self.slot()[0]["eddb2"]["plan"], "p-1")
+
+    def test_a_plan_offered_while_your_route_is_there(self):
+        self.state.riches_store([{"system": "Sys X", "id64": 5, "x": 0, "y": 0, "z": 0, "jumps": 1, "bodies": []}] * 2,
+                                {"kind": "exo", "options": {}})
+        got = asyncio.run(self.state.eddb2_take_plan(plan(), KEY))
+        self.assertEqual(got, "offer")
+        self.assertEqual(self.slot()[0]["kind"], "exo")                # yours stays until you choose
+        notice = [n for n in self.state.notices.active() if n["key"] == "eddb2_plan"]
+        self.assertEqual(notice[0]["action"], "eddb2:load")
+        self.assertEqual(self.state.uploads_summary()["eddb2"]["offer"]["words"], "3 stops, about 3,000,000 cr")
+        out, status = asyncio.run(self.state.eddb2_load_offer())
+        self.assertEqual(status, 200)
+        self.assertEqual(self.slot()[0]["kind"], "trade")
+        self.assertFalse([n for n in self.state.notices.active() if n["key"] == "eddb2_plan"])
+        self.assertEqual(asyncio.run(self.state.eddb2_load_offer())[1], 404)   # nothing waits now
+
+    def test_a_trade_on_a_loaded_plan_counts(self):
+        """Outrider's own tracker follows the plan: the market and the tonnes, as a Spansh trade route."""
+        asyncio.run(self.state.eddb2_take_plan(plan(), KEY))
+        rc = ed_outrider.meta_get(self.db, "riches")
+        rc["at"] = 0
+        ed_outrider.meta_set(self.db, "riches", rc)
+        self.j.trade_progress({"event": "MarketBuy", "MarketID": 1001, "Type": "gold", "Type_Localised": "Gold", "Count": 100},
+                              "2999-01-01T00:00:00Z")
+        self.assertEqual(ed_outrider.meta_get(self.db, "riches")["trade"]["0"]["bought"], {"Gold": 100})
+
+    def test_endpoints(self):
+        from aiohttp.test_utils import TestClient, TestServer
+
+        async def go():
+            async with TestClient(TestServer(ed_outrider.make_app(self.state))) as c:
+                out = [(await c.post("/api/uploads/eddb2", json={"api_key": KEY})).status,
+                       (await c.post("/api/uploads/eddb2", json={"api_key": "x y"})).status,
+                       (await c.post("/api/uploads/eddb2", json={"options": {"copy": True}})).status,
+                       (await c.post("/api/uploads/eddb2", json={"what": 1})).status,
+                       (await c.post("/api/uploads/eddb2/plan", json={})).status]
+                j = await (await c.post("/api/uploads", json={"service": "eddb2", "on": True})).json()
+                return out, j
+        out, j = asyncio.run(go())
+        self.assertEqual(out, [200, 400, 200, 400, 404])
+        self.assertTrue(j["eddb2"]["wanted"])
+        self.assertTrue(j["eddb2"]["options"]["copy"])
+        self.assertNotIn(KEY, json.dumps(j))
+        with open(self.state.config_path, encoding="utf-8") as f:
+            text = f.read()
+        self.assertRegex(text, r"\[eddb2\][^\[]*\nenabled = true")
+        self.assertRegex(text, r"\[eddb2\][^\[]*\ncopy = true")
+
+    def test_key_check_reads_only(self):
+        self.state.upload_session = Session({("GET", E.STATUS_PATH): Resp(200, {"programs": [
+            {"app": "eddb2-edmc", "name": "EDMC plugin", "connected": False}]})})
+        out, status = asyncio.run(self.state.eddb2_key_check(KEY))
+        self.assertEqual((status, out["ok"]), (200, True))
+        self.assertIn("EDMC plugin", out["text"])
+        self.assertEqual(asyncio.run(self.state.eddb2_key_check(KEY))[1], 429)   # one every KEY_CHECK_S
+        self.assertEqual(self.state.upload_session.calls[0][0], "GET")
+
+
+class Live(unittest.TestCase):
+    """The live link against a local server speaking EDDB2's events: a copy lands on the (fake) clipboard and is
+    answered, a flight-plan event asks for the plan, a refused copy is answered too."""
+
+    def test_the_live_link(self):
+        from aiohttp import ClientSession, web
+        db = ed_outrider.open_db(":memory:")
+        self.addCleanup(db.close)
+        j = ed_outrider.Journals(db)
+        st = ed_outrider.State(db, j, types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+        st.game_pc = True
+        copied, heard = [], {}
+
+        class Clip:
+            tool = "fake"
+
+            def copy(self, text, force=False):
+                copied.append((text, force))
+                return True
+        st.clipboard = Clip()
+        st.upload_cfg["eddb2"].update(enabled=True, copy=True)
+        ed_outrider.meta_set(db, "eddb2_account", {"key": KEY, "ids": {}})
+        st.eddb2["supported"] = True
+        answers = []
+
+        async def live(request):
+            heard.update(request.headers)
+            r = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+            await r.prepare(request)
+            for chunk in (b"event: hello\ndata: {}\n\n", b'event: copy\ndata: {"id": "c1", "text": "Shinrarta Dezhra"}\n\n',
+                          b'event: copy\ndata: {"id": "c2", "text": "https://evil.example"}\n\n',
+                          b'event: flight-plan\ndata: {"id": "p-1"}\n\n'):
+                await r.write(chunk)
+                await asyncio.sleep(0.05)
+            return r
+
+        async def copied_view(request):
+            answers.append(await request.json())
+            return web.json_response({"ok": True})
+
+        async def go():
+            app = web.Application()
+            app.router.add_get(E.LIVE_PATH, live)
+            app.router.add_post(E.COPIED_PATH, copied_view)
+            runner = web.AppRunner(app)
+            await runner.setup()
+            site = web.TCPSite(runner, "127.0.0.1", 0)
+            await site.start()
+            port = site._server.sockets[0].getsockname()[1]
+            st.eddb2_wake = asyncio.Event()
+            with unittest.mock.patch.object(E, "BASE_URL", f"http://127.0.0.1:{port}"), unittest.mock.patch("sys.stdout"):
+                async with ClientSession() as s:
+                    st.upload_session = s
+                    status = await st.eddb2_live_once(st.eddb2["live_gen"])
+            await runner.cleanup()
+            return status
+        self.assertEqual(asyncio.run(go()), 200)
+        self.assertEqual(heard.get("Authorization"), f"Bearer {KEY}")
+        self.assertEqual((heard.get("X-Eddb2-Clipboard"), heard.get("Accept-Encoding")), ("1", "identity"))
+        self.assertEqual(copied, [("Shinrarta Dezhra", True)])         # the link never reached the clipboard
+        self.assertEqual(answers, [{"id": "c1", "ok": True}, {"id": "c2", "ok": False}])
+        self.assertTrue(st.eddb2.get("plan_due"))                      # the plan is fetched next
+        self.assertEqual(st.eddb2["last_copy"]["text"], "Shinrarta Dezhra")
+
+    def test_copies_off_or_no_clipboard(self):
+        db = ed_outrider.open_db(":memory:")
+        self.addCleanup(db.close)
+        st = ed_outrider.State(db, ed_outrider.Journals(db), types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+        st.game_pc = True
+        st.clipboard = types.SimpleNamespace(tool="fake")
+        self.assertFalse(st.eddb2_can_copy())                          # the switch is off by default
+        st.upload_cfg["eddb2"]["copy"] = True
+        self.assertTrue(st.eddb2_can_copy())
+        st.game_pc = False                                             # a server away from the game PC: never
+        self.assertFalse(st.eddb2_can_copy())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8201,7 +8201,7 @@ function logUnsentShow() {
 // the Log's upload marks (S68): each service's worst state for the line, the reason in its hover
 const UP_MARK = {sent: "✓", dry: "◌", queued: "⏳", held: "⏸", dropped: "✗"};
 const UP_WORD = {sent: "sent", dry: "dry run", queued: "waiting", held: "on hold", dropped: "not taken"};
-const UP_LABEL = {eddn: "EDDN", edsm: "EDSM", inara: "Inara"};
+const UP_LABEL = {eddn: "EDDN", edsm: "EDSM", inara: "Inara", eddb2: "EDDB2"};
 function logMarksHtml(up) {
   if (!Array.isArray(up) || !up.length) return "";
   return ` <span class="upm">` + up.map(m => {
@@ -11594,15 +11594,17 @@ function tradeHeadHtml(d) {
   const where = rt.at != null ? `you are at stop ${rt.at} of ${rt.count - 1}` : rt.off_route ? "off the route" : `not on the route yet`;
   const nx = rt.next != null ? sy.find(s => s.i === rt.next) : null;
   const live = data && data.survey && data.survey.id === rt.id ? data.survey : null;   // S11: the live line's check
-  return `<div class="hwyttl">Trade route from ${esc((sy[0] && sy[0].i === 0 ? sy[0].station : o.station) || rt.from)} <span class="unk">${esc(rt.from)}</span></div>` +
-    `<div class="hwystats">${where} · ${rt.count - 1} hop${rt.count === 2 ? "" : "s"} · <b>≈${credits((last && last.cumulative) || 0)} cr</b> profit in all (Spansh's prices)</div>` +
+  const eddb2 = o.source === "eddb2";   // a flight plan made on EDDB2 (Settings → Uploads), followed here
+  return `<div class="hwyttl">${eddb2 ? "EDDB2 flight plan" : "Trade route"} from ${esc((sy[0] && sy[0].i === 0 ? sy[0].station : o.station) || rt.from)} <span class="unk">${esc(rt.from)}</span></div>` +
+    `<div class="hwystats">${where} · ${rt.count - 1} hop${rt.count === 2 ? "" : "s"} · <b>≈${credits((last && last.cumulative) || 0)} cr</b> profit in all (${eddb2 ? "EDDB2's" : "Spansh's"} prices)</div>` +
     (rt.done_ts ? `<div class="hwystate hwydone">Trade route complete.</div>`
       : nx ? `<div class="hwystate">Next: <b>${esc(nx.station || "")}</b>, <b class="copy" data-name="${esc(nx.system)}" title="click to copy">${esc(nx.system)}</b>` +
              `${live && live.target_check ? ` · ${targetCheckHtml(live.target_check)}` : ""}` +
              `${nx.sell.length ? ` · sell ${esc(nx.sell.map(c => c.name).join(", "))}` : ""}</div>` : "") +
-    `<div class="unk hwyhow">${o.max_cargo != null ? `${o.max_cargo} t hold · ` : ""}${o.capital != null ? `${credits(o.capital)} cr capital · ` : ""}` +
+    (eddb2 ? `<div class="unk hwyhow">planned on EDDB2${rt.created_ts ? ` · loaded ${esc(when(rt.created_ts))}` : ""}: a new plan there replaces it, stopping it there clears it</div>`
+      : `<div class="unk hwyhow">${o.max_cargo != null ? `${o.max_cargo} t hold · ` : ""}${o.capital != null ? `${credits(o.capital)} cr capital · ` : ""}` +
     `hops up to ${o.max_hop_distance ?? "?"} ly · stations within ${(o.max_system_distance ?? 0).toLocaleString()} ls · data under ${o.max_price_age_days ?? "?"} d` +
-    `${rt.created_ts ? ` · plotted ${esc(when(rt.created_ts))}` : ""}</div>`;
+    `${rt.created_ts ? ` · plotted ${esc(when(rt.created_ts))}` : ""}</div>`);
 }
 // part traded so far shows "60 of 100 t" (a commodity is ticked once its planned tonnes are traded)
 function tradeGoods(c, verb) {
@@ -15942,7 +15944,8 @@ function renderCmdr() {
 // ---- Settings → Uploads (EDDN, EDSM, Inara): the switches, what each has sent, why it is held, the accounts ----
 const UPLOAD_NAMES = {eddn: ["EDDN", "the data network Spansh, EDSM, Inara and others read: systems, scans, signals, markets, as they happen"],
                       edsm: ["EDSM", "your flight log and scans, to your EDSM account (in batches: each jump, docking)"],
-                      inara: ["Inara", "your commander profile: travel, ranks, credits, ships, inventory, missions (in batches: each jump, docking)"]};
+                      inara: ["Inara", "your commander profile: travel, ranks, credits, ships, inventory, missions (in batches: each jump, docking)"],
+                      eddb2: ["EDDB2", "where you are, your ship and the route you plot, to your own EDDB2 account (private to it: its trade tools and flight plans); its flight plan as your trade route"]};
 const UPLOAD_SERVICES = Object.keys(UPLOAD_NAMES);
 let uploadsDrawn = "";
 // the Uploads section's last message (a refusal, a saved key, "could not reach Outrider"): part of what is drawn, so the
@@ -16123,6 +16126,48 @@ function importHtml(u) {
   if (IM.note) out.push(`<div class="hint bad">${esc(IM.note)}</div>`);
   return `<details class="bfill imlog"${IM.open ? " open" : ""}><summary>Import your EDSM flight log from before your journals</summary>${out.join("")}</details>`;
 }
+// EDDB2 (eddb2.io): one API key for the account, an ID per in-game commander, what it is sent and what comes back, the
+// live link (or why Outrider stepped back) and the flight plan offered or loaded. Never the key: its ends only
+const EDDB2_OPTS = [
+  ["location", "Location", "the system, and the station while docked: its trade tools, and flight plans moving on"],
+  ["ship", "Ship", "your ship's outfit (Loadout): cargo, jump range and landing pad for its trade tools"],
+  ["route", "Plotted route", "the systems of the route you plot in the galaxy map"],
+  ["name", "Names", "your commander's and ships' names (otherwise EDDB2 gets only a random ID)"],
+  ["eddn", "Find my EDDN messages", "the event, time and place of what Outrider sends to EDDN, so EDDB2 can show you yours"],
+  ["copy", "Copies from EDDB2", "its copy buttons put names on this PC's clipboard (switch that on in your EDDB2 account too)"],
+  ["plans", "Flight plans", "the flight plan you make on EDDB2 becomes your trade route here"]];
+function eddb2LiveHtml(x) {
+  if (!x.wanted || !x.key_set) return "";
+  const l = x.live || {};
+  if (x.yield_to) return "";   // stepped back: the switch's line says why
+  const words = l.state === "connected" ? `<span class="ok">live link open</span>${l.since ? ` since ${upTime(l.since)}` : ""}: EDDB2 shows Outrider connected`
+    : l.state === "connecting" ? "live link: connecting…" : l.state === "error" ? `<span class="warnc">live link: ${esc(l.error || "failed")}</span> (trying again)`
+    : x.supported === false ? "" : "live link: not open yet";
+  return words ? `<div class="hint">${words}</div>` : "";
+}
+function eddb2Html(u) {
+  const x = u.eddb2 || {}, o = x.options || {};
+  const off = !!u.simulate;
+  const opts = EDDB2_OPTS.map(([k, label, what]) => {
+    const why = k === "eddn" && !x.eddn_sending ? " (only what Outrider itself sends: EDDN is not sending from here)"
+      : k === "copy" && !x.copy_available ? " (this Outrider has no clipboard: the game PC only)" : "";
+    return `<label class="mod eddb2opt"><input type="checkbox" data-eddb2opt="${k}"${o[k] ? " checked" : ""}${off ? " disabled" : ""}> ${label} <span class="hint">${esc(what + why)}</span></label>`;
+  }).join("");
+  const ids = (x.ids || []).map(a => `<div class="eddb2id" data-cmdr="${esc(a.commander)}"><b>${esc(a.commander)}</b> commander ID ` +
+    `<input type="text" class="eddb2Id" value="${esc(a.id || "")}" placeholder="made at the first report" maxlength="16" size="18" spellcheck="false" autocomplete="off">` +
+    ` <button type="button" class="try eddb2IdSave">Save</button></div>`).join("");
+  const plan = x.offer ? `<div class="uprow">Flight plan ready on EDDB2: ${esc(x.offer.words)} <button type="button" class="try" data-eddb2plan="load" title="it replaces the route you have now">Load as my trade route</button></div>`
+    : x.plan ? `<div class="hint">EDDB2's flight plan is your trade route (Plot Route)</div>` : "";
+  const copy = x.last_copy ? `<div class="hint">Last copy from EDDB2: <b>${esc(x.last_copy.text)}</b> ${upTime(x.last_copy.at)}</div>` : "";
+  return `<div class="eddb2acc" data-cmdr=""><b>EDDB2 account</b> API key <input type="password" class="eddb2Key" autocomplete="new-password" placeholder="${x.key_set ? "set (type to change)" : "API key"}" size="22">` +
+    ` <button type="button" class="try eddb2Save">Save</button>` +
+    ` <button type="button" class="try" data-kcheck="eddb2" title="ask EDDB2 whether it accepts this key (the typed key, else the stored one): nothing is uploaded">Check</button>` +
+    `${x.key_set ? ` <a href="#" class="eddb2Remove">remove</a>` : ""}` +
+    (x.hint ? `<div class="hint">stored key: <code title="its first and last four characters: compare them with your key on eddb2.io">${esc(x.hint)}</code></div>` : "") +
+    keyCheckHtml("eddb2", "") + `</div>` + eddb2LiveHtml(x) + plan + copy + `<div class="eddb2opts">${opts}</div>` +
+    `<div class="hint">Commander IDs: EDDB2 knows your commanders by these, not by name. If you also use EDDB2's plugin in EDMC, type the ID it shows here (or this one there), so EDDB2 sees one commander.</div>` +
+    (ids || `<div class="unk">no commander seen yet</div>`);
+}
 function uploadsHtml(u) {
   if (!u) return `<div class="unk">not known yet</div>`;
   const row = s => {
@@ -16171,7 +16216,10 @@ function uploadsHtml(u) {
     (acc || `<div class="unk">no commander seen yet</div>`) + backfillHtml(u) + importHtml(u)) + block("inara", row("inara") +
     `<div class="hint">Inara API keys, per in-game commander (yours is at <a href="https://inara.cz/elite/cmdr-settings-api/" target="_blank" rel="noopener">inara.cz → Settings → API key</a>; it stays on this Outrider). ` +
     `Switch Inara off in EDMC, EDDI or EDDiscovery first: two apps sending can get the key revoked (Outrider sees only EDMC's setting).</div>` +
-    (inacc || `<div class="unk">no commander seen yet</div>`)) + `<div class="hint" id="uploadsMsg">${esc(uploadsNote)}</div>` +
+    (inacc || `<div class="unk">no commander seen yet</div>`)) + block("eddb2", row("eddb2") +
+    `<div class="hint">Your key is at <a href="https://eddb2.io/account" target="_blank" rel="noopener">eddb2.io → Account → API keys</a>; it stays on this Outrider. ` +
+    `What EDDB2 gets stays with your account: nobody else sees it. While EDDB2's own plugin for EDMC or EDDiscovery is connected, Outrider steps back.</div>` +
+    eddb2Html(u)) + `<div class="hint" id="uploadsMsg">${esc(uploadsNote)}</div>` +
     (u.simulate ? `<div class="unk">--simulate: nothing is uploaded</div>` : "");
 }
 function renderUploads() {
@@ -16185,7 +16233,14 @@ function renderUploads() {
   const typed = [...box.querySelectorAll(".edsmacc")].map(row => [row.dataset.cmdr, row.querySelector(".edsmName").value,
                                                                    row.querySelector(".edsmKey").value, row.querySelector(".edsmName").defaultValue]);
   const typedInara = [...box.querySelectorAll(".inaraacc")].map(row => [row.dataset.cmdr, row.querySelector(".inaraKey").value]);
+  const typedKey = (box.querySelector(".eddb2Key") || {}).value || "";
+  const typedIds = [...box.querySelectorAll(".eddb2id")].map(row => [row.dataset.cmdr, row.querySelector(".eddb2Id").value, row.querySelector(".eddb2Id").defaultValue]);
   box.innerHTML = html; uploadsDrawn = html;
+  if (typedKey && box.querySelector(".eddb2Key")) box.querySelector(".eddb2Key").value = typedKey;
+  for (const [cmdr, id, was] of typedIds) {
+    const row = [...box.querySelectorAll(".eddb2id")].find(r => r.dataset.cmdr === cmdr);
+    if (row && id !== was) row.querySelector(".eddb2Id").value = id;
+  }
   for (const [cmdr, name, key, was] of typed) {
     const row = [...box.querySelectorAll(".edsmacc")].find(r => r.dataset.cmdr === cmdr);
     if (!row) continue;
@@ -16235,7 +16290,7 @@ document.getElementById("uploadsBox").addEventListener("click", async e => {
 document.getElementById("uploadsBox").addEventListener("click", async e => {
   const b = e.target.closest("[data-kcheck]"); if (!b) return;
   const service = b.dataset.kcheck, row = b.closest("[data-cmdr]"), cmdr = row.dataset.cmdr, k = `${service}:${cmdr}`;
-  const body = {commander: cmdr, api_key: row.querySelector(service === "edsm" ? ".edsmKey" : ".inaraKey").value};
+  const body = {commander: cmdr, api_key: row.querySelector({edsm: ".edsmKey", inara: ".inaraKey", eddb2: ".eddb2Key"}[service]).value};
   if (service === "edsm") body.name = row.querySelector(".edsmName").value;
   keyChecks[k] = {busy: true};
   uploadsDrawn = ""; renderUploads();
@@ -16303,6 +16358,57 @@ document.getElementById("uploadsBox").addEventListener("click", async e => {
   } finally {
     uploadsDrawn = ""; renderUploads();
   }
+});
+// EDDB2: the key (Save, remove), a commander's ID, a switch, the flight plan offered; each answer redraws the block
+async function eddb2Post(body, done) {
+  try {
+    const j = await apiJson("api/uploads/eddb2", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    uploadsNote = j.error || j.note || done;
+    if (!j.error && data.uploads) { delete j.note; data.uploads.eddb2 = Object.assign({}, data.uploads.eddb2 || {}, j); }
+    return !j.error;
+  } catch (err) {
+    uploadsNote = `could not reach Outrider: ${err.message}`;
+    return false;
+  } finally {
+    uploadsDrawn = ""; renderUploads();
+  }
+}
+async function eddb2LoadPlan() {
+  try {
+    const j = await apiJson("api/uploads/eddb2/plan", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    uploadsNote = j.error || "EDDB2's flight plan is your trade route now";
+    if (!j.error && data.uploads) data.uploads.eddb2 = Object.assign({}, data.uploads.eddb2 || {}, j);
+  } catch (err) {
+    uploadsNote = `could not reach Outrider: ${err.message}`;
+  } finally {
+    uploadsDrawn = ""; renderUploads();
+  }
+}
+document.getElementById("uploadsBox").addEventListener("click", async e => {
+  const acc = e.target.closest(".eddb2acc"), idRow = e.target.closest(".eddb2id"), plan = e.target.closest("[data-eddb2plan]");
+  if (plan) { plan.disabled = true; return eddb2LoadPlan(); }
+  if (idRow && e.target.closest(".eddb2IdSave")) {
+    const f = idRow.querySelector(".eddb2Id");
+    f.blur();
+    if (await eddb2Post({commander: idRow.dataset.cmdr, cmdr_id: f.value.trim()}, `CMDR ${idRow.dataset.cmdr}'s ID saved`)) f.defaultValue = f.value.trim().toLowerCase();
+    return;
+  }
+  if (!acc) return;
+  const save = e.target.closest(".eddb2Save"), remove = e.target.closest(".eddb2Remove");
+  if (!save && !remove) return;
+  e.preventDefault();
+  if (remove && !confirm("Forget the EDDB2 API key? Outrider stops reporting to EDDB2 until you save one again.")) return;
+  const key = acc.querySelector(".eddb2Key");
+  key.blur();
+  if (await eddb2Post(remove ? {remove: true} : {api_key: key.value}, remove ? "removed" : "saved")) {
+    const k = document.querySelector("#uploadsBox .eddb2Key");
+    if (k) k.value = "";   // saved: nothing typed is kept over the redraw
+    uploadsDrawn = ""; renderUploads();
+  }
+});
+document.getElementById("uploadsBox").addEventListener("change", e => {
+  const box = e.target.closest("[data-eddb2opt]");
+  if (box) eddb2Post({options: {[box.dataset.eddb2opt]: box.checked}}, "");
 });
 document.getElementById("uploadsBox").addEventListener("click", async e => {
   const row = e.target.closest(".inaraacc"); if (!row) return;
@@ -17429,8 +17535,8 @@ const UNSAVED_SECS = {
       .filter(([k, el]) => el.type === "checkbox" ? el.checked !== !!seq[k] : el.value !== atText(k, seq[k])).map(([, el]) => el);
   },
   screenshots: () => SC_FIELDS().filter(el => el.dataset.orig !== undefined && scNow(el) !== el.dataset.orig),
-  uploads: () => [...document.querySelectorAll("#uploadsBox .edsmName")].filter(el => el.value !== el.defaultValue)
-    .concat([...document.querySelectorAll("#uploadsBox .edsmKey, #uploadsBox .inaraKey")].filter(el => el.value !== "")),
+  uploads: () => [...document.querySelectorAll("#uploadsBox .edsmName, #uploadsBox .eddb2Id")].filter(el => el.value !== el.defaultValue)
+    .concat([...document.querySelectorAll("#uploadsBox .edsmKey, #uploadsBox .inaraKey, #uploadsBox .eddb2Key")].filter(el => el.value !== "")),
   server: () => {
     const box = document.getElementById("serverSettingsBody"), ch = srvChanges();
     return [...box.querySelectorAll("[data-key]")].filter(el => ch[el.dataset.sec] && el.dataset.key in ch[el.dataset.sec]);
@@ -17475,8 +17581,8 @@ function settingsHold() {
 // Save: the section's own save; Discard: every field back to its saved value
 const UNSAVED_SAVE = {honk: saveHonkCfg, autotarget: atSave, screenshots: saveShotCfg, server: saveServerConfig,
   uploads: async () => {
-    const rows = new Set(UNSAVED_SECS.uploads().map(el => el.closest(".edsmacc, .inaraacc")));
-    for (const row of rows) row.querySelector(".edsmSave, .inaraSave").click();
+    const rows = new Set(UNSAVED_SECS.uploads().map(el => el.closest(".edsmacc, .inaraacc, .eddb2acc, .eddb2id")));
+    for (const row of rows) row.querySelector(".edsmSave, .inaraSave, .eddb2Save, .eddb2IdSave").click();
   }};
 function discardUnsaved(key) {
   if (key === "honk" || key === "screenshots") {
@@ -17490,8 +17596,8 @@ function discardUnsaved(key) {
       if (seq) { if (el.type === "checkbox") el.checked = !!seq[k]; else el.value = atText(k, seq[k]); }
     }
   } else if (key === "uploads") {
-    document.querySelectorAll("#uploadsBox .edsmName").forEach(el => { el.value = el.defaultValue; });
-    document.querySelectorAll("#uploadsBox .edsmKey, #uploadsBox .inaraKey").forEach(el => { el.value = ""; });
+    document.querySelectorAll("#uploadsBox .edsmName, #uploadsBox .eddb2Id").forEach(el => { el.value = el.defaultValue; });
+    document.querySelectorAll("#uploadsBox .edsmKey, #uploadsBox .inaraKey, #uploadsBox .eddb2Key").forEach(el => { el.value = ""; });
   } else if (key === "server") {
     const box = document.getElementById("serverSettingsBody");
     box.querySelectorAll("[data-key]").forEach(el => {
@@ -17883,6 +17989,7 @@ const NOTICE_ACTIONS = {
   "open:server:commander": ["Commander filter", () => openServerSettings("journals", "commander")],
   "commander:choose": ["Choose a commander", () => openCmdrChooser()],
   "open:screenshots": ["Screenshots", () => openSettingsSection("screenshots")],
+  "eddb2:load": ["Load it", () => eddb2LoadPlan()],
 };
 // S9-S4, Discussion #18: the commander chooser (the commander cards' button, Settings → Server's Choose… beside
 // [journals] commander): every commander the journals hold (data.commanders), or every one mixed; a pick sets the filter,

@@ -2,6 +2,20 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-22 · EDDB2: reports, live link and flight plans
+- **Why:** EDDB2's maintainer opened a plugin API (v1.1.0) and asked for more apps to report to the site. A goodwill
+  client: what it gives over EDDN is private to your EDDB2 account (its trade form and flight plans from where you
+  are, "Your EDDN messages", the site's copy buttons).
+- **The change:** a fourth upload, EDDB2 (Settings → Uploads, `[eddb2]`, off by default), with `outrider/eddb2.py`
+  (pure) and `State.eddb2_*`. One key per account (meta `eddb2_account`, live-only), a random 16-hex ID per
+  commander. It reports position, the ship and the plotted route (each its own switch; ship names off), marks the
+  EDDN messages Outrider really sent (off by default), steps back while EDDB2's own EDMC or EDDiscovery plugin is
+  connected, and holds a live link: copies from the site to the game PC's clipboard (off by default), and flight plans
+  loaded into the survey slot as a trade route (an offer with Load when your own route is there; a plan stopped on
+  the site clears it). Decisions in DESIGN_NOTES "EDDB2: reports, live link and flight plans". Tests
+  `tests/test_eddb2.py` and the smoke block `eddb2_settings`; verify points the client offline. Nothing stored
+  changes shape (no PARSER_VERSION bump); untried against eddb2.io.
+
 ## 2026-12-22 · Fable round 14, batch 5: the carrier path, boxels, the overlay on a second monitor, /obs signed out
 - **Why:** six bugs from the Fable sweep of 2026-12-22.
   - A carrier's path put a booked jump that was never sighted after a later sighting elsewhere, so the Galaxy map drew

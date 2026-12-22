@@ -293,7 +293,7 @@ class OfflineInVerify(unittest.TestCase):
         with open(os.path.join(HERE, "..", "scripts", "verify.sh"), encoding="utf-8") as f:
             text = f.read()
         block = text[text.index('OFF = "http://127.0.0.1:9/offline"'):text.index("ed_outrider.main(")]
-        for name in ("outrider.inara.URL", "outrider.readclient.URLS", "outrider.edsm.UPLOAD_URL", "outrider.eddn.UPLOAD_URL",
+        for name in ("outrider.inara.URL", "outrider.eddb2.BASE_URL", "outrider.readclient.URLS", "outrider.edsm.UPLOAD_URL", "outrider.eddn.UPLOAD_URL",
                      "ed_outrider.RELEASES_LATEST", "ed_outrider.DSSA_URL", "outrider.codex_images.REF"):
             self.assertIn(name, block, name)
         for name in RC.URLS:

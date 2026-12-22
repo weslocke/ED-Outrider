@@ -18,7 +18,7 @@ SECTION_TITLES = {"journals": "Journal folders", "server": "Server: network, pas
                   "defaults": "Defaults for new browsers", "spansh": "Spansh", "speech": "Speech on this PC",
                   "autohonk": "Auto honk", "copilot": "Co-pilot button", "highway": "Neutron Highway and auto-target",
                   "assistant": "Voice: the AI layer", "mcp": "MCP bridge (AI clients)", "overlay": "In-game overlay"}
-HIDDEN_SECTIONS = {"eddn", "edsm", "inara"}   # written by their own page sections (Settings -> Uploads), not the Server list
+HIDDEN_SECTIONS = {"eddn", "edsm", "inara", "eddb2"}   # written by their own page sections (Settings -> Uploads), not the Server list
 # keys with a section of Settings of their own (the author, 2026-10-23: the Server list had 112 keys, most set elsewhere,
 # and the switches the page keeps in the database showed stale values there): left out of the Server list, still in
 # the file, found by Find a setting through their section's data-find="section.key" (tests/test_settings keeps every

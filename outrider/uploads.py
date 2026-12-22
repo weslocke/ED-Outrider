@@ -1,4 +1,4 @@
-"""Uploads (EDDN, EDSM, Inara): the shared foundation. Opt-in, off by default (PLAN-edmc-functionality part A).
+"""Uploads (EDDN, EDSM, Inara, EDDB2): the shared foundation. Opt-in, off by default (PLAN-edmc-functionality part A).
 
 Pure where it can be; the server (ed_outrider.py) owns the database, the sender tasks and the settings.
 
@@ -25,6 +25,7 @@ import re
 import sqlite3
 import time
 
+from outrider import eddb2 as _eddb2
 from outrider.core import ts_seconds
 from outrider.health import classify
 from outrider.tls import cert_text
@@ -338,7 +339,7 @@ def counts(db, service):
 
 MARK_DAYS = 7    # the Log marks lines of the last week only: the outbox keeps what was sent about that long (prune)
 MARK_RANK = {"sent": 0, "dry": 1, "queued": 2, "held": 3, "dropped": 4}   # a line's worst message is its mark
-MARK_SERVICE = {"eddn": "eddn", "edsm": "edsm", "inara": "inara", "edsm_bf": "edsm"}   # the backfill's rows are EDSM's
+MARK_SERVICE = {"eddn": "eddn", "edsm": "edsm", "inara": "inara", "eddb2": "eddb2", "edsm_bf": "edsm"}   # the backfill's rows are EDSM's
 
 
 def _source_line(source, name):
@@ -739,15 +740,17 @@ def glob_journals(d):
 
 # ---- settings ----
 
-SERVICES = ("eddn", "edsm", "inara")
-DEFAULTS = {"eddn": {"enabled": False}, "edsm": {"enabled": False}, "inara": {"enabled": False}}
-NAMES = {"eddn": "EDDN", "edsm": "EDSM", "inara": "Inara"}   # as the player reads them
+SERVICES = ("eddn", "edsm", "inara", "eddb2")
+# EDDB2's switches beside its enabled: what it is sent and what comes back (outrider.eddb2.OPTIONS)
+DEFAULTS = {"eddn": {"enabled": False}, "edsm": {"enabled": False}, "inara": {"enabled": False},
+            "eddb2": {"enabled": False, **_eddb2.OPTIONS}}
+NAMES = {"eddn": "EDDN", "edsm": "EDSM", "inara": "Inara", "eddb2": "EDDB2"}   # as the player reads them
 TEST_ENV = "OUTRIDER_EDDN_TEST"   # a developer's switch, not a setting: EDDN's /test schemas while trying sender code
 
 
 def upload_settings(cfg):
-    """[eddn], [edsm] and [inara] enabled from the config (written there by Settings -> Uploads, the only place to
-    switch them; hidden from the Server settings): bools, anything else off."""
+    """[eddn], [edsm], [inara] and [eddb2] enabled (and EDDB2's switches) from the config (written there by Settings ->
+    Uploads, the only place to switch them; hidden from the Server settings): bools, anything else the default."""
     out = {}
     for service, keys in DEFAULTS.items():
         sec = cfg.get(service) if isinstance(cfg.get(service), dict) else {}

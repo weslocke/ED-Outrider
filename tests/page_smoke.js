@@ -7519,9 +7519,67 @@ const releasePayloads = async () => {
                 on.innerHTML = uploadsHtml({eddn: {available: true, on: false, wanted: true, held: "EDMC on this PC sends to EDDN too", start_block: null}, edsm: {}});
                 return [b.textContent.includes(why), b.querySelector('[data-upload="eddn"]').disabled, !b.querySelector('[data-upload="edsm"]').disabled,
                         !on.querySelector('[data-upload="eddn"]').disabled].every(Boolean); })()]; })()`);
-    const goodU = JSON.stringify(got) === JSON.stringify([true, true, true, 3, true, true, true, true, true, true, true]) && errors.length === before;
+    const goodU = JSON.stringify(got) === JSON.stringify([true, true, true, 4, true, true, true, true, true, true, true]) && errors.length === before;
     allOk = allOk && goodU;
     console.log(goodU ? "OK" : "FAIL", "| uploads settings |", goodU ? "the switches, a hold, test only, EDSM's account without its key, EDMC's reason under a greyed switch" : JSON.stringify(got), errors.slice(before));
+  }
+  // EDDB2 (eddb2.io): its block in Settings → Uploads (the key's ends only, its switches, a commander's ID, the live link
+  // or why Outrider stepped back, the plan offered), each control posting its own change, the plan's heading in Plot Route
+  eddb2_settings: { if (skip("eddb2_settings")) break eddb2_settings;
+    const w = dom.window, before = errors.length;
+    const got = await w.eval(`(async () => {
+      const x = {available: true, on: true, wanted: true, key_set: true, hint: "eddb…cdef (26 characters)",
+                 options: {location: true, ship: true, route: true, name: false, eddn: false, copy: true, plans: true},
+                 ids: [{commander: "Briadin", id: "0123456789abcdef"}, {commander: "Alt", id: null}],
+                 live: {state: "connected", since: 1766400000, error: null}, eddn_sending: false, copy_available: true,
+                 offer: {id: "p-1", words: "3 stops, about 3,000,000 cr"}, last_copy: {text: "Shinrarta Dezhra", at: 1766400000}};
+      const b = document.createElement("div");
+      b.innerHTML = uploadsHtml({eddn: {}, edsm: {}, inara: {}, eddb2: x});
+      const t = b.textContent, r = {};
+      r.block = [!!b.querySelector('[data-upload="eddb2"]'), !!b.querySelector('.upsvc[data-find-block="EDDB2"]'),
+                 !!b.querySelector('.eddb2acc .eddb2Key[placeholder^="set"]'), /stored key: eddb…cdef/.test(t),
+                 !!b.querySelector('a[href="https://eddb2.io/account"]'), /steps back/.test(t)].every(Boolean);
+      r.opts = [...b.querySelectorAll("[data-eddb2opt]")].map(i => i.dataset.eddb2opt + (i.checked ? "+" : "-")).join(" ");
+      r.eddnNote = /EDDN is not sending from here/.test(t);
+      r.ids = [b.querySelector('.eddb2id[data-cmdr="Briadin"] .eddb2Id').value, b.querySelector('.eddb2id[data-cmdr="Alt"] .eddb2Id').placeholder];
+      r.live = /live link open/.test(t) && /Last copy from EDDB2: Shinrarta Dezhra/.test(t);
+      r.offer = !!b.querySelector('[data-eddb2plan="load"]') && /Flight plan ready on EDDB2: 3 stops/.test(t);
+      const back = document.createElement("div");
+      back.innerHTML = uploadsHtml({eddn: {}, edsm: {}, inara: {}, eddb2: Object.assign({}, x, {yield_to: "EDDB2's EDMC plugin", offer: null,
+        held: "EDDB2's EDMC plugin is connected and reports to EDDB2: Outrider steps back while it runs"})});
+      r.stepped = /held: EDDB2's EDMC plugin is connected/.test(back.textContent) && !/live link open/.test(back.textContent);
+      // each control posts its own change
+      const keep = data.uploads, aj = window.apiJson, sent = [];
+      window.apiJson = async (u, o) => { sent.push([u, JSON.parse(o.body)]); return /plan$/.test(u) ? Object.assign({}, x, {offer: null}) : x; };
+      data.uploads = {eddn: {}, edsm: {}, inara: {}, eddb2: x}; uploadsDrawn = ""; renderUploads();
+      const box = document.getElementById("uploadsBox");
+      const name = box.querySelector('[data-eddb2opt="name"]'); name.checked = true; name.dispatchEvent(new Event("change", {bubbles: true}));
+      await new Promise(res => setTimeout(res, 20));
+      const id = box.querySelector('.eddb2id[data-cmdr="Alt"] .eddb2Id'); id.value = "FEDCBA9876543210";
+      box.querySelector('.eddb2id[data-cmdr="Alt"] .eddb2IdSave').click();
+      await new Promise(res => setTimeout(res, 20));
+      document.getElementById("uploadsBox").querySelector('[data-eddb2plan="load"]').click();
+      await new Promise(res => setTimeout(res, 20));
+      const k = document.getElementById("uploadsBox").querySelector(".eddb2Key"); k.value = "eddb2_k3y_0123456789abcdef";
+      document.getElementById("uploadsBox").querySelector(".eddb2Save").click();
+      await new Promise(res => setTimeout(res, 20));
+      r.sent = sent.map(([u, body]) => u + " " + JSON.stringify(body));
+      r.keyGone = !document.getElementById("uploadsBox").textContent.includes("eddb2_k3y_0123456789abcdef");
+      window.apiJson = aj; data.uploads = keep; uploadsNote = ""; uploadsDrawn = ""; renderUploads();
+      r.action = !!NOTICE_ACTIONS["eddb2:load"];
+      const d = {route: {systems: [{i: 0, station: "Alpha Port", system: "Sys A", sell: [], buy: []}, {i: 1, station: "Beta Hub", system: "Sys B", sell: [{name: "Gold"}], buy: []}],
+                         count: 2, at: 0, next: 1, options: {source: "eddb2"}, from: "Sys A", created_ts: "2026-12-22T10:00:00Z"}};
+      const head = document.createElement("div"); head.innerHTML = tradeHeadHtml(d);
+      r.head = /EDDB2 flight plan from Alpha Port/.test(head.textContent) && /EDDB2's prices/.test(head.textContent) && /planned on EDDB2/.test(head.textContent);
+      return r; })()`);
+    const want = {block: true, opts: "location+ ship+ route+ name- eddn- copy+ plans+", eddnNote: true, ids: ["0123456789abcdef", "made at the first report"],
+                  live: true, offer: true, stepped: true,
+                  sent: ['api/uploads/eddb2 {"options":{"name":true}}', 'api/uploads/eddb2 {"commander":"Alt","cmdr_id":"FEDCBA9876543210"}',
+                         "api/uploads/eddb2/plan {}", 'api/uploads/eddb2 {"api_key":"eddb2_k3y_0123456789abcdef"}'],
+                  keyGone: true, action: true, head: true};
+    const goodE = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
+    allOk = allOk && goodE;
+    console.log(goodE ? "OK" : "FAIL", "| eddb2 settings |", goodE ? "its key's ends, switches, IDs, the live link, stepping back, the plan offered, each control's post, the plan's heading" : JSON.stringify(got), errors.slice(before));
   }
   // the Data tile's upload line: per service in use, sent / waiting / refused, test and dry-run marks; empty when none
   uploads_in_the_data_tile: { if (skip("uploads_in_the_data_tile")) break uploads_in_the_data_tile;
@@ -9085,7 +9143,7 @@ const releasePayloads = async () => {
                   cert: ["Spansh: couldn't verify spansh.co.uk's certificate (expired): check this PC's date and time; if they are right, update Outrider",
                          true, "Spansh: certificate not verified"],
                   certUp: "✗ couldn't verify eddn.edcd.io's certificate (expired): check this PC's date and time; if they are right, update Outrider",
-                  buttons: ["edsm:Check", "inara:Check"], busy: "checking…"};
+                  buttons: ["edsm:Check", "inara:Check", "eddb2:Check"], busy: "checking…"};
     const good = Object.keys(want).every(k => JSON.stringify(got[k]) === JSON.stringify(want[k])) &&
       /^✗ \d\d?:\d\d( [AP]M)? Couldn't reach EDSM: the connection was refused$/.test(got.edsm || "") &&
       /^✓ \d\d?:\d\d( [AP]M)? Inara: CMDR Sample Pilot · profile · on hold no more/.test(got.inara || "") && got.link === "https://inara.cz/elite/cmdr/1/" &&
@@ -9093,7 +9151,7 @@ const releasePayloads = async () => {
       JSON.stringify(got.posted) === JSON.stringify([["uploads/edsm/check", "Sample Pilot", "0123456789abcdef0123456789abcdef01234567", "Sample Pilot"],
                                                     ["uploads/inara/check", "Sample Pilot", "", null]]) && errors.length === before;
     allOk = allOk && good;
-    console.log(good ? "OK" : "FAIL", "| lookups down and key checks |", good ? "the Data tile says only \"Spansh unavailable\" / \"No internet connection\" (a certificate failure its words), the horizon waits, Check for EDSM and Inara keys" : JSON.stringify(got), errors.slice(before));
+    console.log(good ? "OK" : "FAIL", "| lookups down and key checks |", good ? "the Data tile says only \"Spansh unavailable\" / \"No internet connection\" (a certificate failure its words), the horizon waits, Check for EDSM, Inara and EDDB2 keys" : JSON.stringify(got), errors.slice(before));
     await releasePayloads();
   }
   // S43 / S44 (2026-10-12): a first run with no journals (the Data tile says where to set the folder and opens Settings ->
