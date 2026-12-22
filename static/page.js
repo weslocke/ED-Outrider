@@ -14909,7 +14909,9 @@ function labLine(key, style, opts = {}) {
   const styles = style ? [style] : Object.keys(speechLib.styles || {});
   const row = Object.keys(ROW_KEYS).find(r => ROW_KEYS[r].includes(key)) ?? null, who = crewOn() ? crewMember(row, key) : null;
   const keep = x => { const n = crewNamed(x);
-    return opts.crew === "only" ? n.length > 0 && !(who && n.includes(who.role)) : crewLineOk(x, who); };
+    // "only": the crew lines alone, under the alerts' rule (Fable round 14: by role alone, so a member named as the
+    // one who says it, #25, was still heard in the audition)
+    return opts.crew === "only" ? n.length > 0 && (!who || crewLineOk(x, who)) : crewLineOk(x, who); };
   const pool = styles.flatMap(st => (Array.isArray(e[st]) ? e[st] : []).filter(x => typeof x === "string" && x.trim() && keep(x)).map(x => [st, x]));
   if (!pool.length) return null;
   const [st, template] = pool[Math.floor(Math.random() * pool.length)];
@@ -18167,7 +18169,7 @@ async function poll(once = false) {
                           ac ? {signal: ac.signal} : undefined);
     if (r.status === 401) return signInAgain();   // the session ended ([server] password changed, signed out)
     if (r.status === 200 || r.status === 204) heard(true);   // an answer long after it was asked: the page slept meanwhile
-    if (r.status === 200) { data = await r.json(); version = data.version; fresh = true; }
+    if (r.status === 200) { data = await r.json(); version = data.version; fresh = true; data.got_at = Date.now(); }
     else if (r.status === 204 && woke) version = -1;   // no news, but come back with the whole payload to re-baseline on
     ok = r.status === 200 || r.status === 204;
     starting = await startingAnswer(r);
@@ -18404,9 +18406,13 @@ function shipPageLights() {
   return SHIP_LIGHTS.map(([id, label, wide]) => ({id, label, wide: !!wide, ...(by[id] || off)}));
 }
 const oxygenWords = s => `off · oxygen about ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · goes out when it's back on`;
+// the oxygen left now: the server's figure counted down from when its payload came (data.got_at, set by poll). A redraw
+// with no new payload (tapping to Ship) restarted it from the payload's figure, up to ~45 s too much (Fable round 14)
+const oxygenNow = () => { const o = data && data.panel && data.panel.oxygen_left;
+  return o == null ? null : Math.max(0, o - Math.floor((Date.now() - (data.got_at || Date.now())) / 1000)); };
 function shipLightHtml(l) {
   const oxygen = l.id === "life_support" && l.words === "off" && data.panel.oxygen_left != null;
-  const words = oxygen ? oxygenWords(data.panel.oxygen_left) : l.id === "life_support" && l.words === "off" ? "off · goes out when it's back on" : l.words;
+  const words = oxygen ? oxygenWords(oxygenNow()) : l.id === "life_support" && l.words === "off" ? "off · goes out when it's back on" : l.words;
   const cls = `tb-lt tb-lt-${l.level}${l.wide ? " wide" : ""}${l.id === "life_support" && l.level !== "off" ? " pulse" : ""}`;
   const inner = `<span class="tb-ltname">${esc(l.label)}</span>${words ? `<small${oxygen ? " data-oxygen" : ""}>${esc(words)}</small>` : ""}`;
   return l.latched ? `<button type="button" class="${cls}" data-light="${esc(l.id)}" data-panel-ack="${esc(l.id)}">${inner}</button>`
@@ -18431,13 +18437,11 @@ function renderShip() {
     shipFig("Cargo", p.cargo != null ? `${Math.round(p.cargo)}${s.cargo_capacity != null ? ` / ${s.cargo_capacity}` : ""} t` : "—", s.cargo_capacity ? 100 * (p.cargo || 0) / s.cargo_capacity : 0, "") +
     `<div class="tb-shipfig"><span class="tb-k">Power</span><div class="tb-pips">${pipCol(pips[0], "SYS")}${pipCol(pips[1], "ENG")}${pipCol(pips[2], "WEP")}</div></div></div>`;
   document.getElementById("shipLights").innerHTML = shipPageLights().map(shipLightHtml).join("");
-  TB.shipGot = Date.now();
-  TB.shipOxygen = p.oxygen_left;
 }
 // the oxygen counts down between payloads (the server sends one only when something changes)
-setInterval(() => { if (!TABLET || view !== "ship" || TB.shipOxygen == null || !TB.shipGot) return;
+setInterval(() => { if (!TABLET || view !== "ship" || oxygenNow() == null) return;
   const el = document.querySelector("#shipLights [data-oxygen]");
-  if (el) el.textContent = oxygenWords(Math.max(0, TB.shipOxygen - Math.floor((Date.now() - TB.shipGot) / 1000))); }, 1000);
+  if (el) el.textContent = oxygenWords(oxygenNow()); }, 1000);
 document.getElementById("shipView").addEventListener("click", async e => {
   const b = e.target.closest("[data-panel-ack]");
   if (!b) return;

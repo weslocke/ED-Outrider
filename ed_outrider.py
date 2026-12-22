@@ -3546,7 +3546,7 @@ class Journals:
     # must not announce its moments twice). A latest value another line's handler reads as a guard belongs here too
     # ("overwritten by the retry" is not enough when it is read before the line that sets it comes round again).
     MEMORY = ("moment_seq", "moments", "last_heat", "life_support_off", "modules_off", "modules_off_at", "loadout_off_said",
-              "modules_left", "under_attack_at", "canopy_breached", "overheated", "nsp_drop",
+              "modules_left", "modules_listed", "under_attack_at", "canopy_breached", "overheated", "nsp_drop",
               "body_touched", "approached", "brief_key", "regions_said", "rings_said",
               "codex_said", "fss_signals_pending", "region_entered", "jumponium", "sale_run", "burst", "nsp_burst", "nsp_told",
               "docking_hold", "chat_seq", "chat", "shots_new", "_cmdrs_backfilled",
@@ -3601,6 +3601,7 @@ class Journals:
         # the Ship page's latched lights: modules left off until a tap or a Loadout {item: words}, the last UnderAttack's
         # seconds, a breached canopy (True), the last overheat's length in seconds
         self.modules_left, self.under_attack_at, self.canopy_breached, self.overheated = {}, None, False, None
+        self.modules_listed = set()   # of those, the ones a Loadout listed off (not repaired: a generator not recharging)
         self.nsp_drop = None   # a live visit to a notable stellar phenomenon {system, ts, entries, held} (note_screenshot)
         self.nsp_hold = True   # whether a shot there before any scan waits for one: State.shots_step sets it
         # in memory only (a restart forgets them, which errs on the quiet side):
@@ -3708,6 +3709,7 @@ class Journals:
             self.modules_off[item] = words
             self.modules_off_at = t
             self.modules_left[item] = words
+            (self.modules_listed.add if known else self.modules_listed.discard)(item)
 
     def loadout_modules(self, ev, ts):
         """A live Loadout, the one place the game lists what is on: a module it lists on is not left off any more, and a
@@ -4191,6 +4193,20 @@ class Journals:
                 m.update(health=1.0, ts=ts, boosts=0)
                 return True
         self.modules_touch(ts, fix)
+        self.note_repair(ts, items)
+
+    def note_repair(self, ts, items=None, health=1.0):
+        """Every module's repair since its ship's Loadout, for the Ship card's lowest module (State.ship_fit): `all_ts` a
+        repair of everything, `repaired` {item: health} one module's (an AFMU's, a station's). Fable round 14: the card
+        kept the Loadout's figure, the core record (modules_touch) holding only the core modules."""
+        rec = self.modules.get(str((self.ship or {}).get("ship_id")))
+        if not rec or ts < rec.get("ts", ""):
+            return
+        if items is None:
+            rec["all_ts"], rec["repaired"] = ts, {}
+        else:
+            rec["repaired"] = dict(rec.get("repaired") or {}, **{i: health for i in items})
+        meta_set(self.db, "modules", self.modules)
 
     def hull_repaired(self, ts):
         """Repair limpets: the journal does not say the new percentage (RepairDrone
@@ -4544,6 +4560,7 @@ class Journals:
         if name in ("LoadGame", "Died", "Shutdown"):   # what was left off is for the next Loadout to say
             self.life_support_off, self.modules_off, self.loadout_off_said = None, {}, set()
             self.modules_left, self.under_attack_at, self.canopy_breached, self.overheated = {}, None, False, None
+            self.modules_listed = set()
         if name in ("Docked", "RepairAll"):
             self.canopy_breached = False
         if name in ("Disembark", "DropshipDeploy", "Embark", "LoadGame", "Resurrect", "Location"):
@@ -6352,6 +6369,7 @@ class Journals:
             item = re.sub(r"^\$|_name;$", "", str(ev.get("Module") or "").lower())
             if isinstance(ev.get("Health"), (int, float)):
                 self.modules_touch(ts, lambda m: m["item"] == item and (m.update(health=ev["Health"], ts=ts, boosts=0) or True))
+                self.note_repair(ts, [item], ev["Health"])
             if live_event(ts):   # the AFMU switches its module off itself and leaves it off (in game, 2026-11-09)
                 self.module_left_off(item, module_words(item, ev.get("Module_Localised")), ts)
             return
@@ -10688,17 +10706,22 @@ class State:
                 del j.modules_left[item]
 
     def ship_fit(self):
-        """What the current ship's latest Loadout says: {lowest: the lowest module health in percent, shields: fitted}.
-        From fleet_loadouts, which keeps the line whole; read again only when a new Loadout came."""
+        """What the current ship's latest Loadout says: {lowest: the lowest module health in percent, shields: fitted},
+        with the repairs since (Journals.note_repair). From fleet_loadouts, which keeps the line whole; read again only
+        when a new Loadout or a repair came."""
         ship = self.journals.ship or {}
-        key = (ship.get("ship_id"), ship.get("ts"))
+        rec = self.journals.modules.get(str(ship.get("ship_id"))) or {}
+        fixed = (rec.get("all_ts"), tuple(sorted((rec.get("repaired") or {}).items())))
+        key = (ship.get("ship_id"), ship.get("ts"), fixed)
         if key != self._fit[0]:
             row = self.db.execute("SELECT loadout FROM fleet_loadouts WHERE ship_id=?", (key[0],)).fetchone()
             try:
                 mods = json.loads(row[0]).get("Modules") or [] if row else []
             except (TypeError, ValueError, AttributeError):
                 mods = []
-            health = [m["Health"] for m in mods if isinstance(m.get("Health"), (int, float))]
+            fix = dict(fixed[1])
+            health = [fix.get(str(m.get("Item") or "").lower(), 1.0 if fixed[0] else m["Health"])
+                      for m in mods if isinstance(m.get("Health"), (int, float))]
             self._fit = (key, {"lowest": int(min(health) * 100) if health else None,
                                "shields": not mods or any("shieldgenerator" in str(m.get("Item")).lower() for m in mods)})
         return self._fit[1]
@@ -10717,13 +10740,18 @@ class State:
         j, st = self.journals, self.shown_status()
         live, fit = bool(st.get("live")), self.ship_fit()
         flags = (st.get("flags") or 0) if live else 0
-        danger = bool(flags & outrider.panel.FLAG_IN_DANGER)
+        # the alarm's flag only in the ship, as module_watch takes it (Fable round 14: in the SRV it read "live")
+        danger = bool(flags & outrider.panel.FLAG_IN_DANGER and flags & FLAG_IN_MAIN_SHIP)
         alarm, attacked = j.life_support_off, j.under_attack_at
         life = None if not alarm else "live" if danger else "listed" if alarm["known"] else None
-        rest = [w for i, w in sorted(j.modules_left.items(), key=lambda kv: module_rank(kv[0])) if not i.startswith("int_shieldgenerator")]
+        # each name once (two shield boosters of different classes read "shield booster, shield booster": Fable round 14)
+        rest = list(dict.fromkeys(w for i, w in sorted(j.modules_left.items(), key=lambda kv: module_rank(kv[0]))
+                                  if not i.startswith("int_shieldgenerator")))
+        gens = [i for i in j.modules_left if i.startswith("int_shieldgenerator")]
         lights = outrider.panel.lights(
             flags, legal=st.get("legal") if live else None, settling=live and self.fsd_settling(now, st), life_support=life,
-            off_words=rest, shields_repaired=any(i.startswith("int_shieldgenerator") for i in j.modules_left), has_shields=fit["shields"],
+            off_words=rest, shields_repaired=any(i not in j.modules_listed for i in gens),
+            shields_listed=bool(gens) and all(i in j.modules_listed for i in gens), has_shields=fit["shields"],
             under_attack=attacked is not None and now - attacked < outrider.panel.UNDER_ATTACK_QUIET_S, canopy=j.canopy_breached,
             overheated=j.overheated)
         return {"live": live, "lights": lights, "oxygen_left": self.oxygen_left(now) if life == "live" else None, "pips": st.get("pips") if live else None,
@@ -10811,8 +10839,8 @@ class State:
                 j.moment("life_support", iso_ts(now))
             j.life_support_off = dict(alarm, due=now + LIFE_SUPPORT_REPEAT_S, said=True) if danger else None
         if j.modules_off and now - j.modules_off_at >= MODULES_OFF_SETTLE_S:
-            words = [w for i, w in sorted(j.modules_off.items(), key=lambda kv: module_rank(kv[0]))
-                     if not (flags & FLAG_SHIELDS_UP and i.startswith("int_shieldgenerator"))]
+            words = list(dict.fromkeys(w for i, w in sorted(j.modules_off.items(), key=lambda kv: module_rank(kv[0]))
+                                       if not (flags & FLAG_SHIELDS_UP and i.startswith("int_shieldgenerator"))))
             j.modules_off = {}
             if words:
                 j.moment("modules_off", iso_ts(now), modules=words)

@@ -6299,7 +6299,8 @@ const releasePayloads = async () => {
       voiceCmds: [true, true, false, true, true, true, true, "auto"], tabEarn: ["cmdr", false, 5, true, 5, "8px"],
       tabShip: [1, "pointer", ["static/ships/mediumtransport01.webp", "Lynx Highliner", "auto"], true, true, true]};
     // the Ship page: above the groups, the server's lights and the page's own, never switched away from
-    const shipGot = JSON.parse(tw.eval(`(() => { const was = {view, panel: data.panel, fuel: data.fuel, hull: data.hull, docking: data.docking, ship: data.ship, mapWas: TB.mapWas};
+    const shipGot = JSON.parse(tw.eval(`(() => { const was = {view, panel: data.panel, fuel: data.fuel, hull: data.hull, docking: data.docking, ship: data.ship, mapWas: TB.mapWas, got: data.got_at};
+      data.got_at = Date.now();
       view = "ship"; const off = id => ({id, level: "off", words: "", latched: false});
       data.ship = Object.assign({}, data.ship, {type: "explorer_nx", name: "explorer_nx", ident: "BR-03E", max_range: 90.66, cargo_capacity: 64});
       data.hull = {pct: 20}; data.fuel = {live: true, main: 20, pct: 12, capacity: 160};
@@ -6308,6 +6309,8 @@ const releasePayloads = async () => {
         ...["shields", "overheat", "interdiction", "under_attack", "canopy", "wanted", "mass_lock", "fsd", "silent"].map(off)]};
       render();
       const q = s => document.querySelector("#shipLights " + s), tiles = document.querySelectorAll("#shipLights .tb-lt");
+      // Fable round 14: a redraw with no new payload counts from the payload's arrival, not from the redraw
+      data.got_at -= 40000; render(); const later = q("[data-oxygen]").textContent; data.got_at += 40000; render();
       const out = {shown: !document.getElementById("shipView").hidden, onShip: document.body.classList.contains("tb-on-ship"), tiles: tiles.length, wide: document.querySelectorAll("#shipLights .wide").length,
         life: [q(".pulse .tb-ltname").textContent, q("[data-oxygen]").textContent], tap: q("button[data-panel-ack]").dataset.panelAck, oneTapOnly: document.querySelectorAll("#shipLights button").length,
         hull: [...tiles].find(t => /^Hull/i.test(t.textContent)).className, fuel: [...tiles].find(t => /^Fuel/i.test(t.textContent)).textContent,
@@ -6318,12 +6321,14 @@ const releasePayloads = async () => {
       data.levels = lv; Object.keys(unsoldCfg).forEach(k => delete unsoldCfg[k]); Object.assign(unsoldCfg, cfg);
       out.voice = tabShowPage("near"); out.stayedVoice = view;
       data.docking = {pad: 7}; TB.mapWas = false; tabAutoView(); out.stayedPad = view; out.beforeMap = TB.beforeMap;
-      Object.assign(data, {panel: was.panel, fuel: was.fuel, hull: was.hull, docking: was.docking, ship: was.ship}); TB.mapWas = was.mapWas; view = was.view; render();
+      out.later = later;
+      Object.assign(data, {panel: was.panel, fuel: was.fuel, hull: was.hull, docking: was.docking, ship: was.ship, got_at: was.got}); TB.mapWas = was.mapWas; view = was.view; render();
       out.backHidden = document.getElementById("shipView").hidden; out.backOff = !document.body.classList.contains("tb-on-ship");
       return JSON.stringify(out); })()`));
     const shipWant = {shown: true, onShip: true, tiles: 16, wide: 2, life: ["Life support", "off · oxygen about 1:30 · goes out when it's back on"], tap: "off_after_repair", oneTapOnly: 1,
       hull: "tb-lt tb-lt-warning", fuel: "Fuellow · 12 % · scooping", card: ["static/ships/explorer_nx.webp", "BR-03E", "Caspian Explorer · 90.7 ly"], group: true, hereGroup: false,
-      levels: ["ok", "warn", "urgent"], voice: false, stayedVoice: "ship", stayedPad: "ship", beforeMap: null, backHidden: true, backOff: true};
+      levels: ["ok", "warn", "urgent"], voice: false, stayedVoice: "ship", stayedPad: "ship", beforeMap: null, later: "off · oxygen about 0:50 · goes out when it's back on",
+      backHidden: true, backOff: true};
     const goodShip = JSON.stringify(shipGot) === JSON.stringify(shipWant);
     allOk = allOk && goodShip;
     console.log(goodShip ? "OK" : "FAIL", "| ship page |", goodShip ? "card, lights, stays put" : JSON.stringify(shipGot));
@@ -10338,6 +10343,7 @@ const releasePayloads = async () => {
     got.moved = pick("jump", "fsd_charge", {system: "X"}, "Jumping.");
     w.eval(`data.crew.rows = {}; data.crew.members.navigator.name = " mira "`);   // #25: one person in two roles
     got.sameName = pick("jump", "fsd_charge", {system: "X"}, "Jumping.");   // the Navigator, also Mira: not "Ask Mira"
+    got.labSame = w.eval(`(l => l && l.text)(labLine("fsd_charge", "business", {crew: "only"}))`);   // nor in the audition
     w.eval(`data.crew.members.navigator.name = null`);
     got.xoFor = pick(null, "speech_on", {}, "On.");   // the XO's own line: never {xo}
     // the voice lab: as the alerts (none with the crew off), "only" with made-up names, and the audition
@@ -10371,7 +10377,7 @@ const releasePayloads = async () => {
       on: [["Tank full.", "The Navigator can plot."], ["Jumping. Ask the Engineer about the drive."], ["Known. 4 bodies. The Engineer agrees."]],
       named: [["Jumping. Ask Mira about the drive."], ["Known. 4 bodies. Mira agrees."]],
       moved: ["Jumping."],
-      sameName: ["Jumping."],
+      sameName: ["Jumping."], labSame: null,
       xoFor: ["On."],
       lab: ["Jumping. Ask the Engineer about the drive.", "Jumping. Ask Mira about the drive.", null, "The Navigator can plot."],
       audition: [[["fsd_charge", "business", "Jumping. Ask Mira about the drive."]], [["Audition done", false]]],

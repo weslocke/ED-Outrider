@@ -2,6 +2,23 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-22 · Fable round 14, batch 4: the Ship page and the crew audition
+- **Why:** six bugs from the Fable sweep of 2026-12-22.
+  - The oxygen countdown restarted from the payload's figure on every redraw (tapping to Ship), up to ~45 s too much.
+  - The Danger light said "check life support" in the SRV, a fighter or on foot.
+  - Two modules of one kind and different sizes were named twice in the Modules light and the spoken reminder.
+  - The Ship card's Modules figure kept the last Loadout's after an AFMU's repair or a Repair all.
+  - A shield generator a Loadout listed off read "down · repaired, recharging" for as long as it stayed off.
+  - Audition: crew lines still played a line naming the member who says it under another role (#25's rule).
+- **The change:** page.js stamps a payload's arrival (`data.got_at`) and `oxygenNow` counts from it. panel.py's
+  danger light says "in danger" outside the ship, and `State.panel` takes the alarm's flag in the ship only, as
+  module_watch does. The module words are deduplicated (`State.panel`, `module_watch`). `Journals.note_repair` keeps
+  each ship's repairs since its Loadout, which `State.ship_fit` applies. `Journals.modules_listed` marks a module a
+  Loadout listed off: the Shields light says "down · generator off" for it. labLine's "only" uses crewLineOk.
+  tablet.md says the Danger and Shields words.
+- **Tests:** test_panel (danger outside the ship, the generator listed off, a name once, the lowest module after a
+  repair), page_smoke (the oxygen 40 s after its payload; the audition under #25's rule).
+
 ## 2026-12-22 · Fable round 14, batch 3: phenomena
 - **Why:** five bugs from the Fable sweep of 2026-12-22.
   - A screenshot at a stellar phenomenon before any scan was held until you left the site, even with codex folders

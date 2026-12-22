@@ -51,7 +51,10 @@ power, and a board of lights that stays dark while all is well.
   switching one back on, so tap it when you have.
 - **Lights that stay lit until tapped:** Modules, heat after an overheat ("overheated 38 s · check modules"), Under
   attack (also out by itself after a quiet minute) and Canopy. **Clear** puts out every light that needs a tap.
-- **Danger with no known cause** says "check life support": the game writes nothing when you switch it off by hand.
+- **Danger with no known cause** says "check life support" in your ship: the game writes nothing when you switch it
+  off by hand. In the SRV, a fighter or on foot it says "in danger".
+- **Shields** down say "repaired, recharging" after the AFMU repaired the generator, and "generator off" when the
+  game listed it off (at login or outfitting): switch it on.
 - **It keeps the page:** a tablet showing Ship stays on it. Nothing switches its page but a tap.
 - The unsold and fuel warning levels are the PC's (Settings there), on every tablet.
 

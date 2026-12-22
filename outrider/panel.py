@@ -31,10 +31,11 @@ def capitalised(words):
 
 
 def lights(flags, legal=None, settling=False, life_support=None, off_words=(), shields_repaired=False, has_shields=True,
-           under_attack=False, canopy=False, overheated=None):
+           under_attack=False, canopy=False, overheated=None, shields_listed=False):
     """The server's lights, in the page's order. `life_support`: None, or the alarm's "live" (the flag follows it) or
     "listed" (a Loadout said so); `settling`: the danger flag is only the FSD's leftover (State.arrival_danger_until);
-    `off_words`: the other modules left off, as a voice says them; `overheated`: seconds of the last overheat."""
+    `off_words`: the other modules left off, as a voice says them; `overheated`: seconds of the last overheat;
+    `shields_repaired`: a generator repaired and left off (recharging once on), `shields_listed`: one a Loadout listed off."""
     in_ship = bool(flags & FLAG_IN_MAIN_SHIP)
     danger, interdicted = bool(flags & FLAG_IN_DANGER), bool(flags & FLAG_INTERDICTED)
     down = in_ship and has_shields and not flags & (FLAG_SHIELDS_UP | FLAG_DOCKED | FLAG_LANDED)
@@ -50,14 +51,17 @@ def lights(flags, legal=None, settling=False, life_support=None, off_words=(), s
         danger_light = light("danger", "settling", "FSD settling")
     elif flags & (FLAG_SCOOPING | FLAG_OVERHEATING | FLAG_FSD_CHARGING | FLAG_FSD_JUMP):
         danger_light = light("danger", "warning", "in danger")
-    else:   # life support switched off by hand writes nothing: this is the one sign of it
+    elif in_ship:   # life support switched off by hand writes nothing: this is the one sign of it
         danger_light = light("danger", "warning", "check life support")
+    else:   # the SRV, a fighter, on foot: the ship's life support is not what this is (Fable round 14)
+        danger_light = light("danger", "warning", "in danger")
     return [
         light("life_support", "warning", "off · listed at login" if life_support == "listed" else "off") if life_support else light("life_support"),
         light("off_after_repair", "caution", "off: " + " · ".join(capitalised(w) for w in off_words) + " · tap when back on", True)
         if off_words else light("off_after_repair"),
         danger_light,
-        light("shields", "caution", "down · repaired, recharging" if shields_repaired else "down") if down else light("shields"),
+        light("shields", "caution", "down · repaired, recharging" if shields_repaired else "down · generator off" if shields_listed
+              else "down") if down else light("shields"),
         light("overheat", "warning", "overheating") if hot else
         (light("overheat", "advisory", f"overheated {overheated} s · check modules", True) if overheated is not None else light("overheat")),
         light("interdiction", "warning", "being interdicted") if interdicted else light("interdiction"),

@@ -38,6 +38,11 @@ class Lights(unittest.TestCase):
         self.assertEqual(level(P.lights(danger, settling=True, under_attack=True), "danger")["level"], "warning")
         self.assertEqual(level(P.lights(danger | P.FLAG_INTERDICTED, life_support="live"), "danger")["level"], "warning")
 
+    def test_danger_outside_the_ship_is_not_its_life_support(self):
+        """Fable round 14: in the SRV, a fighter or on foot the danger flag's last reason read "check life support"."""
+        for where in (1 << 26, 1 << 25, 0):   # InSRV, InFighter, neither (on foot)
+            self.assertEqual(level(P.lights(where | P.FLAG_IN_DANGER), "danger")["words"], "in danger", where)
+
     def test_shields_only_when_there_is_something_to_say(self):
         self.assertEqual(level(P.lights(SHIP), "shields")["level"], "caution")
         self.assertEqual(level(P.lights(SHIP, has_shields=False), "shields")["level"], "off")        # none fitted
@@ -45,6 +50,7 @@ class Lights(unittest.TestCase):
         self.assertEqual(level(P.lights(SHIP | P.FLAG_LANDED), "shields")["level"], "off")
         self.assertEqual(level(P.lights(0), "shields")["level"], "off")                              # in the SRV or on foot
         self.assertEqual(level(P.lights(SHIP, shields_repaired=True), "shields")["words"], "down · repaired, recharging")
+        self.assertEqual(level(P.lights(SHIP, shields_listed=True), "shields")["words"], "down · generator off")
 
     def test_overheat_is_red_while_hot_then_a_latched_reminder(self):
         self.assertEqual(level(P.lights(SHIP | P.FLAG_OVERHEATING), "overheat")["level"], "warning")
@@ -287,6 +293,36 @@ class ShipPanel(unittest.TestCase):
                 return ok.status, bad.status, ack.status
         self.assertEqual(asyncio.run(go()), (200, 400, 400))
         self.assertEqual(self.state.levels, {"unsoldCfg": {"warn": 5, "urgent": None}})
+
+    def test_a_generator_listed_off_is_not_recharging(self):
+        """Fable round 14: a shield generator a Loadout listed off read "down · repaired, recharging" for good."""
+        self.status(SHIP)
+        self.loadout([("Slot03_Size5", "int_shieldgenerator_size5_class2", 1.0, False)])
+        self.assertEqual(level(self.lights(300), "shields")["words"], "down · generator off")
+        self.repair("$int_shieldgenerator_size5_class2_name;", "Shield Generator", off=301)   # repaired after all
+        self.assertEqual(level(self.lights(302), "shields")["words"], "down · repaired, recharging")
+
+    def test_a_name_twice_is_said_once(self):
+        """Fable round 14: two modules of one kind and different sizes read "Multi-cannon · Multi-cannon"."""
+        self.status(FULL)
+        self.repair("$hpt_multicannon_gimbal_large_name;", "Multi-Cannon")
+        self.repair("$hpt_multicannon_gimbal_medium_name;", "Multi-Cannon")
+        self.assertEqual(level(self.lights(), "off_after_repair")["words"].count("ulti-"), 1)
+        self.state.module_watch(self.j.status_json, self.t0 + 600)
+        said = [m for m in self.j.moments if m["kind"] == "modules_off"][-1]["modules"]
+        self.assertEqual(len(said), len(set(said)))
+
+    def test_the_lowest_module_follows_a_repair(self):
+        """Fable round 14: the Ship card's Modules figure kept the Loadout's after an AFMU's repair or a Repair all."""
+        self.status(FULL)
+        self.loadout([("Slot14_Size1", "int_dockingcomputer_advanced", 0.7, True), ("Radar", "int_sensors_size8_class2", 0.9, True)])
+        self.assertEqual(self.state.panel()["lowest_module"], 70)
+        self.repair("$int_dockingcomputer_advanced_name;", "Docking Computer", off=1)
+        self.assertEqual(self.state.panel()["lowest_module"], 90)
+        self.j.handle({"timestamp": self.iso(2), "event": "RepairAll", "Cost": 100})
+        self.assertEqual(self.state.panel()["lowest_module"], 100)
+        self.loadout([("Slot14_Size1", "int_dockingcomputer_advanced", 0.8, True)], off=3)   # a new Loadout says again
+        self.assertEqual(self.state.panel()["lowest_module"], 80)
 
     def test_lowest_module_and_whether_shields_are_fitted(self):
         self.status(FULL)
