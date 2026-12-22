@@ -13467,9 +13467,19 @@ function onData() {
   }
   const k = (data.codex_recent || [])[0];
   if (k && k.ts !== lastCodexTs) {
-    if (lastCodexTs) { const what = k.voucher ? `codex voucher · ${k.voucher.toLocaleString()} cr` : "new to your codex for this region"; alertOut("codex", `📖 ${k.name}`, what, {say: () => line("codex", {entry: k.name, what}, `Codex: ${k.name}, ${what}.`)}); toast(`📖 ${k.name} — ${what}`); }
+    if (lastCodexTs) {
+      const what = codexWhat(k.voucher, false), said = codexWhat(k.voucher, true);
+      alertOut("codex", `📖 ${k.name}`, what, {say: () => line("codex", {entry: k.name, what: said}, `Codex: ${k.name}, ${said}.`)});
+      toast(`📖 ${k.name} — ${what}`);
+    }
     lastCodexTs = k.ts;
   }
+}
+// a new codex entry's words: spoken, the voucher grouped as en-US, since spokenText reads another locale's "50.000" as
+// the decimal 50 (Fable round 14: the voucher was said a thousand times too small in a German browser)
+function codexWhat(voucher, spoken) {
+  return voucher ? `codex voucher · ${spoken ? voucher.toLocaleString("en-US") : voucher.toLocaleString()} cr`
+    : "new to your codex for this region";
 }
 // ---- the spoken-line transcript, drawn only while its section of Settings is open ----
 function fateGroup(f) {   // hoisted: setFate counts by it

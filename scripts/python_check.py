@@ -90,9 +90,17 @@ def notice(reason, forced=None):
                       bar])
 
 
+def too_new(version=None):
+    """Whether this Python is newer than onnxruntime's builds: the one case where its own Piper (issue #27) counts."""
+    return tuple(version or sys.version_info[:2]) > PIPER_PYTHONS[1]
+
+
 def main(argv):
     reason = why_not()
-    system = bool(reason) and own_piper()   # pip cannot install Piper here, but the system already has it
+    # pip cannot install Piper here, but the system already has it. Only for a Python too new for pip's Piper: one too
+    # old for ED Outrider passed --ok with Piper installed, and the launcher stopped on it instead of trying the
+    # versioned Pythons after it (Fable round 14)
+    system = bool(reason) and too_new() and own_piper()
     if "--system" in argv:
         return 0 if system else 1
     if "--ok" in argv:

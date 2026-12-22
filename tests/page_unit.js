@@ -803,9 +803,12 @@ t("a spoken distance over 1000 stays whole under a browser locale that groups wi
     const was = Number.prototype.toLocaleString;
     Number.prototype.toLocaleString = function (l, o) { return was.call(this, l || "de-DE", o); };
     try { return JSON.stringify([spokenText(pinSpokenDist(4500000)), spokenText(spokenLy(2345)),
-                                 spokenText(factorsSaid({name: "Fac", system: "Sol", ly: 1200}))]); }
+                                 spokenText(factorsSaid({name: "Fac", system: "Sol", ly: 1200})),
+                                 spokenText(codexWhat(50000, true)), codexWhat(50000, false)]); }
     finally { Number.prototype.toLocaleString = was; } })()`));
-  assert.deepStrictEqual(out, ["4,500 kilometres", "2,345 light-years", "Nearest Interstellar Factors: Fac in Sol, 1,200 light-years."]);
+  // Fable round 14: the codex voucher too ("50.000 cr" was said "50 credits"); the card keeps the browser's grouping
+  assert.deepStrictEqual(out, ["4,500 kilometres", "2,345 light-years", "Nearest Interstellar Factors: Fac in Sol, 1,200 light-years.",
+                               "codex voucher, 50,000 credits", "codex voucher · 50.000 cr"]);
   assert.ok(!/toLocaleString\(\)\}? ?(kilometres|light-years)/.test(pageJs), "a spoken distance with a bare toLocaleString()");
 });
 t("the EDSM Import block's fold is its own, not Fill-gaps'", () => {

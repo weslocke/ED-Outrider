@@ -411,6 +411,7 @@ SELLER_REFRESH_S = 6 * 3600  # ...or this long (carriers move)
 # Universal Cartographics at a fleet carrier, your own too, pays this share of a station's price (the evidence is beside
 # outrider.unsold's CARRIER_UC_SHARE). Vista pays in full.
 CARRIER_UC_SHARE = outrider.unsold.CARRIER_UC_SHARE if outrider.unsold else 0.75
+ESTIMATE_STATION_PRICE_TS = "2026-12-20T16:18:09Z"   # f75c21f: from then on the cartographic estimate is a station's price
 EDSM_SYSTEM = "https://www.edsm.net/api-v1/system"
 EDSM_SPHERE = "https://www.edsm.net/api-v1/sphere-systems"
 EDSM_BODIES = "https://www.edsm.net/api-system-v1/bodies"   # ?systemName=: {name, bodyCount, bodies: [{type...}]}
@@ -4756,7 +4757,7 @@ class Journals:
                         meta_set(self.db, "hull", self.hull)
                     self.modules_repaired(ts)
             elif name == "MultiSellExplorationData":
-                self.add_earnings(ts, ev.get("TotalEarnings") or 0)
+                self.add_earnings(ts, ev.get("TotalEarnings") or 0, self.carto_station_price(ts, ev.get("TotalEarnings") or 0))
                 # one row per page (source): 'Sell all' writes several pages in the same second
                 self.note_sale_event(ts, "carto", ev.get("BaseValue"), ev.get("Bonus"), ev.get("TotalEarnings"),
                                      len(ev.get("Discovered") or []), 0)
@@ -4767,7 +4768,7 @@ class Journals:
                     self.db.execute("INSERT INTO sales VALUES (?, ?, ?)",
                                     (d.get("SystemName"), ts, d.get("NumBodies")))
             else:  # the pre-3.3 sale event: just a list of system names
-                self.add_earnings(ts, ev.get("TotalEarnings") or 0)
+                self.add_earnings(ts, ev.get("TotalEarnings") or 0, self.carto_station_price(ts, ev.get("TotalEarnings") or 0))
                 self.note_sale_event(ts, "carto", ev.get("BaseValue"), ev.get("Bonus"), ev.get("TotalEarnings"),
                                      len(ev.get("Systems") or []), 0)
                 self.new_sales.append((ts, "carto"))
@@ -5853,7 +5854,7 @@ class Journals:
             self.moment("game_start", ts, cmdr=ev.get("Commander") or c.get("name") or "", ship=ship,
                         mode=ev.get("GameMode") or "", away=away_text(ts_seconds(ts) - ts_seconds(since)) if since else None)
             c.update(name=ev.get("Commander") or c.get("name"), fid=ev.get("FID") or c.get("fid"),
-                     credits=ev.get("Credits"), loan=ev.get("Loan"), login_ts=ts, earned=0,
+                     credits=ev.get("Credits"), loan=ev.get("Loan"), login_ts=ts, earned=0, sold=0,
                      mode=ev.get("GameMode"))
         self.commander = c
         self.cmdr_changed = True
@@ -5918,6 +5919,11 @@ class Journals:
         if market is not None and market != d.get("market_id"):
             return None, market, None
         return d.get("station"), d.get("market_id"), d.get("type")
+
+    def carto_station_price(self, ts, paid):
+        """What a cartographic sale paid, at a station's price: a fleet carrier (the player's own too) pays
+        CARRIER_UC_SHARE of it, and the journal records what it paid."""
+        return paid / CARRIER_UC_SHARE if self.sale_place(ts)[2] == "FleetCarrier" else paid
 
     def note_sale_event(self, ts, kind, base, bonus, total, systems, species, x5_check=None, market=None):
         """A sale's sale_events row (one per journal line: source), with where you were docked and the ship flown."""
@@ -6044,9 +6050,13 @@ class Journals:
         line = outrider.cargo.carrier_fold(cid, events, markets, counts)["lines"].get(commodity)
         return line["count"] if line else 0
 
-    def add_earnings(self, ts, amount):
+    def add_earnings(self, ts, amount, station_price=None):
+        """What a sale paid since the login (earned), and the same at a station's price (sold: This session's found
+        takes it from the unsold estimate, which is a station's price; a fleet carrier pays CARRIER_UC_SHARE of it,
+        Fable round 14)."""
         c = self.commander
         if c and amount and ts >= c.get("login_ts", ""):
+            c["sold"] = int(c.get("sold", c.get("earned") or 0) + (amount if station_price is None else station_price))
             c["earned"] = (c.get("earned") or 0) + int(amount)
             self.cmdr_changed = True
             meta_set(self.db, "commander", c)
@@ -6072,8 +6082,10 @@ class Journals:
             if row:
                 self.mining_close(row, ts)
                 row = None
-            if name == "Died":
-                self.recap_mark = ts   # S21: no recap of what a death ended (a dock after the respawn says nothing of it)
+            if name == "Died" and ts > (self.recap_mark or ""):
+                # S21: no recap of what a death ended (a dock after the respawn says nothing of it). Only forward: a
+                # re-read replays every old death, and the kept mark went back to the last one (Fable round 14)
+                self.recap_mark = ts
                 meta_set(self.db, "recap_mark", ts)
             elif name in MINING_RECAP_ON:
                 self.mining_recap(name, ts)
@@ -15542,7 +15554,7 @@ class State:
             return None
         found = None
         if self.unsold_login[0] == login and self.unsold_login[1] is not None and isinstance(u.get("total"), (int, float)):
-            found = max(0, int(u["total"] - self.unsold_login[1] + (c.get("earned") or 0)))
+            found = max(0, int(u["total"] - self.unsold_login[1] + c.get("sold", c.get("earned") or 0)))
         return dict(st, found=found)
 
     STREAK_SHOWN = 20    # arrivals in the streak strip
@@ -15644,6 +15656,13 @@ class State:
         sales = [dict(r) for r in self.db.execute(
             """SELECT e.*, s.estimate FROM sale_events e
                LEFT JOIN sale_estimates s ON s.ts = e.ts AND s.kind = e.kind ORDER BY e.ts, e.source""")]
+        # since f75c21f the estimate is a station's price, and a fleet carrier pays CARRIER_UC_SHARE of it (what the
+        # journal records): compared at the carrier's price, or every carrier trip read -25 % (Fable round 14). Older
+        # estimates were fitted to carrier sales already
+        for x in sales:
+            if x["kind"] == "carto" and x["estimate"] is not None and x.get("station_type") == "FleetCarrier" \
+                    and x["ts"] >= ESTIMATE_STATION_PRICE_TS:
+                x["estimate"] = round(x["estimate"] * CARRIER_UC_SHARE)
         # selling in several batches at one station is one sale: merge carto sales within an hour
         carto_sales = []
         for x in (x for x in sales if x["kind"] == "carto"):
@@ -17470,7 +17489,10 @@ class State:
 
     def refresh_leases(self, edmc=...):
         """Write this instance's lease (the services it means to send) in every live journal folder it can write, and
-        read the others' (and EDMC's switches on the game PC). Cheap: a few small files."""
+        read the others' (and EDMC's switches on the game PC). Cheap: a few small files. A change in what the Uploads
+        box shows (a switch greyed out, a hold) bumps the payload: a greyed-out switch cannot be clicked, so nothing
+        else would free it once EDMC's upload is switched off (Fable round 14)."""
+        shown = self.lease_view()
         if self.leases is None:
             iid = meta_get(self.db, "instance_id")
             # the id belongs to this computer and this database file (its path and inode: a copy has another inode,
@@ -17539,6 +17561,12 @@ class State:
         # EDMC on this PC: given by watch_leases (found on a worker thread: on Windows `tasklist` takes a second or two,
         # and it stalled the loop every minute), else looked up here (a switch from the page, the start)
         self.edmc = edmc if edmc is not ... else (outrider.uploads.edmc_uploads() if self.game_pc else None)
+        if self.lease_view() != shown:
+            self.bump()
+
+    def lease_view(self):
+        """What the leases and EDMC make the Uploads box show: each service's start block and conflict."""
+        return [(self.upload_start_block(s), self.upload_conflict(s)) for s in outrider.uploads.SERVICES]
 
     def drop_leases(self):
         """At shutdown: this instance's leases claim nothing any more (another may take over at once), but keep its

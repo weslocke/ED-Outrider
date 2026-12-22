@@ -286,6 +286,27 @@ class Stints(unittest.TestCase):
         self.dock(1300)
         self.assertEqual(self.recaps(), [])
 
+    def test_a_re_read_does_not_repeat_the_recap(self):
+        """Fable round 14: a re-read replays an old death, which moved the kept recap_mark back before the last recap,
+        so the next jump out said it again."""
+        self.jump(-50)
+        self.j.handle({"event": "Loadout", "timestamp": self.at(1), "Ship": "python", "ShipID": 7, "ShipName": "Digger",
+                       "ShipIdent": "DG", "CargoCapacity": 128, "MaxJumpRange": 20.0, "Modules": [{"Slot": "Slot01", "Item": "int_refinery_size4_class5"}]})
+        self.drop(2)
+        self.prospect(10, lode="Opal", water=12.0)
+        for i in range(22):
+            self.refine(100 + i * 40, "platinum")
+        self.leave(1000)
+        self.dock(1100)
+        self.assertEqual(len(self.recaps()), 1)
+        mark = self.j.recap_mark
+        self.j = ed_outrider.Journals(self.db)
+        self.j.handle({"event": "Died", "timestamp": "2021-01-01T00:00:00Z"})   # an old death, read again
+        self.assertEqual(self.j.recap_mark, mark)
+        self.j.handle({"event": "Undocked", "timestamp": self.at(1200), "StationName": "Hub", "StationType": "Coriolis", "MarketID": 5})
+        self.dock(1300)
+        self.assertEqual(self.recaps(), [])
+
     def test_the_recap_on_leaving_or_docking(self):
         """Round 10's S21: a recap as you dock or jump away after mining, never at a ring exit (the author's answer 17):
         the ring of the latest stint, its stints since you arrived (or since the last recap), MINING_RECAP_MIN_T tons at

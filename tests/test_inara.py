@@ -685,6 +685,19 @@ class Server(unittest.TestCase):
         self.state.edmc = dict(self.state.edmc, running=False)
         self.assertIsNone(self.state.uploads_summary()["eddn"]["start_block"])
 
+    def test_a_greyed_switch_frees_itself_when_edmc_stops_sending(self):
+        """Fable round 14: a greyed-out switch cannot be clicked, so the minute's lease check must send the page a new
+        payload once EDMC's EDDN is off; a check that changes nothing sends none."""
+        self.state.upload_cfg["eddn"]["enabled"] = False
+        self.state.refresh_leases({"running": True, "eddn": True, "edsm": False, "inara": False})
+        self.assertIsNotNone(self.state.uploads_summary()["eddn"]["start_block"])
+        v = self.state.version
+        self.state.refresh_leases({"running": True, "eddn": True, "edsm": False, "inara": False})
+        self.assertEqual(self.state.version, v)
+        self.state.refresh_leases({"running": True, "eddn": False, "edsm": False, "inara": False})
+        self.assertIsNone(self.state.uploads_summary()["eddn"]["start_block"])
+        self.assertGreater(self.state.version, v)
+
     def test_a_failed_tick_sends_nothing_twice(self):
         """What was sent (the Sent record) is in the hub's snapshot, which the tick's checkpoint takes."""
         snap = self.state.uploads_hub.snapshot()

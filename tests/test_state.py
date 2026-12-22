@@ -1790,6 +1790,20 @@ class BatchAIntegrity(unittest.TestCase):
         self.assertEqual([tuple(r) for r in self.db.execute("SELECT kind, estimate FROM sale_estimates")], [("carto", 31)])
         self.assertEqual(self.state.ledger()["trips"][0]["estimate"], 31)
 
+    def test_a_carrier_sale_is_estimated_at_the_carriers_price(self):
+        """Fable round 14: the estimate is a station's price since f75c21f, and a fleet carrier pays 75 % of it: the
+        ledger compares the sale with that, so a right estimate reads 0 %, not -25 %."""
+        now = ed_outrider.iso_ts(time.time() - 60)
+        live = os.path.join(self.tmp, "live")
+        dock = {"timestamp": ed_outrider.iso_ts(time.time() - 90), "event": "Docked", "StationName": "X9X-9XX",
+                "StationType": "FleetCarrier", "MarketID": 3700000001, "StarSystem": "S1", "SystemAddress": 1}
+        self.write(live, "Journal.2026-01-01T000000.01.log", [dock, self.page(now, 300_000_000, ["A"])])
+        self.j.scan_dir(live)
+        self.state.unsold_log = [(ed_outrider.iso_ts(time.time() - 120),
+                                  {"carto": {"estimated_payout": 400_000_000}, "bio": {"estimated_value": 0}})]
+        self.state.note_sale_estimates()
+        self.assertEqual(self.state.ledger()["trips"][0]["estimate"], 300_000_000)
+
     # ---- F15 / F49 / F16: sold or already-lost data is not lost again ----
     def star_and_record(self, ts, id64):
         self.j.handle(scan(ts, f"S{id64}", id64, 0, f"S{id64}", star=True)[2])

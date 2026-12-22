@@ -2,6 +2,26 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-22 · Fable round 14, batch 1: uploads, carrier sales, the launcher, the recap, the voucher
+- **Why:** five bugs from the Fable sweep of 2026-12-22 (eac5aca..d2ff471).
+  - A greyed-out upload switch (EDMC sending that service) stayed greyed after EDMC's upload was switched off: the
+    minute's lease check never sent the page a new payload, and the greyed box cannot be clicked.
+  - Since the cartographic estimate became a station's price (2026-12-20), History's ledger read about −25 % for
+    every sale at a fleet carrier, and Now's This session "~N found" dropped by a quarter of what was sold there.
+  - `scripts/python_check.py --ok` passed a Python older than 3.11 that has Piper installed, so the Linux launcher
+    took it and stopped instead of trying the newer Pythons after it.
+  - A journal re-read moved the mining recap's kept mark back to the last death, so the last recap could be said again.
+  - The codex voucher was spoken in the browser's grouping ("50.000 cr" said "50 credits" in a German browser).
+- **The change:** `State.refresh_leases` bumps the payload when a service's start block or conflict changes
+  (`lease_view`). `Journals.add_earnings` keeps `sold` beside `earned`: a carrier's cartographic payout at a station's
+  price (`carto_station_price`), which This session's found adds; `State.ledger` compares a carrier sale with
+  75 % of an estimate made since `ESTIMATE_STATION_PRICE_TS` (older estimates were fitted to carrier sales). The
+  system's own Piper counts only for a Python too new for pip's (`too_new`). A death moves `recap_mark` only forward.
+  page.js `codexWhat` gives the spoken voucher en-US grouping. Nothing stored changes shape.
+- **Tests:** test_inara (the switch frees itself), test_pages (found after a carrier sale), test_state (the ledger's
+  carrier estimate), test_server_mode (an old Python with Piper), test_mining (a re-read's old death), page_unit (the
+  spoken voucher under a dot-grouping locale).
+
 ## 2026-12-21 · The In progress elsewhere reminder follows Count first footfall
 - **Why:** a leftover from #34. The reminder that a sample run is unfinished on another body shows at 1 of 3 only
   when the run is worth your species level, and it judged a value with the first-footfall ×5 already in, so a 2M
