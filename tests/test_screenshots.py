@@ -297,6 +297,14 @@ class Convert(unittest.TestCase):
             self.assertGreater(len(c.read()), len(full))
         self.assertEqual(len(os.listdir(folder)), 4)   # never over one another: " (2)"...
 
+    def test_a_phenomenons_subject_has_no_distance(self):
+        """Fable round 14: a shot at a stellar phenomenon (its subject has no distance) said "(None m away)"."""
+        shot = {"ts": "2026-12-20T10:00:00Z", "system": "Sys A",
+                "subject": {"kind": "phen", "name": "Prasinum Metallic Crystals", "dist": None}}
+        self.assertEqual(S.metadata(shot)["subject"], "Prasinum Metallic Crystals")
+        shot["subject"] = {"kind": "bio", "name": "Stratum Tectonicas - Lime", "dist": 12}
+        self.assertEqual(S.metadata(shot)["subject"], "Stratum Tectonicas - Lime (12 m away)")
+
     def test_full_and_copies_with_what_it_shows(self):
         src = bmp(os.path.join(self.d, "Screenshot_0001.bmp"), 3072, 1728)
         cfg = dict(S.DEFAULTS, medium=1920, small=4000)   # small larger than the shot: never upscaled

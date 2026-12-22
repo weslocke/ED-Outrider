@@ -3703,6 +3703,7 @@ class JournalsRegistry(unittest.TestCase):
         "commander_filter": "a setting: [journals] commander",
         "upload_mode": "what the scan lets the uploads hub do with what it reads: set by each scan_dir call",
         "pad_delay": "a setting: [speech] pad_delay",
+        "nsp_hold": "a setting: whether [screenshots] files a phenomenon shot (State.shots_step)",
     }
     # meta key -> why it is NOT cleared by RESET_JOURNAL_DATA
     KEPT_THROUGH_REREAD = {

@@ -224,7 +224,8 @@ upstream project's choices, not rules of the game.
   (Titans, Guardian beacons, generation ships, listening posts; tourist beacons, number stations and memorials are
   shown, not said; ordinary megaships are traffic and left out), surface sites (Guardian, Thargoid, the planetary
   anomaly; "other" is shown, never said: nobody knows what it is), notable stellar phenomena (once a visit while the
-  system has sites you have not dropped at: Canonn's reports on arrival, then your own record, then the FSS listing;
+  system has entries reported there you have not logged, or sites you have not dropped at: Canonn's reports on arrival,
+  then your own record, then the FSS listing;
   PLAN-nsp-alert, 2026-11-10). Curiosities get one line per system, never the list ("check your panels"), once
   per system ever (meta `curious_said`, live-only, the last 2,000 in the order said).
 - **Rings to mine: the page chooses, the server only reports** (2026-10-18, Settings → Mining). Every live Scan of a
@@ -1987,7 +1988,10 @@ upstream project's choices, not rules of the game.
   codex`, off by default): a shot that knows its plant or formation is also saved to `Biology/<genus>/<species>/<colour>/`
   (no colour folder for a species with none) or `Geology/<group>/<formation>/`, or, for a shot taken during a drop at
   a phenomenon in space, `Phenomena/<group>/<entry>/` (the codex entry logged in that visit, the latest before the shot
-  or else the visit's first; none logged, none filed), inside the export folder, whichever
+  or else the visit's first; none logged, none filed. A shot before the first is held for it only when filing needs it,
+  codex folders on or {subject} in the file's name, and goes the moment it is logged: Fable round 14, it waited for
+  the visit's end, its picture and clipboard copy with it, and a restart at the site lost it), inside the export
+  folder, whichever
   commander took it: a copy beside the shot's own, never instead of it. The names are the shipped lists' English ones
   (the exobiology rules and their colour tables, `geo_codex.json`) in any game language, so the checklists find them.
   The Exo-Biology checklist itself reads colours the same way (each run's variant code, `own_organic.variant`, PARSER
@@ -2214,8 +2218,10 @@ default (the `tints` box leaves the outlines), it opens on the whole galaxy tilt
 - **Phenomena in a system are said from Canonn's reports, your record or the FSS, once a visit** (the author,
   2026-11-10; PLAN-nsp-alert). On a live arrival Canonn's getSystemPoi (the pins' own ask, one cache) names the codex
   entries reported in space there; the ones you logged in that system are left out, and "new" is new to your codex in
-  the region. With none to say (or Canonn off or down), your own record speaks for a system with sites you have not
-  dropped at; else the FSS listing, as before, and now also on a revisit with sites left. "Done" can only mean dropped at
+  the region, whether or not every site was dropped at (an entry still unlogged is worth naming; Fable round 14 put
+  this in the words, which said every line went quiet with the sites). With none to say (or Canonn off or down), your
+  own record speaks for a system with sites you have not dropped at; else the FSS listing, as before, and now also on
+  a revisit with sites left. "Done" can only mean dropped at
   every site (the journal never says which). Canonn lags and is incomplete (the author's crystals of 2026-11-10 were
   not there hours later), so the line says "reported", never "nothing here". The honk never lists phenomena.
 - **Phenomena: grouped by where you find it, not by the codex's sections** (the author, 2026-11-09). The game files the

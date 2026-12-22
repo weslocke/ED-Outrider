@@ -185,15 +185,33 @@ class Shots(unittest.TestCase):
         self.shot(30)
         self.assertEqual(self.subject()["entry_id"], silicate)
 
-    def test_a_shot_before_the_scan_waits_for_the_visits_end(self):
+    def test_a_shot_before_the_scan_waits_for_the_first_entry(self):
+        """A shot before any scan is held for the visit's first entry, and goes as soon as it is logged (Fable round 14:
+        it waited for the visit's end, the picture and the clipboard copy with it)."""
         self.drop()
         self.shot(5)
         self.assertEqual(self.j.shots_new, [])                                # held: nothing logged yet
         self.codex(40, CRYSTALS)
-        self.ev(60, "SupercruiseEntry", StarSystem="Smojooe CJ-B c13-0", SystemAddress=SYSTEM)
-        self.assertEqual(len(self.j.shots_new), 1)
+        self.assertEqual(len(self.j.shots_new), 1)                            # at the first entry
         self.assertEqual(self.subject()["entry_id"], CRYSTALS)
+        self.codex(45, GEYSER)
+        self.ev(60, "SupercruiseEntry", StarSystem="Smojooe CJ-B c13-0", SystemAddress=SYSTEM)
+        self.assertEqual(len(self.j.shots_new), 1)                            # not twice
         self.assertIsNone(self.j.nsp_drop)
+
+    def test_a_shot_is_held_only_when_filing_needs_it(self):
+        """Fable round 14: with codex folders off and no {subject} in the file's name, nothing waits for the entry."""
+        self.state.shots_cfg = dict(self.state.shots_cfg, codex=False, filename="{system} {date}", subfolder="")
+        self.state.shots_step()
+        self.assertFalse(self.j.nsp_hold)
+        self.drop()
+        self.shot(5)
+        self.assertEqual(len(self.j.shots_new), 1)                            # at once
+        self.assertNotIn("phen", self.j.shots_new[0])
+        for cfg in ({"codex": True}, {"filename": "{subject} {date}"}):
+            self.state.shots_cfg = dict(self.state.shots_cfg, **dict({"codex": False, "filename": "{system} {date}"}, **cfg))
+            self.state.shots_step()
+            self.assertTrue(self.j.nsp_hold, cfg)
 
     def test_a_visit_with_nothing_logged_files_nothing(self):
         self.drop()

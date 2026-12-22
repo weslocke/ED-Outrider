@@ -58,7 +58,9 @@ profane ones included: the co-pilot likes new things.
   - else, as you arrive, your own record of sites you have not dropped at ("... Two still to visit.");
   - else, once the FSS lists them, that listing ("three notable stellar phenomena, all in rings").
 
-  It is quiet once you have dropped at every site. A system Canonn knows nothing of is no proof there is nothing there.
+  Canonn's line is quiet once you have logged every entry it reports there, even with every site dropped at (an entry
+  you missed is still named); the other two once you have dropped at every site. A system Canonn knows nothing of is
+  no proof there is nothing there.
 - **A rare star** resolved by the arrival's own scan or the FSS ("a black hole, the main star", "a Wolf-Rayet star at
   B"). Rare means black holes, Wolf-Rayet, carbon, MS- and S-type, O-type and Herbig Ae/Be stars, supergiants, the rarer
   white dwarfs and exotic stars. Neutron stars and ordinary giants are too common to count.

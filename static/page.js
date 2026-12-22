@@ -3453,7 +3453,7 @@ const ALERT_NAMES = {discovery: "Targeting a system", jump: "FSD charging", arri
 const ALERT_DETAILS = {discovery: "Upbeat if it is known but not fully scanned, a thud if it is visited or fully scanned. Never spoken: the arrival is.",
   arrival: "The streak lengths are under Risk and warnings. The region is said only when the arrival briefing, which opens with it, is not. The sound plays only to correct a targeting call that was wrong.",
   brief: "Said after the honk, or 12 s after arriving without one.",
-  phenomena: "As you arrive, the codex entries other commanders reported in the system (Canonn, [server] canonn_reports), leaving out the ones you have logged there; else your own record of sites you have not dropped at; else the FSS's first listing of them. Once a visit, and not once you have dropped at every site.",
+  phenomena: "As you arrive, the codex entries other commanders reported in the system (Canonn, [server] canonn_reports), leaving out the ones you have logged there; else your own record of sites you have not dropped at; else the FSS's first listing of them. Once a visit. Canonn's line is quiet once you have logged every entry it reports there; the other two once you have dropped at every site.",
   biopic: "Only with Settings → Screenshots → \"Also save tagged screenshots into your codex folders\" on, for a shot taken live (not one converted later). Said by the Exobiologist.",
   geopic: "Only with Settings → Screenshots → \"Also save tagged screenshots into your codex folders\" on, for a shot taken live (not one converted later). Said by the Science Officer.",
   honk: "Not spoken while the arrival briefing is.",
@@ -7073,7 +7073,7 @@ async function loadShotList(el) {
     const bigWord = {medium: "the medium copy", full: "full size", crop: "the crop", small: "the small copy", thumb: "a thumbnail"}[big];
     return `<figure class="shot"><a href="api/screenshots/${x.id}/image?size=${big}" target="_blank" rel="noopener" title="open it (${bigWord})">` +
       `<img src="api/screenshots/${x.id}/image?size=thumb" alt="" loading="lazy"></a><figcaption>${esc(localDay(x.ts))} ${esc(localTime(x.ts))}` +
-      `${x.subject ? ` · ${esc(x.subject.name)} <span class="unk">${x.subject.dist} m</span>` : ""}` +
+      `${x.subject ? ` · ${esc(x.subject.name)}${x.subject.dist != null ? ` <span class="unk">${x.subject.dist} m</span>` : ""}` : ""}` +
       `${x.lat != null && x.lon != null ? ` <button type="button" class="mini" data-shotpin="${x.id}" data-lat="${x.lat}" data-lon="${x.lon}" data-name="${esc(`📷 ${localTime(x.ts)}`)}" title="pin where it was taken">📍</button>` : ""}` +
       `</figcaption></figure>`;
   }).join("") : `<span class="unk">none here</span>`;

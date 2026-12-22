@@ -3602,6 +3602,7 @@ class Journals:
         # seconds, a breached canopy (True), the last overheat's length in seconds
         self.modules_left, self.under_attack_at, self.canopy_breached, self.overheated = {}, None, False, None
         self.nsp_drop = None   # a live visit to a notable stellar phenomenon {system, ts, entries, held} (note_screenshot)
+        self.nsp_hold = True   # whether a shot there before any scan waits for one: State.shots_step sets it
         # in memory only (a restart forgets them, which errs on the quiet side):
         self.body_touched = set()  # (system, body_id) touched down, disembarked or sampled on since arriving there
         self.approached = set()    # (system, body_id) briefed on approach this game session (once each)
@@ -4539,6 +4540,7 @@ class Journals:
             self.end_nsp_drop()
         elif self.nsp_drop and name == "CodexEntry" and ev.get("SystemAddress") == self.nsp_drop["system"] and ev.get("EntryID") is not None:
             self.nsp_drop["entries"].append(ev["EntryID"])
+            self.release_nsp_held()   # the shots held for it go now, not at the visit's end (Fable round 14)
         if name in ("LoadGame", "Died", "Shutdown"):   # what was left off is for the next Loadout to say
             self.life_support_off, self.modules_off, self.loadout_off_said = None, {}, set()
             self.modules_left, self.under_attack_at, self.canopy_breached, self.overheated = {}, None, False, None
@@ -5511,10 +5513,16 @@ class Journals:
     def end_nsp_drop(self):
         """A visit to a notable stellar phenomenon is over (back to supercruise, a jump, docked, the game left): the shots
         held for want of a codex entry go to the converter, as the first entry logged in the visit (none: not filed)."""
-        d, self.nsp_drop = self.nsp_drop, None
-        for shot in (d or {}).get("held") or []:
+        self.release_nsp_held()
+        self.nsp_drop = None
+
+    def release_nsp_held(self):
+        """The shots a visit held go to the converter, as its first entry logged (State.shot_subject; none: not filed)."""
+        d = self.nsp_drop or {}
+        held, d["held"] = d.get("held") or [], []
+        for shot in held:
             if d["entries"]:
-                shot["phen"] = list(d["entries"])   # the first Phenomena entry of the visit (State.shot_subject)
+                shot["phen"] = list(d["entries"][:1])   # the first Phenomena entry of the visit (State.shot_subject)
             self.shots_new.append(shot)
 
     def note_screenshot(self, ev, ts):
@@ -5544,9 +5552,14 @@ class Journals:
                                "heading": heading, "width": ev.get("Width"), "height": ev.get("Height"),
                                "cmdr": (self.commander or {}).get("name")}
         # at a notable stellar phenomenon, in space (no position): the codex entry logged there, the latest before the
-        # shot; none yet: held until the visit ends (end_nsp_drop), then the first one logged in it
+        # shot; none yet: held until the first one is logged (release_nsp_held), or the visit ends. Only when filing
+        # needs it (nsp_hold: codex folders, or {subject} in the file's name): otherwise it waited for nothing, its
+        # picture and the clipboard copy came on leaving, and a restart meanwhile lost it (Fable round 14)
         d = self.nsp_drop
         if d and lat is None and shot["system_id"] is not None and shot["system_id"] == d["system"]:
+            if not d["entries"] and not self.nsp_hold:
+                self.shots_new.append(shot)
+                return
             if not d["entries"]:
                 d["held"].append(shot)
                 return
@@ -14112,6 +14125,9 @@ class State:
     def shots_step(self):
         """Every tick: the live Screenshot events the journal reader noted go to the converter (one task, one shot at a
         time); none while the feature is off (they are dropped: Settings' "convert what is already there" catches up)."""
+        cfg = self.shots_cfg
+        self.journals.nsp_hold = bool(cfg.get("codex")) or any("{subject}" in str(cfg.get(k) or "")
+                                                                for k in ("filename", "subfolder"))
         new, self.journals.shots_new = self.journals.shots_new, []
         if new and not self.shots_why_off():
             for shot in new:
@@ -15295,6 +15311,10 @@ class State:
             raise
         except Exception as e:  # noqa: BLE001 -- offline, Canonn down or slow: said in the panel, asked again later
             answer, err = None, f"Canonn could not be reached ({type(e).__name__})"
+            if isinstance(e, asyncio.TimeoutError) and timeout < CANONN_SITES_TIMEOUT:
+                # a shorter wait than the panel's (the arrival's NSP_REPORT_TIMEOUT) giving up is not Canonn failing:
+                # not kept, or the body's pins showed it for CANONN_SITES_RETRY without their own ask (Fable round 14)
+                return answer, err
         if id64 not in self.canonn_cache and len(self.canonn_cache) >= CANONN_SITES_SYSTEMS:
             del self.canonn_cache[min(self.canonn_cache, key=lambda k: min(v[0] for v in self.canonn_cache[k].values()))]
         self.canonn_cache.setdefault(id64, {})[part] = (now, answer, err)
@@ -15375,6 +15395,9 @@ class State:
                 reported = outrider.canonn_sites.space_entries(answer, ids)
             except ValueError as e:
                 self._canonn_bad(a["id64"], "poi", e)
+        if reported:   # Now's "Reported by Canonn" line and Here ask again (Fable round 14: keyed on scan_version alone)
+            self.scan_version += 1
+            self.bump()
         self.nsp_report_say(a, reported)
 
     def nsp_reported_entries(self, id64, ids):

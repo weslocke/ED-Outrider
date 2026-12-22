@@ -152,6 +152,34 @@ class Arrival(unittest.TestCase):
         self.assertEqual(len(self.asked), 1)
         self.assertEqual(len(self.said("phenomena_reported")), 1)
 
+    def test_the_answer_asks_here_again(self):
+        """Fable round 14: the page asks for Here when scan_version moves; the answer landed after that first ask, so Now's
+        "Reported by Canonn" line waited for the next scan."""
+        a = self.arrive()
+        v = self.state.scan_version
+        self.report(a)
+        self.assertGreater(self.state.scan_version, v)
+
+    def test_the_arrivals_short_wait_is_not_kept_as_a_failure(self):
+        """Fable round 14: the arrival waits NSP_REPORT_TIMEOUT, the body panel's pins CANONN_SITES_TIMEOUT. The
+        arrival giving up was kept as Canonn failing, and the pins showed it for CANONN_SITES_RETRY without asking."""
+        del self.state._canonn_ask
+
+        class Slow:
+            async def __aenter__(self):
+                raise asyncio.TimeoutError()
+
+            async def __aexit__(self, *a):
+                return False
+
+        self.state.spansh = types.SimpleNamespace(cached=lambda i: (None, None),
+                                                  session=types.SimpleNamespace(get=lambda *a, **k: Slow()))
+        ask = lambda t: asyncio.run(self.state._canonn_ask(SYSTEM, "poi", "u", timeout=t))   # noqa: E731
+        self.assertIn("TimeoutError", ask(ed_outrider.NSP_REPORT_TIMEOUT)[1])
+        self.assertNotIn(SYSTEM, self.state.canonn_cache)
+        self.assertIn("TimeoutError", ask(ed_outrider.CANONN_SITES_TIMEOUT)[1])   # the full wait failing: kept
+        self.assertIn("poi", self.state.canonn_cache[SYSTEM])
+
     def test_canonn_down_falls_back_to_your_record(self):
         self.answer = (None, "Canonn could not be reached (ClientError)")
         self.db.execute("INSERT INTO phenomena (system, kind, ts, reached_ts, n) VALUES (?, 'ring', ?, NULL, 3)", (SYSTEM, self.at(-9000)))

@@ -449,7 +449,9 @@ def metadata(shot):
     system, body = shot.get("system") or "", shot.get("body") or ""
     where = body if body and system and body.startswith(system) else " · ".join(p for p in (system, body) if p)
     subj = shot.get("subject") or {}
-    subject = f"{subj['name']} ({subj.get('dist')} m away)" if subj.get("name") else ""
+    # a phenomenon's subject has no distance (Fable round 14: "(None m away)" in every such picture's description)
+    subject = "" if not subj.get("name") else subj["name"] if subj.get("dist") is None \
+        else f"{subj['name']} ({subj['dist']} m away)"
     position = ""
     if shot.get("lat") is not None and shot.get("lon") is not None:
         position = f"latitude {shot['lat']:.5f}, longitude {shot['lon']:.5f}"

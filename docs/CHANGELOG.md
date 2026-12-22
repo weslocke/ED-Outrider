@@ -2,6 +2,24 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-22 · Fable round 14, batch 3: phenomena
+- **Why:** five bugs from the Fable sweep of 2026-12-22.
+  - A screenshot at a stellar phenomenon before any scan was held until you left the site, even with codex folders
+    off: no picture, no clipboard copy for the whole visit, and lost on a restart there.
+  - The arrival's 15 s Canonn ask kept its timeout as Canonn failing, so a geology body's pins showed "Canonn could not
+    be reached" for 5 minutes without their own 45 s ask.
+  - Now's "Reported by Canonn" line did not appear when the answer landed after Here's first fetch.
+  - Settings and the guide said the phenomena alert goes quiet once every site is dropped at; Canonn's line names an
+    entry still unlogged even then.
+  - A phenomenon shot's description said "(None m away)", Here's shot list "null m".
+- **The change:** `Journals.note_screenshot` holds only while `nsp_hold` (State.shots_step: codex folders, or
+  {subject} in the name), and `release_nsp_held` lets the held shots go at the visit's first entry. `_canonn_ask` does
+  not keep a timeout from a wait shorter than CANONN_SITES_TIMEOUT. `nsp_report` moves scan_version when Canonn
+  reports something. The alert's words (page.js ALERT_DETAILS, voice-and-alerts.md, DESIGN_NOTES) say what Canonn's
+  line does. screenshots.metadata and Here's shot list leave out a distance there is none of.
+- **Tests:** test_phenomena (held for the first entry, only when filing needs it), test_nsp_alert (scan_version, the
+  short wait not kept), test_screenshots (a phenomenon's subject).
+
 ## 2026-12-22 · Fable round 14, batch 2: bio levels, species names, Here
 - **Why:** six bugs from the Fable sweep of 2026-12-22.
   - Left behind priced each species of a DSS'd body at its genus's best species anywhere (Bacterium 8.4M), where Now
