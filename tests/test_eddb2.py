@@ -209,6 +209,11 @@ class Pure(unittest.TestCase):
         other = plan()
         other["stops"][1] = dict(other["stops"][1], station_name="Elsewhere")
         self.assertNotEqual(E.plan_fingerprint(p), E.plan_fingerprint(other))
+        # skipped is the site's progress ("Not visited; a later stop was reached"), not an edit: the rows stay
+        flown = plan(next_stop=2)
+        flown["stops"][1] = dict(flown["stops"][1], skipped=True)
+        self.assertEqual(E.plan_fingerprint(p), E.plan_fingerprint(flown))
+        self.assertEqual(len(E.plan_rows(flown, {})), 3)
 
     def test_what_a_plan_does_to_the_slot(self):
         p, fp = plan(), E.plan_fingerprint(plan())
@@ -287,7 +292,7 @@ class Server(unittest.TestCase):
     def write(self, *events):
         with open(self.path, "a", encoding="utf-8") as f:
             for e in events:
-                f.write(json.dumps(e) + "\n")
+                f.write(json.dumps(e, separators=(",", ":")) + "\n")   # as the game writes them (line_wanted)
 
     def rows(self):
         return [dict(r) for r in self.db.execute("SELECT * FROM upload_queue WHERE service='eddb2' ORDER BY id")]
@@ -442,6 +447,87 @@ class Server(unittest.TestCase):
         self.assertEqual([r["schema"] for r in self.rows()], ["Location"])   # where you are now, at once
         self.assertEqual(json.loads(self.rows()[0]["message"])["StarSystem"], "Sys A")
 
+    def test_switched_on_alone_sends_where_you_are(self):
+        """Fable round 14: with every other upload off the reader feeds the hub nothing, so EDDB2 switched on found an
+        empty session and sent no position or ship until the next jump and Loadout."""
+        self.state.set_eddb2({"api_key": KEY})
+        self.live_login()
+        self.play(jump(self.stamp(60)), loadout(self.stamp(59)))
+        self.j.status_json = {"live": True}
+        self.state.set_upload("eddb2", True)
+        self.assertEqual([r["schema"] for r in self.rows()], ["Location", "Loadout"])
+        self.assertEqual(json.loads(self.rows()[0]["message"])["StarSystem"], "Sys A")
+        self.play({"timestamp": self.stamp(5), "event": "Music", "MusicTrack": "NoTrack"})   # the session goes on
+        self.assertEqual(self.state.uploads_hub.session.system, "Sys A")
+
+    def test_reports_wait_for_the_first_status(self):
+        """Fable round 14: at start Outrider sent the last hour and opened the live link ~5 s before its first
+        plugin/status said EDDB2's own plugin reports. They wait for it now (at most FIRST_STATUS_S), and what was
+        queued meanwhile is that plugin's."""
+        self.state.set_eddb2({"api_key": KEY})
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.state.eddb2["supported"] = True
+        self.state.upload_session = Session({})
+        self.play(jump(self.stamp(60)))
+        self.assertFalse(self.state.upload_on("eddb2"))
+        self.assertFalse(self.state.eddb2_live_wanted())
+        self.state.eddb2["wait_from"] = time.time() - E.FIRST_STATUS_S - 1   # no answer for a minute: it goes
+        self.assertTrue(self.state.upload_on("eddb2"))
+        self.state.eddb2["wait_from"] = time.time()
+        edmc = {"programs": [{"app": "eddb2-edmc", "name": "EDMC", "connected": True}]}
+        self.state.upload_session = Session({("GET", E.STATUS_PATH): Resp(200, edmc)})
+        asyncio.run(self.state.eddb2_status(KEY))
+        self.assertEqual([r["state"] for r in self.rows()], ["dropped"])   # the plugin reported it
+        # its own plugin not there: the first answer lets them go
+        self.state.eddb2.update(asked=False, yield_to=None, wait_from=time.time())
+        self.state.upload_session = Session({("GET", E.STATUS_PATH): Resp(200, {"programs": []})})
+        asyncio.run(self.state.eddb2_status(KEY))
+        self.assertTrue(self.state.upload_on("eddb2"))
+        self.assertTrue(self.state.eddb2_live_wanted())
+        # an unreachable status does not hold them either
+        self.state.eddb2.update(asked=False, wait_from=time.time())
+        self.state.upload_session = types.SimpleNamespace(get=lambda url, **kw: (_ for _ in ()).throw(ConnectionError("down")))
+        asyncio.run(self.state.eddb2_status(KEY))
+        self.assertTrue(self.state.upload_on("eddb2"))
+
+    def test_the_check_and_the_status_in_one_round(self):
+        """Fable round 14: the first status waited a round (5 s) after the version check."""
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        self.state.upload_session = s = Session({("GET", E.CHECK_PATH): Resp(200, {"supported": True}),
+                                                 ("GET", E.STATUS_PATH): Resp(200, {"programs": []})})
+
+        async def go():
+            self.state.eddb2_wake = asyncio.Event()
+            t = asyncio.get_running_loop().create_task(self.state.watch_eddb2())
+            await asyncio.sleep(0.2)
+            t.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await t
+        asyncio.run(go())
+        self.assertEqual([c[1] for c in s.calls][:2], [E.CHECK_PATH, E.STATUS_PATH])
+        self.assertTrue(self.state.eddb2["asked"])
+
+    def test_a_version_hold_is_said_once(self):
+        """Fable round 14: a 426, its rows' outcome and the hourly check said one hold three times, in three wordings."""
+        self.state.set_eddb2({"api_key": KEY})
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.play(jump(self.stamp(60)))
+        rows = U.due(self.db, "eddb2", time.time())
+        self.state.upload_session = Session({("POST", E.EVENTS_PATH): Resp(426, {"error": "update"}),
+                                             ("GET", E.CHECK_PATH): Resp(200, {"supported": False, "latest": "3"})})
+        got = asyncio.run(self.state.eddb2_send(rows))
+        self.state.upload_report("eddb2", {"results": got, "error": None, "at": time.time()})
+        asyncio.run(self.state.eddb2_check())
+        said = [m["text"] for m in self.j.moments if m["kind"] == "upload_held"]
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("update Outrider (to 3 or later)", self.state.uploads_summary()["eddb2"]["held"])
+        card = [n for n in self.state.notices.active() if n["key"] == "upload_held:eddb2"]
+        self.assertIn("(to 3 or later)", card[0]["text"])
+        self.assertFalse(self.state.upload_on("eddb2"))
+
     def test_the_version_check(self):
         self.state.upload_cfg["eddb2"]["enabled"] = True
         self.state.upload_session = Session({("GET", E.CHECK_PATH): [
@@ -502,6 +588,57 @@ class Server(unittest.TestCase):
         self.assertEqual(self.slot()[0]["kind"], "trade")
         self.assertFalse([n for n in self.state.notices.active() if n["key"] == "eddb2_plan"])
         self.assertEqual(asyncio.run(self.state.eddb2_load_offer())[1], 404)   # nothing waits now
+
+    def test_an_offer_edited_on_the_site(self):
+        """Fable round 14: the same plan changed on the site kept the first copy offered: its words, and Load it put
+        the old stops in."""
+        self.state.riches_store([{"system": "Sys X", "id64": 5, "x": 0, "y": 0, "z": 0, "jumps": 1, "bodies": []}] * 2,
+                                {"kind": "exo", "options": {}})
+        self.assertEqual(asyncio.run(self.state.eddb2_take_plan(plan(), KEY)), "offer")
+        edited = plan(profit=9_000_000)
+        edited["stops"][2] = dict(edited["stops"][2], station_name="Delta Yard")
+        self.assertEqual(asyncio.run(self.state.eddb2_take_plan(edited, KEY)), "offer")
+        self.assertEqual(self.state.uploads_summary()["eddb2"]["offer"]["words"], "3 stops, about 9,000,000 cr")
+        notice = [n for n in self.state.notices.active() if n["key"] == "eddb2_plan"]
+        self.assertIn("9,000,000", notice[0]["text"])
+        self.assertEqual(asyncio.run(self.state.eddb2_load_offer())[1], 200)
+        self.assertEqual(self.slot()[1], ["Alpha Port", "Beta Hub", "Delta Yard"])
+
+    def test_a_plan_cleared_here_is_offered_not_loaded(self):
+        """Fable round 14: a plan you cleared (or finished and left) came back by itself at the next restart or
+        progress on the site. It is offered now; Load it takes it again."""
+        self.assertEqual(asyncio.run(self.state.eddb2_take_plan(plan(), KEY)), "load")
+        self.state.riches_clear()
+        self.assertEqual(asyncio.run(self.state.eddb2_take_plan(plan(next_stop=1), KEY)), "offer")
+        self.assertEqual(self.slot(), ({}, []))
+        self.assertEqual(asyncio.run(self.state.eddb2_load_offer())[1], 200)
+        self.assertEqual(self.slot()[0]["eddb2"]["plan"], "p-1")
+        self.assertIsNone(ed_outrider.meta_get(self.db, "eddb2_dismissed"))
+        # finished and left: the same
+        rc = ed_outrider.meta_get(self.db, "riches")
+        self.assertTrue(self.j.forget_finished_route("riches", dict(rc, done_ts="2026-12-22T11:00:00Z", done_id64=99),
+                                                     5, "Sys X", "2026-12-22T11:10:00Z"))
+        self.assertEqual(asyncio.run(self.state.eddb2_take_plan(plan(), KEY)), "offer")
+        self.assertEqual(asyncio.run(self.state.eddb2_take_plan(plan("p-2"), KEY)), "load")   # a new plan loads
+
+    def test_the_plan_is_judged_anew(self):
+        """Fable round 14: the stored ETag answered 304 after Flight plans or EDDB2 off and on (the offer gone for
+        good), and a failed look at an ended plan kept its route for good."""
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        self.state.eddb2["etag"] = '"v1"'
+        self.state.set_eddb2({"options": {"plans": False}})
+        self.assertIsNone(self.state.eddb2["etag"])
+        self.state.eddb2["etag"] = '"v1"'
+        self.state.set_upload("eddb2", True)
+        self.assertIsNone(self.state.eddb2["etag"])
+        asyncio.run(self.state.eddb2_take_plan(plan(), KEY))
+        active = ("GET", E.PLAN_PATH.format(id="active"))
+        self.state.upload_session = Session({active: Resp(200, {"plan": None}, {"ETag": '"v2"'}),
+                                             ("GET", E.PLAN_PATH.format(id="p-1")): Resp(503)})
+        self.assertEqual(asyncio.run(self.state.eddb2_plan_sync(KEY)), "unsure")
+        self.assertIsNone(self.state.eddb2["etag"])                    # asked again, not answered 304
+        self.assertEqual(self.slot()[0]["eddb2"]["plan"], "p-1")
 
     def test_a_trade_on_a_loaded_plan_counts(self):
         """Outrider's own tracker follows the plan: the market and the tonnes, as a Spansh trade route."""
@@ -567,7 +704,7 @@ class Live(unittest.TestCase):
         st.clipboard = Clip()
         st.upload_cfg["eddb2"].update(enabled=True, copy=True)
         ed_outrider.meta_set(db, "eddb2_account", {"key": KEY, "ids": {}})
-        st.eddb2["supported"] = True
+        st.eddb2.update(supported=True, asked=True)   # the version taken, the first status in
         answers = []
 
         async def live(request):
@@ -608,6 +745,42 @@ class Live(unittest.TestCase):
         self.assertEqual(answers, [{"id": "c1", "ok": True}, {"id": "c2", "ok": False}])
         self.assertTrue(st.eddb2.get("plan_due"))                      # the plan is fetched next
         self.assertEqual(st.eddb2["last_copy"]["text"], "Shinrarta Dezhra")
+
+    def test_the_plan_is_asked_for_when_the_link_opens(self):
+        """Fable round 14: no event comes for a plan made or stopped while the link was closed (Outrider off, the
+        hourly reconnect), and with the link up the minute poll does not run: the plan was never asked for."""
+        from aiohttp import ClientSession, web
+        db = ed_outrider.open_db(":memory:")
+        self.addCleanup(db.close)
+        st = ed_outrider.State(db, ed_outrider.Journals(db), types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+        st.upload_cfg["eddb2"].update(enabled=True)
+        ed_outrider.meta_set(db, "eddb2_account", {"key": KEY, "ids": {}})
+        st.eddb2.update(supported=True, asked=True)
+
+        async def live(request):
+            r = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+            await r.prepare(request)
+            await r.write(b"event: hello\ndata: {}\n\n")
+            return r
+
+        async def go():
+            app = web.Application()
+            app.router.add_get(E.LIVE_PATH, live)
+            runner = web.AppRunner(app)
+            await runner.setup()
+            site = web.TCPSite(runner, "127.0.0.1", 0)
+            await site.start()
+            port = site._server.sockets[0].getsockname()[1]
+            st.eddb2_wake = asyncio.Event()
+            with unittest.mock.patch.object(E, "BASE_URL", f"http://127.0.0.1:{port}"), unittest.mock.patch("sys.stdout"):
+                async with ClientSession() as s:
+                    st.upload_session = s
+                    status = await st.eddb2_live_once(st.eddb2["live_gen"])
+            await runner.cleanup()
+            return status
+        self.assertEqual(asyncio.run(go()), 200)
+        self.assertTrue(st.eddb2.get("plan_due"))
+        self.assertTrue(st.eddb2_wake.is_set())
 
     def test_too_many_links_keeps_its_retry_after(self):
         """EDDB2 refuses a sixth link on an account with a 429 and Retry-After: the link keeps the wait for its loop

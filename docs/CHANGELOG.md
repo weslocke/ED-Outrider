@@ -2,6 +2,28 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-22 · Fable round 14, batch 6: EDDB2
+- **Why:** the EDDB2 findings of the Fable sweep of 2026-12-22.
+  - The active flight plan was never asked for while the live link was open: a plan made, or stopped, while Outrider
+    was off stayed missing, or stayed as the trade route, for the whole session.
+  - An offered plan edited on the site kept its first copy: the card's words and Load it loaded the old stops.
+  - The ETag decided, not the player: a plan you cleared came back at the next restart or progress; Flight plans or
+    EDDB2 off and on lost the offer until the plan changed; a failed look at an ended plan kept its route.
+  - EDDB2 switched on as the only upload sent no position or ship until the next jump and Loadout.
+  - At start Outrider sent the last hour and showed connected ~5 s before asking whether EDDB2's own plugin reports.
+  - A 426 said the on-hold card and moment up to three times in three wordings.
+  - Checked and left: a skipped stop stays a row (EDDB2's API: "Not visited; a later stop was reached", progress).
+- **The change:** `eddb2_live_once` asks for the plan when the link opens. `eddb2_offer_differs` replaces an offer
+  that changed. The ETag is kept only once the plan was dealt with (`"unsure"` when the ended plan could not be read)
+  and forgotten on the switches; a cleared or finished plan is remembered (meta `eddb2_dismissed`) and offered.
+  `uploads_prime` primes the uploads' session for `eddb2_resync`. `eddb2_waiting` holds reports and the link until the
+  first status (at most `FIRST_STATUS_S`), asked in the version check's round; a plugin found then has the queued
+  reports dropped. `upload_report` leaves a version hold to `eddb2_unsupported`, which rewords its card without a new
+  moment. DESIGN_NOTES, the uploads guide and AGENT_GUIDE's live-only list follow.
+- **Tests:** test_eddb2 (the plan when the link opens, an edited offer, a cleared plan offered, judged anew, switched
+  on alone, waiting for the first status, the check and status in one round, one version hold; a skipped stop is
+  progress; the fixture writes lines as the game does).
+
 ## 2026-12-22 · EDDB2 checked against its released API docs
 - **Why:** EDDB2 published its API docs (eddb2.io/docs/api, OpenAPI 1.1.0). Everything matched but two details.
 - **The change:** the commander name goes only when it is at most 64 bytes, EDDB2's limit (`CMDR_MAX_BYTES`): a

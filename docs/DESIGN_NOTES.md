@@ -2163,10 +2163,15 @@ enabled`, off by default) and one key; with the switch off nothing is sent, no l
   them. The uploader ID EDDN publishes is rehashed every few minutes, so EDDB2 cannot match it by itself.
 - **Stepping back.** EDDB2's own EDMC / EDDiscovery plugins (`YIELD_APPS`) also report; while `status` says one of
   them is connected, Outrider holds its reports (the switch shows why) and drops the live link, and resends a
-  Location and the last Loadout when it takes over again. Its EDMC plugin 1.3.0 never steps back, so the rule is one
+  Location and the last Loadout when it takes over again (and when EDDB2 is switched on as the only upload: the
+  uploads' session is primed from the journal then, `uploads_prime`, since the reader feeds the hub nothing while every
+  upload is off). At start, on the switch and on a new key, reports and the live link wait for the first `status`
+  (`eddb2_waiting`, at most `FIRST_STATUS_S`; an unreachable status ends the wait), asked in the same round as the
+  version check; a plugin found then has the outbox's reports dropped (EDDN marks stay), as they are its to send. Its EDMC plugin 1.3.0 never steps back, so the rule is one
   way: an older plugin of his and Outrider both send for a while, which the site takes as two reports.
 - **Answers:** 5xx, 429 (Retry-After) and no answer keep the batch and retry; 401 holds for a new key; 426 marks the
-  version unsupported (the check every `CHECK_EVERY_S`, 404 counting as supported); anything else drops the batch,
+  version unsupported (the check every `CHECK_EVERY_S`, 404 counting as supported; one hold, said once: the check's
+  "to <latest>" only rewords its card); anything else drops the batch,
   so one bad line can't stall the queue. Batches stay under 500 events and `MAX_BYTES`.
 - **The live link** (SSE) is open while EDDB2 is on with a key it takes, and not stepped back: it is what shows
   Outrider connected on the site, and it brings copies and plan changes. Copies are off by
@@ -2176,9 +2181,14 @@ enabled`, off by default) and one key; with the switch off nothing is sent, no l
 - **Flight plans** go in the survey slot as a trade route (`plan_rows`), so they use the slot's own tracker, voice
   and progress, not EDDB2's next_stop: a sale at a stop counts there as on a Spansh route. An empty slot, or one
   holding an older EDDB2 plan, loads it at once; your own route in the slot gets an offer (a notice and a card with
-  Load), never an overwrite. A plan stopped on the site clears it from the slot; a done plan stays until you clear
-  it. The plan's own progress changes nothing (`plan_fingerprint` ignores it). Polled every `PLAN_POLL_S` with its
-  ETag, and at once on the live link's flight-plan event. Profit per hop is units × (sell − the buy at the stop
+  Load), never an overwrite; an offer follows the plan's edits on the site (`eddb2_offer_differs`). A plan you clear
+  here, or finish and leave, is remembered (meta `eddb2_dismissed`, live-only) and offered, never loaded again by
+  itself. A plan stopped on the site clears it from the slot; a done plan stays until you clear it. The plan's own
+  progress changes nothing (`plan_fingerprint` ignores it), `skipped` included: EDDB2's API says it means "Not visited;
+  a later stop was reached", so it is set as you fly past and Outrider's tracker has moved on already. Polled every
+  `PLAN_POLL_S` with its ETag, at once on the live link's flight-plan event, and each time the link opens (no event
+  comes for what changed while it was closed). The ETag is kept only once the plan was dealt with, and forgotten on
+  the switches, so a plan is judged anew then, not answered 304. Profit per hop is units × (sell − the buy at the stop
   before), EDDB2's prices at planning time (the card says so).
 
 ### Count first footfall in the bio levels (issue #34, 2026-12-21)

@@ -64,6 +64,8 @@ CATCHUP_MAX_S = 3600    # what was played while Outrider was off: the last hour 
 STATUS_EVERY_S = 60     # plugin/status: at start, then once a minute (EDDB2's rule)
 CHECK_EVERY_S = 3600    # plugin/check again after `supported` false: at most hourly
 PLAN_POLL_S = 60        # the active plan without the live link (EDDB2 allows every 15 s or slower)
+FIRST_STATUS_S = 60     # at start (or switched on, a new key): reports and the live link wait at most this for the first
+                        # plugin/status, which says whether EDDB2's own plugin reports (Fable round 14)
 LIVE_SILENT_S = 45      # no line (a ping every 15 s) this long: reconnect
 LIVE_BACKOFF_S = (5, 10, 20, 40, 80, 160, 300)   # after a failed link, up to 5 minutes
 CMDR_MAX_BYTES = 64     # plugin/events' cmdr: at most 64 bytes (UTF-8)
@@ -325,7 +327,8 @@ def plan_stops(plan):
 
 def plan_fingerprint(plan):
     """What makes a plan the same route: its id and each stop's place and goods (not its progress: reached_at, skipped,
-    next_stop change as you fly it)."""
+    next_stop change as you fly it). `skipped` is the site's progress too, not an edit (EDDB2's API: "Not visited; a
+    later stop was reached"), so a skipped stop stays a row: Outrider's own tracker has moved on past it already."""
     def goods(c):
         return [c.get("name"), c.get("units")] if isinstance(c, dict) else None
     return json.dumps([(plan or {}).get("id")] + [[s.get("system_id64"), s.get("system_name"), s.get("market_id"),
@@ -378,13 +381,17 @@ def plan_words(plan, unit="cr"):
 def plan_decision(plan, slot):
     """What a fetched active plan means for the survey slot: "load" (empty, or holding an EDDB2 plan or a finished
     route), "reload" (the same plan, changed), "same", "offer" (the slot holds a route of yours: the player chooses),
-    "ignore" (not a route). slot: {source, plan, fp, done, busy (a plot under way)} or None for an empty slot."""
+    "ignore" (not a route). slot: {source, plan, fp, done, busy (a plot under way), dismissed (the plan id last
+    cleared or finished here)} or None for an empty slot. A plan you cleared or finished here is offered, never loaded
+    by itself again (Fable round 14: it came back at the next restart or progress)."""
     if not isinstance(plan, dict) or not plan.get("id") or len(plan_stops(plan)) < 2 or plan.get("status") not in (None, "active"):
         return "ignore"
     slot = slot or {}
     if slot.get("source") == "eddb2" and slot.get("plan") == plan["id"]:
         return "same" if slot.get("fp") == plan_fingerprint(plan) else "reload"
     if slot.get("busy"):
+        return "offer"
+    if slot.get("dismissed") == plan["id"]:
         return "offer"
     if not slot.get("kind") or slot.get("source") == "eddb2" or slot.get("done"):
         return "load"

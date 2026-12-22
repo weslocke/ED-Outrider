@@ -83,7 +83,8 @@ The switch applies at once and is kept in the config file (`[eddn] enabled`, `[e
     - **Flight plans** (on): the trade route you plan on EDDB2 becomes Outrider's trade route, in Plot Route, the line
       under the tiles, the overlay, 🎯 and the voice, as one Spansh plots. Outrider follows it with its own tracker
       (the tonnes you buy and sell at each stop's market, undocking to move on), not EDDB2's. A new plan on EDDB2
-      replaces it, and a plan you stop there clears it here. While you have another route of yours here (an exo
+      replaces it, and a plan you stop there clears it here. A plan you clear here (or finish) while it is still
+      active on EDDB2 is not loaded again by itself: it waits on the card below. While you have another route of yours here (an exo
       route, a Spansh trade route not finished), a new plan waits for you to choose: a card ("EDDB2 flight plan ready:
       3 stops, about 3,000,000 cr: load it as your trade route?") with **Load it**, and the same button in Settings.
     - **Copies from EDDB2** (off): EDDB2's copy buttons put the name on this PC's clipboard, even while you browse
@@ -99,12 +100,13 @@ The switch applies at once and is kept in the config file (`[eddn] enabled`, `[e
     your backups: a new PC or a restore keeps them.
   - **Its own plugin first:** while EDDB2's plugin for EDMC or EDDiscovery is connected to your account, Outrider
     steps back: it sends nothing and closes its live link, and the switch's line says so. Once that plugin closes,
-    Outrider reports again (where you are and your ship first). Flight plans still load meanwhile.
+    Outrider reports again (where you are and your ship first). Flight plans still load meanwhile. At start Outrider
+    asks EDDB2 first, so it never sends what that plugin already reported (it waits a minute at most).
   - **The live link:** while it reports, Outrider keeps a link open to EDDB2, so EDDB2 shows Outrider as connected and
     a new flight plan or a copy arrives at once. Settings shows it ("live link open since 12:04"). Without it, the
     plan is asked for once a minute.
-  - **An old Outrider:** if EDDB2 stops taking this version, everything stops and a card says to update; EDDB2 is
-    asked again once an hour.
+  - **An old Outrider:** if EDDB2 stops taking this version, everything stops and a card says to update (once); EDDB2
+    is asked again once an hour.
   - **Pace and catching up:** where you are goes at once (a flight plan moves on it), the rest within a few seconds.
     What was played while Outrider was off goes at the next start, for the last hour only.
 

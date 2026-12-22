@@ -3494,6 +3494,14 @@ def rig_full(rig, now):
         return False
 
 
+def remember_dismissed_plan(db, rc):
+    """The survey slot is cleared (✕ Clear, or finished and left): an EDDB2 flight plan in it is remembered (meta
+    eddb2_dismissed, live-only), so that plan, still active on the site, is offered again, never loaded by itself."""
+    plan = ((rc or {}).get("eddb2") or {}).get("plan") if isinstance((rc or {}).get("eddb2"), dict) else None
+    if plan:
+        meta_set(db, "eddb2_dismissed", plan)
+
+
 class Journals:
     # The reader's state, in three kinds (the review's #4, 2026-10-27; tests/test_state.py JournalsRegistry places every
     # attribute in one, or lists it as safe on a retry with the reason):
@@ -3871,6 +3879,7 @@ class Journals:
             meta_set(self.db, "highway", None)
             self._hw_rows = (None, [])
         else:
+            remember_dismissed_plan(self.db, rc)
             for table in ("riches_route", "riches_bodies", "riches_species", "trade_stops"):
                 self.db.execute(f"DELETE FROM {table}")
             meta_set(self.db, "riches", None)
@@ -9889,7 +9898,10 @@ class State:
         # EDDB2 (outrider/eddb2.py): the version check, stepping back for its own plugins, the live link, the flight
         # plan offered or fetched (its ETag), the copies made; live_gen: bumped when the live link must reopen
         self.eddb2 = {"supported": None, "check_at": None, "yield_to": None, "live": {"state": "off", "since": None, "error": None},
-                      "live_gen": 0, "offer": None, "etag": None, "copies": [], "next_plan": None}
+                      "live_gen": 0, "offer": None, "etag": None, "copies": [], "next_plan": None,
+                      # asked: plugin/status has answered (or failed) since wait_from; until then, at most
+                      # FIRST_STATUS_S, nothing is sent and no live link opens (EDDB2's own plugin may be reporting)
+                      "asked": False, "wait_from": time.time()}
         self.eddb2_task = self.eddb2_live_task = None
         self.eddb2_wake = None   # an asyncio.Event, made by start_uploads
         # S47: the backfill of EDSM's flight log, its own outbox service and gentle loop (edsm_bf_on: only while running)
@@ -17542,6 +17554,8 @@ class State:
             self.clear_key_hold(service)   # held for a commander who no longer plays: the queue goes on (theirs dropped)
         if (self.upload_status.get(service) or {}).get("held"):
             return False
+        if service == "eddb2" and self.eddb2_waiting():
+            return False
         return self.upload_conflict(service) is None
 
     def check_upload_start(self, service, confirmed):
@@ -17749,7 +17763,8 @@ class State:
                 self.uploads_hub.flush()
                 self.uploads_hub.catch_up(service, LIVE_DIRS, dict(self.journals.offsets))
         if service == "eddb2":   # asked anew: the version, who else reports, the plan; where you are now if on
-            self.eddb2.update(supported=None, check_at=None, yield_to=None, live_gen=self.eddb2["live_gen"] + 1)
+            self.eddb2.update(supported=None, check_at=None, yield_to=None, live_gen=self.eddb2["live_gen"] + 1,
+                              etag=None, asked=False, wait_from=time.time())   # the plan judged anew, not a 304
             self.eddb2_offer_gone()
             if on and not was:
                 self.eddb2_resync()
@@ -17768,6 +17783,11 @@ class State:
         rid = next((r for r, state, _, _ in outcome["results"] if state == "held"), None)
         row = self.db.execute("SELECT cmdr FROM upload_queue WHERE id = ?", (rid,)).fetchone() if rid is not None else None
         held_cmdr = row[0] if row else None
+        if held and service == "eddb2" and self.eddb2.get("supported") is False:
+            # EDDB2's version hold: eddb2_unsupported has set and said it, once (Fable round 14: three times)
+            self.upload_recent.add(service, outcome)
+            self.bump()
+            return
         self.upload_status[service] = {"error": outcome["error"] or held or dropped, "at": outcome["at"], "held": held,
                                        "held_cmdr": held_cmdr if held else None}
         if held:
@@ -18899,7 +18919,8 @@ class State:
                 return {"error": "api_key: the key from eddb2.io -> Account -> API keys"}, 400
             outrider.serverlog.hide(key)
             if key != a["key"]:
-                self.eddb2.update(live_gen=self.eddb2["live_gen"] + 1, etag=None)   # the live link reconnects with it
+                self.eddb2.update(live_gen=self.eddb2["live_gen"] + 1, etag=None, asked=False,
+                                  wait_from=time.time())   # the live link reconnects with it, once the status is in
             a["key"] = key
             meta_set(self.db, "eddb2_account", a)
             self.clear_key_hold("eddb2")   # a new key: try again
@@ -18915,6 +18936,8 @@ class State:
             note = None if status == 200 else f"EDDB2's switches hold until Outrider stops, but the config file could not keep them: {out.get('error')}"
             if opts.get("copy") is not None and opts["copy"] != was["copy"]:
                 self.eddb2["live_gen"] += 1   # the live link asks for copies, or no longer, at once
+            if opts.get("plans") is not None and opts["plans"] != was["plans"]:
+                self.eddb2["etag"] = None   # switched on again: the plan is judged anew, not answered 304
             if opts.get("plans") is False:
                 self.eddb2_offer_gone()
             elif opts.get("plans") and not was["plans"]:
@@ -19010,8 +19033,10 @@ class State:
     def eddb2_resync(self):
         """EDDB2 starts hearing from Outrider mid-session (switched on, back from stepping back): where you are and your
         ship now, as EDDB2's own plugin does at its start, while the game is live (the switches still decide)."""
-        s = self.uploads_hub.session
-        if not self.upload_queueing("eddb2") or s.blocked() or not (self.journals.status_json or {}).get("live"):
+        if not self.upload_queueing("eddb2") or not (self.journals.status_json or {}).get("live"):
+            return 0
+        s = self.uploads_prime()
+        if s.blocked():
             return 0
         opts, now = self.eddb2_opts(), time.time()
         lines = []
@@ -19036,14 +19061,45 @@ class State:
         self.db.commit()
         return n
 
+    def uploads_prime(self):
+        """The uploads' session for the journal being read now, primed from its top to where the reader is when no
+        line has fed it yet: with every upload off the reader passes the hub nothing (Fable round 14: EDDB2 switched on
+        as the only upload found an empty session, and sent nothing until the next jump and Loadout)."""
+        hub = self.uploads_hub
+        offs = {p: o for p, o in self.journals.offsets.items() if os.path.basename(p).startswith("Journal.")}
+        if not offs:
+            return hub.session
+        path = max(offs, key=lambda p: (outrider.uploads.name_key(os.path.basename(p)), offs[p]))
+        here = outrider.uploads.folder_key(path)
+        hub.dir = hub.file_dir.setdefault(os.path.basename(path), here)
+        if path not in hub.primed and hub.dir == here:
+            hub.prime(path, offs[path])
+        return hub.session
+
+    def eddb2_waiting(self):
+        """Whether reports and the live link still wait for the first plugin/status (EDDB2's own plugin may be the one
+        reporting): a key, not asked yet, and less than FIRST_STATUS_S since the start, the switch or the key (Fable
+        round 14: Outrider sent the last hour's lines and showed connected ~5 s before stepping back)."""
+        return (bool(self.eddb2_account()["key"]) and not self.eddb2.get("asked")
+                and time.time() - (self.eddb2.get("wait_from") or 0) < outrider.eddb2.FIRST_STATUS_S)
+
     def eddb2_unsupported(self, words):
         """EDDB2 no longer takes this version (a 426, or the check's supported false): every call stops, the sending is
         held (a card says to update), the check asks again at most hourly."""
+        already = self.eddb2.get("supported") is False and (self.upload_status.get("eddb2") or {}).get("held")
         self.eddb2.update(supported=False, check_at=time.time(), live_gen=self.eddb2["live_gen"] + 1)
         st = self.upload_status.setdefault("eddb2", {})
-        if st.get("held") != words:
+        text = f"EDDB2 uploads on hold: {words}"
+        if not already:
             self.upload_status["eddb2"] = {"error": words, "at": time.time(), "held": words, "held_cmdr": None}
-            self.upload_hold_said("eddb2", "eddb2", f"EDDB2 uploads on hold: {words}")
+            self.upload_hold_said("eddb2", "eddb2", text)
+        elif st.get("held") != words:
+            # the same hold, its words grown (the check's version to update to): the card follows, nothing said again
+            # (Fable round 14: a 426, its rows and the hourly check said one hold three times)
+            st.update(error=words, held=words)
+            if "eddb2" in self.upload_held_said:
+                self.upload_held_said["eddb2"] = text
+                self.notices.set("upload_held:eddb2", text, "warn", "open:uploads")
         self.bump()
 
     async def eddb2_get(self, path, key=None, headers=None):
@@ -19095,8 +19151,9 @@ class State:
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 -- unreachable: the last answer stands until the next minute
-            self.eddb2["status_error"] = f"{type(e).__name__}: {e}"[:200]
+            self.eddb2.update(status_error=f"{type(e).__name__}: {e}"[:200], asked=True)   # no answer: no wait
             return
+        self.eddb2["asked"] = True
         if status == 426:
             self.eddb2_unsupported("EDDB2 no longer takes this version of Outrider: update Outrider")
             return
@@ -19111,7 +19168,12 @@ class State:
             self.eddb2["live_gen"] += 1
             print(f"uploads: EDDB2: {now} is connected: Outrider steps back" if now else
                   f"uploads: EDDB2: {was} is gone: Outrider reports again")
-            if not now:
+            if now:   # what waits in the outbox is that plugin's to report (the start's catch-up); EDDN marks stay
+                self.db.execute("UPDATE upload_queue SET state = 'dropped', last_status = ?, done_at = ? WHERE "
+                                "service = 'eddb2' AND state = 'queued' AND schema != 'EDDNMark'",
+                                (f"not sent: {now} reports it", time.time()))
+                self.db.commit()
+            else:
                 self.eddb2_resync()
             self.bump()
 
@@ -19121,7 +19183,8 @@ class State:
         e = rc.get("eddb2") if isinstance(rc.get("eddb2"), dict) else {}
         return {"kind": kind_of(rc) if rc else None, "source": "eddb2" if e.get("plan") else None, "plan": e.get("plan"),
                 "fp": e.get("fp"), "done": bool(rc.get("done_ts")),
-                "busy": bool(self.riches_task and not self.riches_task.done())}
+                "busy": bool(self.riches_task and not self.riches_task.done()),
+                "dismissed": meta_get(self.db, "eddb2_dismissed")}
 
     def eddb2_offer_gone(self):
         if self.eddb2.get("offer"):
@@ -19140,8 +19203,11 @@ class State:
         if status != 200 or not isinstance(j, dict):
             self.eddb2["plan_error"] = f"HTTP {status}"
             return None
-        self.eddb2.update(plan_error=None, etag=h.get("ETag"))
-        return await self.eddb2_take_plan(j.get("plan"), key)
+        self.eddb2["plan_error"] = None
+        d = await self.eddb2_take_plan(j.get("plan"), key)
+        if d != "unsure":   # the ETag only once the plan was dealt with: a failed look is asked again
+            self.eddb2["etag"] = h.get("ETag")
+        return d
 
     async def eddb2_take_plan(self, plan, key):
         """What a fetched active plan does (see eddb2_plan_sync). Returns the decision."""
@@ -19150,7 +19216,10 @@ class State:
             self.eddb2_offer_gone()
             if slot["source"] == "eddb2" and not slot["done"]:
                 status, j, _ = await self.eddb2_get(outrider.eddb2.PLAN_PATH.format(id=slot["plan"]), key)
-                ended = (j or {}).get("plan") if status == 200 and isinstance(j, dict) else None
+                if status != 200 or not isinstance(j, dict):
+                    self.eddb2["plan_error"] = f"HTTP {status}"
+                    return "unsure"   # stopped or done is not known: asked again (the ETag not kept)
+                ended = j.get("plan")
                 if isinstance(ended, dict) and ended.get("status") == "stopped" and self.eddb2_slot()["plan"] == slot["plan"]:
                     self.riches_clear()
                     self.journals.moment("trade", iso_ts(time.time()), what="eddb2", text="EDDB2 flight plan stopped: trade route cleared.")
@@ -19160,7 +19229,7 @@ class State:
         d = outrider.eddb2.plan_decision(plan, slot)
         if d in ("load", "reload"):
             await self.eddb2_load_plan(plan)
-        elif d == "offer" and (self.eddb2.get("offer") or {}).get("id") != plan["id"]:
+        elif d == "offer" and self.eddb2_offer_differs(plan):
             self.eddb2["offer"] = plan
             self.notices.set("eddb2_plan", f"EDDB2 flight plan ready ({outrider.eddb2.plan_words(plan)}): load it as your "
                              "trade route? It replaces the route you have now.", "info", "eddb2:load")
@@ -19168,6 +19237,14 @@ class State:
         elif d == "same":
             self.eddb2_offer_gone()
         return d
+
+    def eddb2_offer_differs(self, plan):
+        """Whether a plan offered is not the one offered already: another id, or the same plan changed on the site
+        (its stops, goods or profit). Fable round 14: an edit kept the first copy, which Load it then loaded."""
+        old = self.eddb2.get("offer") or {}
+        X = outrider.eddb2
+        return (old.get("id") != plan["id"] or X.plan_fingerprint(old) != X.plan_fingerprint(plan)
+                or X.plan_words(old) != X.plan_words(plan))
 
     async def eddb2_coords(self, plan):
         """{id64: (x, y, z)} for the plan's systems: from what Outrider knows (locate), else Spansh's record."""
@@ -19200,6 +19277,7 @@ class State:
         self.riches_store(rows, {"kind": "trade", "options": {"source": "eddb2", "station": first["station"],
                                                                "profit": plan.get("profit")},
                                  "eddb2": {"plan": plan["id"], "fp": outrider.eddb2.plan_fingerprint(plan)}})
+        meta_set(self.db, "eddb2_dismissed", None)
         self.eddb2_offer_gone()
         self.riches_copy_next(force=True)
         text = f"EDDB2 flight plan loaded as your trade route: {outrider.eddb2.plan_words(plan, 'credits')}."
@@ -19238,17 +19316,18 @@ class State:
                     if E.get("yield_to"):
                         E["yield_to"] = None
                     last_status = last_plan = 0.0
-                elif E.get("supported") is None and now - (E.get("check_at") or 0) >= 60 \
-                        or E.get("supported") is False and now - (E.get("check_at") or 0) >= X.CHECK_EVERY_S:
-                    await self.eddb2_check()
-                elif key and E.get("supported"):
-                    if E.pop("status_due", False) or now - last_status >= X.STATUS_EVERY_S:
-                        last_status = now
-                        await self.eddb2_status(key)
-                    if self.eddb2_opts()["plans"] and (E.pop("plan_due", False) or (
-                            E["live"]["state"] != "connected" and now - last_plan >= X.PLAN_POLL_S)):
-                        last_plan = now
-                        await self.eddb2_plan_sync(key)
+                else:
+                    if E.get("supported") is None and now - (E.get("check_at") or 0) >= 60 \
+                            or E.get("supported") is False and now - (E.get("check_at") or 0) >= X.CHECK_EVERY_S:
+                        await self.eddb2_check()   # taken: the status in the same round (the reports wait on it)
+                    if key and E.get("supported"):
+                        if E.pop("status_due", False) or now - last_status >= X.STATUS_EVERY_S:
+                            last_status = now
+                            await self.eddb2_status(key)
+                        if self.eddb2_opts()["plans"] and (E.pop("plan_due", False) or (
+                                E["live"]["state"] != "connected" and now - last_plan >= X.PLAN_POLL_S)):
+                            last_plan = now
+                            await self.eddb2_plan_sync(key)
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001 -- never stop watching; the next round asks again
@@ -19265,7 +19344,7 @@ class State:
         refused."""
         held = (self.upload_status.get("eddb2") or {}).get("held")
         return (self.eddb2_active() and bool(self.eddb2_account()["key"]) and self.eddb2.get("supported") is True
-                and not self.eddb2.get("yield_to") and not held)
+                and not self.eddb2.get("yield_to") and not held and not self.eddb2_waiting())
 
     def eddb2_can_copy(self):
         """The site's copies may come to this PC's clipboard: the switch on, a game PC with a clipboard tool."""
@@ -19332,6 +19411,8 @@ class State:
                 self.eddb2["live_retry"] = resp.headers.get("Retry-After") if resp.status == 429 else None
                 return resp.status
             self.eddb2_live_set("connected")
+            if self.eddb2_opts()["plans"]:   # what changed while the link was closed (Outrider off, the hourly
+                self.eddb2_kick(plan_due=True)   # reconnect) is asked for now: no event comes for it (Fable round 14)
             sse = X.SSE()
             async for raw in resp.content:
                 if self.eddb2["live_gen"] != gen or not self.eddb2_live_wanted():
@@ -22868,6 +22949,7 @@ class State:
             if self.riches_plotting:
                 self.riches_plotting.update(state="failed", error="cancelled")
         self.cancel_autotarget(route="survey")
+        remember_dismissed_plan(self.db, meta_get(self.db, "riches"))
         self.db.execute("DELETE FROM riches_route")
         self.db.execute("DELETE FROM riches_bodies")
         self.db.execute("DELETE FROM riches_species")

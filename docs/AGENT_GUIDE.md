@@ -441,7 +441,7 @@ Ids: a system id64 can exceed 2^53, so the page compares the string `id` fields,
   Live-only data (positions from Status.json, button presses, Spansh answers, estimates made at the time:
   `sample_points`, `bio_spots`, `bio_tags`, `geo_tags`, `screenshots`, `upload_queue`, `edsm_log`, `surface_rigs`, `surface_sites`, `surface_pins`, `mining_locations`, `mining_hotspot_drops`, `arrival_verdicts`, `sale_estimates`,
   `firsts_watch`, `bookmarks`, meta `plan_first` (S30), meta `crew`, meta `near_around` (Nearby's Around), `highway_route` with its meta `highway`, `riches_route` / `riches_bodies` / `riches_species` / `trade_stops` with meta `riches`, `route_systems`, `star_classes`,
-  `carrier_markets` (each Market.json read at your carrier), `carrier_counts` (your Recount), the Spansh cache (and `spansh_reported`, S23), meta such as `curious_said`, `boxel_*`, `voice_speakers`, `style_picks`, `inara_sent`, `eddb2_account`, `squadron_carrier_spansh`) cannot be rebuilt and
+  `carrier_markets` (each Market.json read at your carrier), `carrier_counts` (your Recount), the Spansh cache (and `spansh_reported`, S23), meta such as `curious_said`, `boxel_*`, `voice_speakers`, `style_picks`, `inara_sent`, `eddb2_account`, `eddb2_dismissed`, `squadron_carrier_spansh`) cannot be rebuilt and
   must **stay out** of it (backups carry them). `fleet_loadouts` (the latest Loadout per ShipID, the line itself in `loadout`) and `cargo_events` (your
   carrier's history, per journal line) with meta `ship_cargo` and `cargo_dock` are journal-derived, as are the CMDR
   tab's `play_activity` and its meta keys (`outrider.commander.COMMANDER_META`), the Earnings' `mining_sales` with
