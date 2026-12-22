@@ -13732,11 +13732,17 @@ class State:
                                           h and h["body_count"], barycentre_axes(self.db, id64))
                     guess = {g["genus"]: g for g in with_codex_species(bio_guess(recs[bid], stars.get(id64), left, ctx)[1],
                                                                        seen.get(bid))}
-                    values = [{"genus": g, "value": outrider.bio.genus_value(g) if outrider.bio else None,
+                    # each species at the body's likeliest, as the leaving summary prices it (the genus's best
+                    # species anywhere only when the rules name none: Fable round 14, the per-species minimum judged
+                    # Bacterium at 8.4M here and at 1M in Now); a run under way is `started`, which always counts
+                    runs = set(partial.get((sid, bid), {})) & set(left)
+                    values = [{"genus": g, "value": (guess[g].get("value") if g in guess and guess[g].get("value") is not None
+                                                     else outrider.bio.genus_value(g) if outrider.bio else None),
                                **(cx(guess[g]) if g in guess else {"codex_new": False, "codex_galaxy": False})} for g in left]
                     bio.append({"body": short_name(c["name"], bs[bid]["name"]), "genera": left,
-                                "value": sum(v["value"] or 0 for v in values), "left": values, **body_cx(values),
-                                "factor": 5 if x5.get((id64, bid)) == 1 else 1})
+                                "value": sum(v["value"] or 0 for v in values),
+                                "left": [v for v in values if v["genus"] not in runs], **body_cx(values),
+                                "started": sorted(runs), "factor": 5 if x5.get((id64, bid)) == 1 else 1})
             for bid, rec in recs.items():
                 n_sig = signals.get((id64, rec.get("name")), 0)
                 part = partial.get((id64, bid), {})
@@ -15110,6 +15116,9 @@ class State:
                                "seen": bool(g.get("seen")),
                                # the colour candidates of the likeliest species ([] when it cannot be told)
                                "variants": g.get("variants") or [], "variant": g.get("variant"),
+                               # the codex entry's code, which page.js seenCx matches in a game not in English
+                               # (round 13 W; Fable round 14: it never reached the page)
+                               "variant_code": g.get("variant_code"),
                                # the likeliest species (its colour variant, when settled) has no codex entry of
                                # yours in this region yet
                                "codex_new": bool(region and g["genus"] not in got and codex_new_group(g, known_codex)),

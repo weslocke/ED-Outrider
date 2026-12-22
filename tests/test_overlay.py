@@ -1020,6 +1020,18 @@ class BioPanel(unittest.TestCase):
         self.assertEqual(O.bio_blocks({"bodies": [dict(body, value_parts={"bio_left": 8_000_000, "bio_factor": 1})]},
                                       bio_min=10_000_000, species_min=2_000_000)[0][0]["state"], "under")   # under bio_min anyway
 
+    def test_a_codex_find_before_the_dss(self):
+        """Fable round 14: a body not DSS'd whose signals could be a genus new to your codex is kept while codex finds
+        count (0ef99aa), as Now and the plan keep it; this panel read it "under" since its options were never looked at."""
+        body = {"name": "D 1", "type": "Planet", "bio": 1, "dist_ls": 80, "genera": [],
+                "value_parts": {"bio_left": 2_000_000, "bio_factor": 1},
+                "bio_guess": [{"genus": "Stratum", "best": "Stratum Tectonicas", "value": 2_000_000}],
+                "bio_options": {"genera": [{"genus": "Stratum"}, {"genus": "Concha", "codex_new": True}],
+                                "low": 1_000_000, "high": 2_000_000}}
+        state = lambda **kw: O.bio_blocks({"bodies": [body]}, bio_min=10_000_000, **kw)[0][0]["state"]   # noqa: E731
+        self.assertEqual(state(), "todo")
+        self.assertEqual(state(codex=False), "under")
+
     def test_first_footfall(self):
         """Issue #34: with footfall counting, a 👣×5 body's species and its sum are judged with the ×5 (A 4's 1M guess,
         5M with it, passes a 2M per-species minimum and a 4M bio minimum); a ×1 body as before."""

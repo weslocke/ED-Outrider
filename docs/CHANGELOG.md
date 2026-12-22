@@ -2,6 +2,26 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-22 · Fable round 14, batch 2: bio levels, species names, Here
+- **Why:** six bugs from the Fable sweep of 2026-12-22.
+  - Left behind priced each species of a DSS'd body at its genus's best species anywhere (Bacterium 8.4M), where Now
+    and the leaving warning price the body's likeliest (1M), so the species minimum skipped it in one and not the other;
+    a run under way there was not protected as `started`.
+  - Round 13 W's codex code never reached the page (`system_detail`'s bio_guess dropped `variant_code`), so a game not
+    in English still listed a composition-scanned species twice on Here.
+  - Ten places cut a species name at its first space: the legend's "likely Brain Tree" for Roseum Brain Tree.
+  - The overlay's Bio signals panel read a body not DSS'd "under" though a genus its signals could be is new to your
+    codex.
+  - Here's "small" marks were not redrawn when the bio levels changed (here or from another device).
+  - The guide (now.md, views.md) said "small" is judged before the ×5 even with Count first footfall; DESIGN_NOTES
+    still listed the run-elsewhere reminder as not following the switch.
+- **The change:** `State.left_behind` prices a DSS'd species from the body's guess and lists its runs as `started`;
+  `system_detail` sends `variant_code`; page.js uses `shortSpecies` everywhere; overlay.py `bio_blocks` reads the
+  options' codex marks; page.js `hereLevelsKey` joins Here's redraw check. Docs as above.
+- **Tests:** test_state (Left behind's pricing and `started`), test_checklist (a German codex entry through
+  `system_detail`), test_overlay (a codex find before the DSS), page_unit (no first-word cut left), page_smoke (Here
+  redraws on a level change).
+
 ## 2026-12-22 · Fable round 14, batch 1: uploads, carrier sales, the launcher, the recap, the voucher
 - **Why:** five bugs from the Fable sweep of 2026-12-22 (eac5aca..d2ff471).
   - A greyed-out upload switch (EDMC sending that service) stayed greyed after EDMC's upload was switched off: the

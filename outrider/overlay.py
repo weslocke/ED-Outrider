@@ -1758,7 +1758,11 @@ def bio_blocks(detail, bio_min=10_000_000, high_gravity=2.0, codex=True, species
         unsampled = [guesses[g] for g in genera if g not in orgs and g in guesses]
         if unknown > 0 and not b.get("bio_options"):
             unsampled += [g for k, g in guesses.items() if k not in genera][:unknown]
-        new_codex = codex and any(codex_mark([g]) for g in unsampled)
+        # before the DSS the open signals' genera are bio_options: one new to your codex keeps the body while codex
+        # finds count, as Now and the overlay's own plan judge it (0ef99aa; Fable round 14: this panel said "under")
+        options = [g for g in ((b.get("bio_options") or {}).get("genera") or []) if g.get("genus") not in genera] \
+            if unknown > 0 else []
+        new_codex = codex and any(codex_mark([g]) for g in unsampled + options)
         finished = done >= n_sig
         unpriced = not finished and not left and unknown > 0
         k = factor if footfall else 1

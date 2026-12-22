@@ -2125,7 +2125,9 @@ the guessed ones (`maybe_groups`: Here's options) mark the body too (`maybe_new`
 keeps the guesses' values): one new to your codex keeps the body while codex finds count, whatever the minimums
 (the author, 2026-12-13: a one-signal body that could be a never-logged Fonticulua was "nothing worth staying for";
 the codex line still waits for a sure one). A species not DSS'd yet is judged by its genus's guess
-("up to"). The sampling alerts ("only 2 small ones") already judged each species by itself against `bio_min`; with a
+("up to"). A DSS'd one is judged by the body's likeliest species everywhere, Left behind included (Fable round 14:
+it took the genus's best species anywhere, so Bacterium was 8.4M there and 1M in Now); its run under way is
+`started`. The sampling alerts ("only 2 small ones") already judged each species by itself against `bio_min`; with a
 species minimum they use it instead (`speciesLevel`), and off they stay as they were. Not per species: the arrival
 brief's "biology on A 1, up to …" and the approach card keep the body's whole guess. The species-complete line has
 its own key for that case, `bio_done_enough` (the author's idea: "nothing worth staying for, let's head on"): said when
@@ -2151,9 +2153,9 @@ and every value shown stay what they were, so nothing is counted ×5 twice.
   left_behind tool as `first_footfall_x5`.
 - **Where:** bioCounting / worthLeavingFor (Now, the suggested order, the leaving warnings, Here's to-do line),
   speciesIsSmall (Here and the surface legend's "small"), bioSmall / bioDoneKey (the species-complete lines), leftWorth
-  (Left behind); overlay plan_items / bio_counting / bio_blocks; ask.left_behind. Not the arrival brief's "biology on
-  A 1, up to …" (judged at the jump, before any Scan of yours) nor the run elsewhere's nag (`elsewhereText`), whose
-  value has the ×5 in already.
+  (Left behind), the run elsewhere's reminder (`elsewhereText`: the run's value and factor apart, 0b1a8d8); overlay
+  plan_items / bio_counting / bio_blocks; ask.left_behind. Not the arrival brief's "biology on A 1, up to …" (judged
+  at the jump, before any Scan of yours).
 
 ### One way to write a species (2026-12-12)
 The author asked for the same form in the surface legend and in Here's Bio column, the legend's order winning: the

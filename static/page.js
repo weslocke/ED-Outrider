@@ -1647,7 +1647,7 @@ function samplingOnlyHtml() {
   if (sm && sm.elsewhere) { const t = elsewhereText(sm.elsewhere); return t ? `<div class="spacing elsewhere">${esc(t)}</div>` : ""; }
   if (!sm || !sm.samples || sm.samples >= 3) return "";
   const pays = runPays(sm.value, sm.factor);
-  const head = `🧬 <b>${esc(sm.genus || "")}</b> <span class="unk">${esc((sm.species || "").split(" ").slice(1).join(" "))}</span>` +
+  const head = `🧬 <b>${esc(sm.genus || "")}</b> <span class="unk">${esc(shortSpecies(sm.species, sm.genus))}</span>` +
     (pays ? ` · <span class="pays" title="what the run pays once its three samples are analysed${sm.factor > 1 ? ", with the ×5 first footfall bonus" : ""}">${esc(pays)}</span>` : "") +
     ` · sample ${sm.samples}/3`;
   // no colony distance for this genus (one outrider.bio does not know): the positions may well be recorded
@@ -1697,8 +1697,8 @@ function onBodyBits(b, x5 = true) {
   for (const g of bioGenera(b)) {
     const o = b.organics.find(o => o.genus === g), x = (b.bio_guess || []).find(q => q.genus === g);
     bits.push(o ? `<span class="sp ${o.lost ? "lost" : o.done ? "done" : "part"}">${esc(g)} ${o.lost ? "lost ✗" : `${o.samples}/3${o.done ? " ✓" : ""}`}` +
-                  `${o.species ? ` <span class="unk">${esc(o.species.split(" ").slice(1).join(" "))}</span>` : ""}</span>`
-               : `<span class="sp">${esc(g)} 0/3${x && x.best ? ` <span class="unk">likely ${esc(x.best.split(" ").slice(1).join(" "))} ${credits((x.value || 0) * f)}</span>${variantTxt(x)}` : ""}${codexMark(x, obData.region, {colour: !(x && x.best)})}</span>`);
+                  `${o.species ? ` <span class="unk">${esc(shortSpecies(o.species, g))}</span>` : ""}</span>`
+               : `<span class="sp">${esc(g)} 0/3${x && x.best ? ` <span class="unk">likely ${esc(shortSpecies(x.best, g))} ${credits((x.value || 0) * f)}</span>${variantTxt(x)}` : ""}${codexMark(x, obData.region, {colour: !(x && x.best)})}</span>`);
   }
   const unk = bioUnknown(b);
   if (unk) bits.push(`<span class="unk">${unk.label.replace(/ signals?/, m => " bio" + m)}</span>`);
@@ -2054,7 +2054,7 @@ function nowBodyNext(ob) {
   const pinPart = pin ? `📍 <b>${esc(pin.name)}</b>: ${esc(surfDist(pin.dist))}, ${esc(pinTurnWords(pin))}` : "";
   const chips = b ? onBodyBits(b) : [];
   if (sm && !sm.elsewhere && sm.samples && sm.samples < 3) {
-    const sp = (sm.species || "").split(" ").slice(1).join(" "), pays = runPays(sm.value, sm.factor);
+    const sp = shortSpecies(sm.species, sm.genus), pays = runPays(sm.value, sm.factor);
     const right = sm.clear ? [`<span class="ok">✓ clear to sample</span>`, `<span class="unk">${sm.nearest} m from the nearest, ${sm.need} m needed</span>`]
       : sm.to_go != null ? [`<b title="${sm.to_go} m to go">${sm.nearest} of ${sm.need} m</b> <span class="unk">from the nearest sample</span>`, `<span class="unk">keep going</span>`]
       : sm.need == null && sm.points > 0 ? [`<span class="unk">spacing unknown for this genus</span>`]
@@ -2071,7 +2071,7 @@ function nowBodyNext(ob) {
       right: nowParts([`<span class="unk" title="lost with the ship: sample it again">sample again</span>`,
                        lost.value ? credits(lost.value * bioFactor(b)) : ""])});
     return nowNextCard({what: `${esc(g)} 0/3`, cls: "one", detail: nowParts([...chips, pinPart]),
-      right: x && x.best ? nowParts([`<span class="unk">likely</span> ${esc(x.best.split(" ").slice(1).join(" "))} ${credits((x.value || 0) * bioFactor(b))}`]) : ""});
+      right: x && x.best ? nowParts([`<span class="unk">likely</span> ${esc(shortSpecies(x.best, g))} ${credits((x.value || 0) * bioFactor(b))}`]) : ""});
   }
   const unk = b && bioUnknown(b);
   if (unk) return nowNextCard({what: esc(unk.label.replace(/ signals?/, m => " bio" + m)), cls: "one", detail: nowParts([...chips, pinPart])});
@@ -2554,7 +2554,7 @@ function surfaceLegend(s, L, cfg) {
       const cx = o ? legendCodexHtml(ob_b, o) : x && x.best ? legendCodexHtml(ob_b, x.seen ? {variant: x.variant, species: x.best} : null, x, obData.region) : "";
       todo.push(row(`class="lg-row lg-todo${small ? " small" : ""}"`, `<span class="tg bio">🧬</span>`, `<b>${esc(g)}</b>${cx}` + lgDt(o
         ? ` <span class="bad">lost ✗</span> <span class="unk">sample again${o.value ? ` · ${credits(o.value * f)}` : ""}</span>${o.value ? speciesSmallHtml(o.value, false, f) : ""}`
-        : x && x.best ? ` <span class="unk">likely ${esc(x.best.split(" ").slice(1).join(" "))}${x.value ? ` · ${credits(x.value * f)}` : ""}</span>` +
+        : x && x.best ? ` <span class="unk">likely ${esc(shortSpecies(x.best, g))}${x.value ? ` · ${credits(x.value * f)}` : ""}</span>` +
           (x.value ? speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new, f) : "") : "")));
     }
     const unk = bioUnknown(ob_b), extra = [...tagged].filter(g => !known.includes(g));
@@ -5377,7 +5377,8 @@ function render() {
   if (view === "here" || nearPinned || view === "overview" || view === "now") {   // Now reads Here's data
     loadHere();
     // tab and pane keep different modes; and the in-game target moves without a scan (review F4): redraw, no refetch
-    if (hereData && (lastHereCtx !== hereCtx() || lastHereDest !== hereDestKey() || lastHerePlan !== herePlanKey())) renderHere();
+    if (hereData && (lastHereCtx !== hereCtx() || lastHereDest !== hereDestKey() || lastHerePlan !== herePlanKey()
+                     || lastHereLevels !== hereLevelsKey())) renderHere();
   }
   if (view === "hist") { renderLastSession(); loadHistory(); }
   renderStrip();
@@ -6306,7 +6307,7 @@ function renderHere() {
   const firstsBlock = h.firsts ? firstsHtml(h.firsts).replace(/<div class="lbl">Your firsts<\/div>/, "") : "";
   lv.innerHTML = firstsBlock + (pinned ? (!h.firsts ? `<span class="unk">${row ? esc(row.status) : ""}${row && row.visited ? " · you have been here" : ""}</span>` : "")
     : !l ? `<span class="unk">Nothing of yours scanned here yet.</span>` : checklistHtml(l));
-  lastHereCtx = hereCtx(); lastHereDest = hereDestKey(); lastHerePlan = herePlanKey();
+  lastHereCtx = hereCtx(); lastHereDest = hereDestKey(); lastHerePlan = herePlanKey(); lastHereLevels = hereLevelsKey();
   const hm = h.tree ? hereMode() : {top: "list", split: false};
   document.getElementById("hereTable").classList.toggle("nosort", hm.top === "text");   // the tree is never sorted
   const show3d = hm.top === "3d", showTable = hm.top !== "schematic" && !show3d, showSch = hm.top === "schematic" || (hm.split && !show3d);
@@ -6362,7 +6363,7 @@ function renderHere() {
     const rep = b.reported || [], repShown = new Set();
     const repTxt = g => rep.filter(x => g === null ? !repShown.has(x) : x.genus === g).map(x => { repShown.add(x);
       return ` <span class="sp rep" title="reported to Spansh by commanders' uploads">👥 ${dual(colourName(x.species + (x.variant ? " - " + x.variant : "")),
-        esc(x.species.split(" ").slice(1).join(" ") || x.species), {title: false})} <span class="unk">${credits(x.value * f)}</span></span>`; }).join("");
+        esc(shortSpecies(x.species, x.genus)), {title: false})} <span class="unk">${credits(x.value * f)}</span></span>`; }).join("");
     // a finished species is one line: its codex entry with what it pays ("📖 Bacterium Alcyoneum - Red ✦ 8.3M"), not
     // "Bacterium 3/3 ✓ 8.3M" and the codex line again (the author, 2026-10-11)
     const codexOf = o => b.codex.find(c => c.name === o.variant) || (o.species ? b.codex.find(c => c.name.startsWith(o.species + " - ")) : null);
@@ -6584,7 +6585,10 @@ function setHereMode(mode) {
   else m.top = mode;   // list or tree: swaps the top half, split stays as it was
   store.set("hereModes", hereModes);
 }
-let lastHereCtx = null, lastHereDest = null, lastHerePlan = null;
+let lastHereCtx = null, lastHereDest = null, lastHerePlan = null, lastHereLevels = null;
+// the levels Here's Bio column and to-do line judge by ("small", the dimmed names): a change here, or from another device
+// through the shared levels, redraws it (Fable round 14: Here kept the old marks until the next scan)
+const hereLevelsKey = () => JSON.stringify([bioMinNow(), bioSpeciesMinNow(), codexNewCounts(), bioFootfallCounts()]);
 // S30: the first stop picked (in another window, by the overlay's player): Here's order and numbers follow it
 const herePlanKey = () => JSON.stringify([(data && data.plan_first) || null, (data && data.plan_skip) || null]);
 // the body targeted in-game, as Here last drew it (its heading-to line and highlighted row follow the target)
@@ -6864,7 +6868,7 @@ function bodyPopHtml(b, region, sys = null) {   // sys: the body's system id64 s
       // a logged species pays its own price (a lost one again once resampled); the best guess only bounds the rest
       const price = o ? (o.value ? (o.lost ? `<span class="unk">${credits(o.value * f)}</span>` : credits(o.value * f)) : "")
                       : x && x.value ? "≤" + credits(x.value * f) : "";
-      lines.push(`<li><span>${esc(g)}${colonyTxt(g)}${o ? ` · ${esc(o.species || "")} ${o.lost ? "lost ✗" : `${o.samples}/3${o.done ? " ✓" : ""}`}` : x && x.best ? ` · <span${x.history ? ` title="${esc(historyTip(x).trim())}"` : ""}>likely ${esc(x.best.split(" ").slice(1).join(" "))}</span>${variantTxt(x)}` : ""}</span><b>${price}</b></li>`);
+      lines.push(`<li><span>${esc(g)}${colonyTxt(g)}${o ? ` · ${esc(o.species || "")} ${o.lost ? "lost ✗" : `${o.samples}/3${o.done ? " ✓" : ""}`}` : x && x.best ? ` · <span${x.history ? ` title="${esc(historyTip(x).trim())}"` : ""}>likely ${esc(shortSpecies(x.best, g))}</span>${variantTxt(x)}` : ""}</span><b>${price}</b></li>`);
     }
     const unk = bioUnknown(b);   // signals no genus above accounts for, and what they could be
     if (unk) {
@@ -8408,7 +8412,7 @@ function renderBio() {
     (rows.length !== b.rows.length ? ` · showing ${rows.length}` : "");
   document.querySelectorAll("th[data-bsort]").forEach(h => h.classList.toggle("on", h.dataset.bsort === k));
   // compact2: the species goes under its genus, the variant (and the time) only in titles
-  const species = r => (r.species || "").split(" ").slice(1).join(" ") || r.species || "";
+  const species = r => shortSpecies(r.species, r.genus);
   document.getElementById("bioRows").innerHTML = rows.map(r => `<tr>
       <td>${whenCell(r.ts)}</td><td>${sysCell(r.system)}</td><td>${esc(r.body)}</td><td>${esc(r.genus || "")}${species(r) ? `<div class="sf2 sub2">${esc(species(r))}</div>` : ""}</td>
       <td class="c2hide">${esc(species(r))}</td><td class="hide-sm c2hide">${esc((r.variant || "").split(" - ").pop())}</td>
@@ -10391,7 +10395,7 @@ function sysDetailHtml(body, its, hd, m) {
       const o = (b.organics || []).find(o => o.genus === g), x = (b.bio_guess || []).find(q => q.genus === g);
       const sp = o && o.species ? o.species : x && x.best ? x.best : "";
       const state = !o ? (x && x.best ? "likely " : "") : o.lost ? `<span class="bad">lost ✗</span> ` : o.done ? `<span class="ok">✓ done</span> ` : `${o.samples}/3 `;
-      out.push(`<div class="sysg"><b>${esc(g)}</b> ${state}${esc(sp.split(" ").slice(1).join(" "))}${(o && o.value) || (x && x.value) ? ` · ${v5(((o && o.value) || x.value) * f)}` : ""}</div>`);
+      out.push(`<div class="sysg"><b>${esc(g)}</b> ${state}${esc(shortSpecies(sp, g))}${(o && o.value) || (x && x.value) ? ` · ${v5(((o && o.value) || x.value) * f)}` : ""}</div>`);
     }
     const unk = bioUnknown(b);
     if (unk) { const could = [...new Set(unk.list.map(x => x.genus).filter(Boolean))];

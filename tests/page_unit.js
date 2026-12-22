@@ -1146,6 +1146,10 @@ t("round 13 V: shortSpecies / guessName: the epithet after its genus, else the s
   eq(`[guessName("Bacterium", "Bacterium Aurasus"), guessName("Brain Trees", "Roseum Brain Tree")]`,
      ['Bacterium <span class="unk">Aurasus?</span>', '<span class="unk">Roseum Brain Tree?</span>']);
 });
+t("Fable round 14: every species after its genus goes through shortSpecies (the legend's \"likely Brain Tree\")", () => {
+  // the legend's Unscanned row, Now, the strip, the overlay detail, History: ten places cut the first word off
+  assert.ok(!/split\(" "\)\.slice\(1\)/.test(pageJs), "a species name cut at its first space");
+});
 t("round 13 X: the Local Map's label plate, baseline and nudge step grow with the text size", () => {
   const out = JSON.parse(ev(`(() => { const was = localStorage.getItem("textScale"), o = {};
     try { for (const v of [1, 1.5, 0.8]) { localStorage.setItem("textScale", JSON.stringify(v)); o[v] = mapLabelBox(); } }

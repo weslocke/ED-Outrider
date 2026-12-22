@@ -775,6 +775,32 @@ class Batch5(unittest.TestCase):
         self.assertEqual((bio["4"]["factor"], bio["5"]["factor"]), (5, 1))
         self.assertEqual(bio["4"]["value"], bio["5"]["value"])                  # bonus-free both
 
+    def test_left_behind_prices_a_dssd_species_as_the_body_does(self):
+        """Fable round 14: on a DSS'd body each species left was priced at its genus's best species anywhere (Bacterium
+        8.4M) where Now and the leaving warning price the body's likeliest, so the per-species minimum skipped it in one
+        and not the other. A run under way there is `started`, which always counts, not a species left."""
+        self.jump("2026-01-01T00:01:00Z", 2, 30)
+        ev = scan("2026-01-01T00:02:00Z", "S2", 2, 4, "S2 4")[2]
+        ev.update(PlanetClass="High metal content body", MassEM=1.0, Landable=True, Atmosphere="thin carbon dioxide",
+                  AtmosphereType="CarbonDioxide", SurfaceTemperature=180, SurfaceGravity=0.5 * 9.81)
+        self.j.handle(ev)
+        self.j.handle({"event": "SAASignalsFound", "timestamp": "2026-01-01T00:03:00Z", "SystemAddress": 2, "BodyID": 4,
+                       "BodyName": "S2 4", "Signals": [], "Genuses": [
+                           {"Genus": "$Codex_Ent_Bacterial_Genus_Name;", "Genus_Localised": "Bacterium"},
+                           {"Genus": "$Codex_Ent_Stratum_Genus_Name;", "Genus_Localised": "Stratum"}]})
+        self.j.handle({"event": "ScanOrganic", "timestamp": "2026-01-01T00:03:30Z", "ScanType": "Log", "SystemAddress": 2,
+                       "Body": 4, "Genus": "$Codex_Ent_Stratum_Genus_Name;", "Genus_Localised": "Stratum",
+                       "Species": "$Codex_Ent_Stratum_07_Name;", "Species_Localised": "Stratum Tectonicas"})
+        self.jump("2026-01-01T00:04:00Z", 1, 0)
+        self.db.commit()
+        rec = json.loads(self.db.execute("SELECT record FROM own_bodies WHERE system=2 AND body_id=4").fetchone()[0])
+        guess = ed_outrider.bio_guess(rec, None, ["Bacterium"])[1][0]["value"]
+        self.assertLess(guess, outrider.bio.genus_value("Bacterium"))
+        b = self.state.left_behind(100)["systems"][0]["bio"][0]
+        self.assertEqual([(u["genus"], u["value"]) for u in b["left"]], [("Bacterium", guess)])
+        self.assertEqual(b["started"], ["Stratum"])
+        self.assertEqual(b["genera"], ["Bacterium", "Stratum"])
+
     def test_left_behind_marks_codex_finds(self):
         """The author, 2026-12-12: each species left (and each body) says whether its likeliest species is new to your
         codex in that system's region (codex_new) or anywhere (codex_galaxy), as the leaving summary judges it, so the

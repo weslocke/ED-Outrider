@@ -11323,6 +11323,36 @@ const releasePayloads = async () => {
     console.log(goodPV ? "OK" : "FAIL", "| pins anywhere |", bad.length ? `failed ${bad.join(", ")}: ${JSON.stringify(Object.fromEntries(bad.map(k => [k, got[k]])))}`
       : "a pin changed in any system asks for the list again; Here redraws when this system's counts change", errors.slice(before));
   }
+  // Fable round 14: Here's "small" marks follow the bio levels; their handlers call render() only, and render() redrew
+  // Here for a new context, target or plan alone, so Here kept the old marks until the next scan
+  here_levels: { if (skip("here_levels")) break here_levels;
+    holdPayloads();
+    const w = dom.window, before = errors.length, got = {};
+    w.eval(`window.__hl = {rh: renderHere, lh: loadHere, hd: hereData, v: view, cx: codexNewCounts()};
+      window.__calls = []; renderHere = () => { __calls.push("here"); lastHereCtx = hereCtx(); lastHereDest = hereDestKey();
+        lastHerePlan = herePlanKey(); lastHereLevels = hereLevelsKey(); };
+      loadHere = () => {}; hereData = hereData || {id64: 0}; view = "here"; renderHere(); __calls.splice(0);`);
+    const calls = () => JSON.parse(w.eval(`JSON.stringify(__calls.splice(0))`));
+    try {
+      w.eval(`render()`);
+      got.same = calls();
+      w.eval(`codexNewEl.checked = !codexNewEl.checked; codexNewEl.dispatchEvent(new Event("change"))`);
+      got.codex = calls();
+      w.eval(`render()`);
+      got.again = calls();
+    } finally {
+      w.eval(`const k = window.__hl; renderHere = k.rh; loadHere = k.lh; hereData = k.hd; view = k.v;
+        if (codexNewCounts() !== k.cx) { codexNewEl.checked = k.cx; codexNewEl.dispatchEvent(new Event("change")); }
+        delete window.__hl; delete window.__calls;`);
+      await releasePayloads();
+    }
+    const want = {same: [], codex: ["here"], again: []};
+    const bad = Object.keys(want).filter(k => JSON.stringify(got[k]) !== JSON.stringify(want[k]));
+    const goodHL = !bad.length && errors.length === before;
+    allOk = allOk && goodHL;
+    console.log(goodHL ? "OK" : "FAIL", "| here levels |", bad.length ? `failed ${bad.join(", ")}: ${JSON.stringify(Object.fromEntries(bad.map(k => [k, got[k]])))}`
+      : "Here redraws when Codex finds count changes, and only then", errors.slice(before));
+  }
   // Surface pins (#16): the coordinates read in every common layout; the spoken words; the active pin's line; the map's
   // pins and the legend (tap one to go there, 📍 on a site pins it); a body panel's Pins (what it reads as, Add); the 📍
   // on a body with pins; Bookmarks' list; the Navigator's line; the status report leads with it
