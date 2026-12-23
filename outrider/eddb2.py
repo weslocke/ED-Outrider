@@ -50,7 +50,7 @@ SHIP_NAMES = ("ShipName", "ShipIdent")   # left out unless the player shares nam
 # The defaults are EDDB2's own plugin's: names and the EDDN matching off, the rest on; copies from the site off
 OPTIONS = {"location": True, "ship": True, "route": True, "name": False, "eddn": False, "copy": False, "plans": True}
 OPTION_WORDS = {
-    "location": "your location (the system, and the station while docked): its trade tools and flight plans",
+    "location": "your location: the game's whole journal line of each jump and docking (wanted, fines, fuel, reputation too)",
     "ship": "your ship's outfit (Loadout): cargo, jump range and landing pad for its trade tools",
     "route": "the route you plot in the galaxy map (the systems): for flight plans",
     "name": "your commander's and ships' names (otherwise EDDB2 gets only a random ID)",
@@ -67,6 +67,7 @@ CATCHUP_MAX_S = 3600    # what was played while Outrider was off: the last hour 
 STATUS_EVERY_S = 60     # plugin/status: at start, then once a minute (EDDB2's rule)
 CHECK_EVERY_S = 3600    # plugin/check again after `supported` false: at most hourly
 PLAN_POLL_S = 60        # the active plan without the live link (EDDB2 allows every 15 s or slower)
+PLAN_RETRY_S = 30       # a look at the plan that failed: again after this
 FIRST_STATUS_S = 60     # at start (or switched on, a new key): reports and the live link wait at most this for the first
                         # plugin/status, which says whether EDDB2's own plugin reports (Fable round 14)
 MARK_LATE_S = 60        # an EDDN message sent later than this after its event is not marked: EDDB2 looks for it up to 30 s
@@ -187,6 +188,8 @@ def route_from_file(folder, ts):
     except (OSError, ValueError):
         return None
     a, b = _seconds((data or {}).get("timestamp")) if isinstance(data, dict) else None, _seconds(ts)
+    if isinstance(data, dict) and data.get("event") == "NavRouteClear":   # the clear just before this plot: its own comes
+        return None
     if a is None or b is None or abs(a - b) > ROUTE_WINDOW_S or not isinstance(data.get("Route"), list):
         return None
     return [h for h in data["Route"] if isinstance(h, dict)]
@@ -404,7 +407,7 @@ class SSE:
         return None
 
 
-_COPY_RE = re.compile(r"^[A-Za-z0-9 '\u2019().,+*/#:\[\]!?-]+$")
+_COPY_RE = re.compile(r"^(?:[^\W_]|[ '\u2019().,+*/#:\[\]!?-])+$")   # letters of any alphabet, as its own plugin takes them
 
 
 def copy_ok(text):
@@ -423,6 +426,15 @@ def plan_stops(plan):
     """The plan's stops (dicts with a system), or []."""
     stops = (plan or {}).get("stops") if isinstance(plan, dict) else None
     return [s for s in stops or [] if isinstance(s, dict) and s.get("system_name")]
+
+
+def plan_progress(plan):
+    """The last stop of the plan reached, as an index in plan_stops: where you are docked, else the one before the next.
+    Only for placing a plan as it is loaded (a loop has its start's system twice); Outrider's tracker goes on from there."""
+    docked, nxt = (plan or {}).get("docked_at_stop"), (plan or {}).get("next_stop")
+    at = docked if type(docked) is int else nxt - 1 if type(nxt) is int else 0
+    good = [isinstance(s, dict) and bool(s.get("system_name")) for s in (plan or {}).get("stops") or []]
+    return max(0, sum(good[:at + 1]) - 1) if at > 0 else 0
 
 
 def plan_fingerprint(plan):

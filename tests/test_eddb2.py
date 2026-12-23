@@ -170,6 +170,36 @@ class Pure(unittest.TestCase):
         self.assertIsNone(E.mark("journal/1", env({"event": "Scan"})))   # no time: nothing to match
         self.assertIsNone(E.mark("journal/1", "not json"))
 
+    def test_the_clears_file_is_not_the_routes(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        s, ev = self.session(d), {"timestamp": "2026-12-22T10:00:05Z", "event": "NavRoute"}
+        for event, route in (("NavRouteClear", []), ("NavRoute", [{"StarSystem": "Sys A"}])):
+            with open(os.path.join(d, "NavRoute.json"), "w", encoding="utf-8") as f:
+                json.dump({"timestamp": "2026-12-22T10:00:01Z", "event": event, "Route": route}, f)
+            if event == "NavRouteClear":
+                self.assertEqual(E.build(ev, s, E.options({})), [])   # it waits for its own
+        self.assertEqual(E.idle(s)[0][1]["Route"], route)
+
+    def test_a_stop_without_a_station(self):
+        import outrider.cargo as C
+        p = plan()
+        p["stops"][2] = stop("Sys C", 99)
+        rows = E.plan_rows(p, {})
+        self.assertIn("Next stop: Sys C, 14 light years.", C.trade_done_text(rows, 1))
+        self.assertEqual(C.trade_text(rows, 1, []), "Beta Hub: nothing left to trade here. Next stop: Sys C.")
+        self.assertIn("for Sys C.", C.trade_text(rows, 1, [("buy", rows[1]["buy"][0])]))
+        self.assertIn("Next stop: Beta Hub in Sys B", C.trade_done_text(rows, 0))
+
+    def test_plan_progress(self):
+        self.assertEqual(E.plan_progress(plan()), 0)
+        self.assertEqual(E.plan_progress(plan(next_stop=2)), 1)                       # on the way to the last
+        self.assertEqual(E.plan_progress(plan(next_stop=3, docked_at_stop=2)), 2)
+        self.assertEqual(E.plan_progress(plan(next_stop=1, docked_at_stop=0)), 0)
+        p = plan(next_stop=3, docked_at_stop=2)
+        p["stops"][1] = dict(p["stops"][1], system_name=None)                         # left out of the rows
+        self.assertEqual(E.plan_progress(p), 1)
+
     def test_no_mark_of_a_position_or_a_route(self):
         """EDDB2 reads those marks as reports (Denoik, 2026-12-22): a NavRoute without its Route cleared the route just
         sent, a Location without Docked undocked you, and with location off they said where you are."""
@@ -234,7 +264,7 @@ class Pure(unittest.TestCase):
                                ("flight-plan", {})])
 
     def test_what_may_be_copied(self):
-        for ok in ("Shinrarta Dezhra", "Col 285 Sector AB-C d1-23", "Jameson Memorial", "HIP 12345", "Ohm's Law (FC)"):
+        for ok in ("Shinrarta Dezhra", "Col 285 Sector AB-C d1-23", "Jameson Memorial", "HIP 12345", "Ohm's Law (FC)", "Città Port"):
             self.assertTrue(E.copy_ok(ok), ok)
         for bad in ("", " Sol", "a\nb", "https://evil.example/x", "www.example.com", "-rf", "+1", "x" * 101,
                     "rm -rf /; echo $HOME", "<script>", None, 5):
@@ -553,6 +583,165 @@ class Server(unittest.TestCase):
         self.assertEqual(head(self.send_now()[1]), ["0"])
         self.play(jump(self.stamp(52)))
         self.assertEqual(head(self.send_now()[1]), [None])
+
+    def test_matching_off_in_the_file_is_said_once_too(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.state.set_eddb2({"options": {"eddn": True}})
+        self.play(jump(self.stamp(60)))
+        self.send_now()
+        self.state.upload_cfg["eddb2"]["eddn"] = False                # a restart with the file saying off
+        got = []
+        for ago in (50, 40):
+            self.play(jump(self.stamp(ago)))
+            got += [c["headers"].get("X-Eddb2-EDDN") for c in self.send_now()[1]]
+        self.assertEqual(got, ["0", None])
+
+    def test_where_you_are_at_a_start(self):
+        """The catch-up goes an hour back: a last jump older than that, still where you are, was never told."""
+        for ago, queued in ((7200, 0), (600, 1)):
+            self.db.execute("DELETE FROM upload_queue")
+            self.state.set_eddb2({"api_key": KEY})
+            self.write(*login(self.stamp(ago + 60)), jump(self.stamp(ago)))
+            self.j.scan_dir(self.dir, commit_each=True, upload="catchup")
+            self.state.upload_cfg["eddb2"]["enabled"] = True
+            self.state.uploads_hub.marks["eddb2"] = ["Journal.2026-12-01T100000.01.log", 0, None]
+            self.state.uploads_hub.catch_up("eddb2", [self.dir], dict(self.j.offsets))
+            self.assertEqual(len(self.rows()), queued)
+            self.j.status_json = {"live": True}
+            self.state.eddb2.update(resync_due=True, yield_to=None)
+            self.state.upload_session = Session({("GET", E.STATUS_PATH): [Resp(200, {"programs": []})] * 2})
+            asyncio.run(self.state.eddb2_status(KEY))
+            self.assertEqual([r["schema"] for r in self.rows()], ["FSDJump"])   # once, whichever queued it
+            asyncio.run(self.state.eddb2_status(KEY))
+            self.assertEqual(len(self.rows()), 1)
+            os.remove(self.path)
+            self.path = self.path.replace("T100000", "T110000")
+
+    def test_a_kind_switched_on_is_told_now(self):
+        self.live_login()
+        self.j.status_json = {"live": True}
+        self.state.set_eddb2({"options": {"location": False, "ship": False}})
+        self.state.set_upload("eddb2", True)
+        self.play(jump(self.stamp(60)), loadout(self.stamp(59)))
+        self.assertEqual(self.rows(), [])
+        self.state.set_eddb2({"options": {"ship": True}})
+        self.assertEqual([r["schema"] for r in self.rows()], ["Loadout"])
+        self.state.set_eddb2({"options": {"location": True}})
+        self.assertEqual([r["schema"] for r in self.rows()], ["Loadout", "FSDJump"])
+
+    def test_a_refused_key_is_not_asked_with_again(self):
+        """EDDB2's rule for a 401: don't retry. Outrider asked the status and the plan every minute, and, stepped back
+        when the key was revoked, stayed so for good without a word."""
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        self.state.eddb2.update(supported=True, yield_to="EDDB2's EDMC plugin")
+        self.state.upload_session = s = Session({("GET", E.STATUS_PATH): Resp(401)})
+        self.watch()
+        self.watch()
+        self.assertEqual([c[1] for c in s.calls], [E.STATUS_PATH])
+        self.assertIn("did not accept the API key", self.state.uploads_summary()["eddb2"]["held"])
+        self.assertFalse(self.state.eddb2_live_wanted())
+        self.assertEqual(len([m for m in self.j.moments if m["kind"] == "upload_held"]), 1)
+        self.state.retry_upload("eddb2")                              # Try again: asked anew
+        self.assertFalse(self.state.eddb2["asked"])
+        self.watch()
+        self.assertEqual(len(s.calls), 2)
+        self.state.set_eddb2({"api_key": KEY + "x"})                  # a new key: its own chance
+        self.watch()
+        self.assertEqual(len(s.calls), 3)
+
+    def test_the_status_without_an_answered_check(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        edmc = {"programs": [{"app": "eddb2-edmc", "connected": True}]}
+        self.state.upload_session = Session({("GET", E.CHECK_PATH): Resp(503), ("GET", E.STATUS_PATH): Resp(200, edmc)})
+        self.watch()
+        self.assertEqual(self.state.eddb2["yield_to"], "EDDB2's EDMC plugin")
+
+    def watch(self, secs=0.1):
+        async def go():
+            self.state.eddb2_wake = asyncio.Event()
+            t = asyncio.get_running_loop().create_task(self.state.watch_eddb2())
+            await asyncio.sleep(secs)
+            t.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await t
+        with unittest.mock.patch("sys.stderr"):
+            asyncio.run(go())
+
+    def test_a_failed_look_at_the_plan_is_taken_again(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        self.state.eddb2.update(supported=True, live={"state": "connected", "since": 0, "error": None}, plan_due=True)
+        active = ("GET", E.PLAN_PATH.format(id="active"))
+        self.state.upload_session = s = Session({("GET", E.STATUS_PATH): Resp(200, {"programs": []}),
+                                                 active: [Resp(503), Resp(200, {"plan": plan()})]})
+        self.watch()
+        self.assertTrue(self.state.eddb2["plan_due"])
+        self.watch()                                                  # not at once
+        self.assertEqual(len([c for c in s.calls if c[1] == active[1]]), 1)
+        self.state.eddb2["plan_wait"] = 0
+        self.watch()
+        self.assertEqual(self.slot()[0]["eddb2"]["plan"], "p-1")
+        self.assertFalse(self.state.eddb2.get("plan_due"))
+
+    def test_a_loop_loaded_part_way(self):
+        """A plan back to its start, loaded while docked there at the end, was placed at stop 0: its last sale never
+        counted and the route never finished."""
+        loop = plan(next_stop=3, docked_at_stop=2)
+        loop["stops"][2] = stop("Sys A", 77, "Alpha Port", 1001, sell=good("Silver", 100, 19_000))
+        self.j.pos = {"id64": 77, "name": "Sys A", "x": 0, "y": 0, "z": 0}
+        asyncio.run(self.state.eddb2_take_plan(loop, KEY))
+        rc = ed_outrider.meta_get(self.db, "riches")
+        self.assertEqual((rc["at"], rc["furthest"]), (2, 2))
+        self.j.trade_progress({"event": "MarketSell", "MarketID": 1001, "Type": "silver", "Type_Localised": "Silver",
+                               "Count": 100}, "2999-01-01T00:00:00Z")
+        self.assertTrue(ed_outrider.meta_get(self.db, "riches")["done_ts"])
+        self.j.pos = {"id64": 5, "name": "Elsewhere", "x": 0, "y": 0, "z": 0}   # between stops: the progress stays
+        asyncio.run(self.state.eddb2_load_plan(dict(loop, next_stop=2, docked_at_stop=None)))
+        rc = ed_outrider.meta_get(self.db, "riches")
+        self.assertEqual((rc["at"], rc["furthest"]), (None, 1))
+
+    def test_a_plan_deleted_on_the_site(self):
+        asyncio.run(self.state.eddb2_take_plan(plan(), KEY))
+        self.state.upload_session = Session({})                       # its own id: 404
+        self.assertEqual(asyncio.run(self.state.eddb2_take_plan(None, KEY)), "cleared")
+        self.assertEqual(self.slot(), ({}, []))
+
+    def test_a_cleared_plan_is_not_a_304(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        active = ("GET", E.PLAN_PATH.format(id="active"))
+        self.state.upload_session = s = Session({active: Resp(200, {"plan": plan()}, {"ETag": '"v1"'})})
+        asyncio.run(self.state.eddb2_plan_sync(KEY))
+        self.state.riches_clear()
+        self.assertTrue(self.state.eddb2["plan_due"])                 # asked now, not at the next change there
+        self.assertEqual(asyncio.run(self.state.eddb2_plan_sync(KEY)), "offer")
+        self.assertFalse((s.calls[1][2]["headers"] or {}).get("If-None-Match"))
+        asyncio.run(self.state.eddb2_plan_sync(KEY))
+        self.assertEqual(s.calls[2][2]["headers"]["If-None-Match"], '"v1"')
+
+    def test_a_link_that_worked_starts_the_backoff_anew(self):
+        waits = []
+        clock = [1000.0]
+
+        async def once(gen):
+            clock[0] += 7200
+            raise ConnectionError("cut")
+
+        def live_wait(status, fails, retry=None):
+            waits.append(fails)
+            if len(waits) == 3:
+                raise asyncio.CancelledError
+            return 0
+        st = self.state
+        with unittest.mock.patch.object(st, "eddb2_live_wanted", lambda: True), unittest.mock.patch.object(st, "eddb2_live_once", once), \
+                unittest.mock.patch.object(E, "live_wait", live_wait), unittest.mock.patch.object(ed_outrider.time, "time", lambda: clock[0]):
+            with self.assertRaises(asyncio.CancelledError):
+                asyncio.run(st.watch_eddb2_live())
+        self.assertEqual(waits, [1, 1, 1])
 
     def test_a_switch_turned_off_holds_for_what_waits(self):
         """Rows waiting out a hold went out by the switches of when they were queued: location switched off meanwhile,

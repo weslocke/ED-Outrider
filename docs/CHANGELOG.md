@@ -2,6 +2,26 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-22 · EDDB2: a Fable review against its API, plugin and site
+- **Why:** nine agents read the integration against the API spec 1.2.0, EDDB2's EDMC plugin 1.3.1 and the site's pages.
+  - Settings said Location sends "the system, and the station while docked"; the whole journal line goes.
+  - `X-Eddb2-EDDN: 0` still went with every request when the matching was switched off in the config file.
+  - A loop flight plan loaded part-way was placed at its start: the last sale never counted, the route never finished.
+  - A stop without a station was said and shown as "None in Sol".
+  - Outrider started over an hour after the last jump, a kind switched on, or another account's key: EDDB2 was not told
+    where you are until the next jump.
+  - A key answered 401 was asked with every minute, and left Outrider stepped back for good.
+  - A cleared plan was not offered (a 304), a deleted one stayed, a failed look was not taken again with the live link
+    open; links that worked still added to the reconnect wait; an unanswered version check stopped the status.
+  - The twin-ID warning stayed after the ID was typed in EDMC, an ID typed in capitals stayed "not saved", a tooltip named
+    Spansh's prices, a route replotted within 10 s of a clear could go empty.
+- **The change:** the lines still go whole, as EDDB2 asks (the author's choice), and Settings, the guide and the config
+  comments say what that includes. `eddb2_refused` holds on any 401; `resync_due` tells EDDB2 where you are at the first
+  status (nothing the catch-up queued twice); `eddb2_resync(kinds)` on a switch; `plan_progress` places a loaded plan;
+  `etag_for`, `plan_wait` and the 404 settle the plan's look; a new commander ID is stored before it is sent; copies take
+  letters of any alphabet, as EDDB2's plugin does; the step-back line says how to choose Outrider instead.
+- **Tests:** test_eddb2 (each of these) and the smoke block `eddb2_settings`. Still untried against eddb2.io.
+
 ## 2026-12-22 · EDDB2: its maintainer's review, API 1.2.0
 - **Why:** Denoik (EDDB2) answered our questions and reviewed the branch; a Fable check of both found two more.
   - The mark of a route sent to EDDN cleared the plotted route just reported; those of jumps and dockings undocked you,

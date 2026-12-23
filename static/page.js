@@ -11588,7 +11588,7 @@ const bodyShort = (name, system) => name && system && name.toLowerCase().startsW
 const RICH_HEAD = hEl("richTable").tHead.innerHTML;
 const TRADE_HEAD = `<tr><th class="num" title="the stop's number (0: where you start)">#</th><th>Station</th>` +
   `<th class="num" title="light years from the stop before">ly</th><th class="num" title="trades still to make there (your journal)">Left</th>` +
-  `<th class="num" title="the profit of the hop that ends here (Spansh's prices)">Hop profit</th><th class="num" title="the profit so far, at this stop">Total</th></tr>`;
+  `<th class="num" title="the profit of the hop that ends here (the planner's prices)">Hop profit</th><th class="num" title="the profit so far, at this stop">Total</th></tr>`;
 function tradeHeadHtml(d) {
   const rt = d.route, sy = rt.systems, o = rt.options || {}, last = sy[sy.length - 1];
   const where = rt.at != null ? `you are at stop ${rt.at} of ${rt.count - 1}` : rt.off_route ? "off the route" : `not on the route yet`;
@@ -11598,7 +11598,7 @@ function tradeHeadHtml(d) {
   return `<div class="hwyttl">${eddb2 ? "EDDB2 flight plan" : "Trade route"} from ${esc((sy[0] && sy[0].i === 0 ? sy[0].station : o.station) || rt.from)} <span class="unk">${esc(rt.from)}</span></div>` +
     `<div class="hwystats">${where} · ${rt.count - 1} hop${rt.count === 2 ? "" : "s"} · <b>≈${credits((last && last.cumulative) || 0)} cr</b> profit in all (${eddb2 ? "EDDB2's" : "Spansh's"} prices)</div>` +
     (rt.done_ts ? `<div class="hwystate hwydone">Trade route complete.</div>`
-      : nx ? `<div class="hwystate">Next: <b>${esc(nx.station || "")}</b>, <b class="copy" data-name="${esc(nx.system)}" title="click to copy">${esc(nx.system)}</b>` +
+      : nx ? `<div class="hwystate">Next: ${nx.station ? `<b>${esc(nx.station)}</b>, ` : ""}<b class="copy" data-name="${esc(nx.system)}" title="click to copy">${esc(nx.system)}</b>` +
              `${live && live.target_check ? ` · ${targetCheckHtml(live.target_check)}` : ""}` +
              `${nx.sell.length ? ` · sell ${esc(nx.sell.map(c => c.name).join(", "))}` : ""}</div>` : "") +
     (eddb2 ? `<div class="unk hwyhow">planned on EDDB2${rt.created_ts ? ` · loaded ${esc(when(rt.created_ts))}` : ""}: a new plan there replaces it, stopping it there clears it</div>`
@@ -16129,8 +16129,8 @@ function importHtml(u) {
 // EDDB2 (eddb2.io): one API key for the account, an ID per in-game commander, what it is sent and what comes back, the
 // live link (or why Outrider stepped back) and the flight plan offered or loaded. Never the key: its ends only
 const EDDB2_OPTS = [
-  ["location", "Location", "the system, and the station while docked: its trade tools, and flight plans moving on"],
-  ["ship", "Ship", "your ship's outfit (Loadout): cargo, jump range and landing pad for its trade tools"],
+  ["location", "Location", "the game's whole journal line of each jump and docking, so your wanted status, fines, fuel and reputation too: for its trade tools, and flight plans moving on"],
+  ["ship", "Ship", "the game's whole Loadout line (modules, engineering, values): cargo, jump range and landing pad for its trade tools"],
   ["route", "Plotted route", "the systems of the route you plot in the galaxy map"],
   ["name", "Names", "your commander's and ships' names (otherwise EDDB2 gets only a random ID)"],
   ["eddn", "Find my EDDN messages", "the event, time and place of what Outrider sends to EDDN, so EDDB2 can show you yours (jumps and dockings only with Location on)"],
@@ -16167,7 +16167,7 @@ function eddb2Html(u) {
     `${x.key_set ? ` <a href="#" class="eddb2Remove">remove</a>` : ""}` +
     (x.hint ? `<div class="hint">stored key: <code title="its first and last four characters: compare them with your key on eddb2.io">${esc(x.hint)}</code></div>` : "") +
     keyCheckHtml("eddb2", "") + `</div>` + eddb2LiveHtml(x) + plan + copy + `<div class="eddb2opts">${opts}</div>` +
-    (x.twin ? `<div class="hint eddb2twin"><span class="warnc">${esc(x.twin)} reports to this account too</span>: type the commander ID it shows here (or this one there) and Save, or EDDB2 lists you twice.</div>`
+    (x.twin ? `<div class="hint eddb2twin"><span class="warnc">${esc(x.twin)} reports to this account too</span>: type the commander ID it shows here (or this one there), then Save here either way, or EDDB2 lists you twice.</div>`
       : `<div class="hint">Commander IDs: EDDB2 knows your commanders by these, not by name. If you also use EDDB2's plugin in EDMC, type the ID it shows here (or this one there), so EDDB2 sees one commander.</div>`) +
     (ids || `<div class="unk">no commander seen yet</div>`);
 }
@@ -16242,7 +16242,8 @@ function renderUploads() {
   if (typedKey && box.querySelector(".eddb2Key")) box.querySelector(".eddb2Key").value = typedKey;
   for (const [cmdr, id, was] of typedIds) {
     const row = [...box.querySelectorAll(".eddb2id")].find(r => r.dataset.cmdr === cmdr);
-    if (row && id !== was) row.querySelector(".eddb2Id").value = id;
+    // typed in capitals and just saved: the field has it as the server keeps it
+    if (row && id !== was && id.trim().toLowerCase() !== row.querySelector(".eddb2Id").defaultValue) row.querySelector(".eddb2Id").value = id;
   }
   for (const [cmdr, name, key, was] of typed) {
     const row = [...box.querySelectorAll(".edsmacc")].find(r => r.dataset.cmdr === cmdr);

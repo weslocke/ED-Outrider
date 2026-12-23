@@ -2155,7 +2155,9 @@ enabled`, off by default) and one key; with the switch off nothing is sent, no l
   the player may replace with the one EDDB2's own plugin uses so the site keeps one history.
 - **What is reported:** position (Location, FSDJump, CarrierJump, Docked, Undocked), the ship (Loadout) and the
   plotted route (NavRoute with the route file, NavRouteClear), each its own
-  option; ship names and idents only with `name` on (`strip`). NavRoute waits up to `ROUTE_WAIT_S` for
+  option; ship names and idents only with `name` on (`strip`). The lines go whole, as the API and its maintainer ask
+  ("the normal full event"), though his EDMC plugin sends seven fields of a position: the author's choice
+  (2026-12-22), with Settings and the guide naming what that includes (wanted, fines, fuel, reputation). NavRoute waits up to `ROUTE_WAIT_S` for
   NavRoute.json, then goes with an empty route rather than a stale one; a file up to `ROUTE_LATE_S` late sends the line
   again (same time, its Route), which EDDB2 puts in the empty one's place. The switches count when a row is sent, not
   when it was queued (`allowed`): a hold can keep rows for days. A catch-up sends at most the last hour
@@ -2174,7 +2176,8 @@ enabled`, off by default) and one key; with the switch off nothing is sent, no l
   restart), and the header is left out otherwise. Switching all of EDDB2 off sends nothing more, so no 0 either.
 - **Stepping back.** EDDB2's own EDMC / EDDiscovery plugins (`YIELD_APPS`) also report; while `status` says one of
   them is connected, Outrider holds its reports (the switch shows why) and drops the live link, and resends where you
-  are and the last Loadout when it takes over again (and when EDDB2 is switched on as the only upload: the
+  are and the last Loadout when it takes over again (and when EDDB2 is switched on as the only upload, and once at a start, since the last jump may be over the
+  catch-up's hour old: the
   uploads' session is primed from the journal then, `uploads_prime`, since the reader feeds the hub nothing while every
   upload is off). At start, on the switch and on a new key, reports and the live link wait for the first `status`
   (`eddb2_waiting`, at most `FIRST_STATUS_S`; an unreachable status ends the wait), asked in the same round as the
@@ -2189,7 +2192,8 @@ enabled`, off by default) and one key; with the switch off nothing is sent, no l
   commander under a new ID only by an event it already has from another program, and a made-up Location listed the
   commander twice. It cannot help when that program never saw the line, so Settings asks for the plugin's ID while one
   is on the account and the commander's ID was made here (`own_plugin`, `typed`).
-- **Answers:** 5xx, 429 (Retry-After) and no answer keep the batch and retry; 401 holds for a new key; 426 marks the
+- **Answers:** 5xx, 429 (Retry-After) and no answer keep the batch and retry; 401 holds for a new key, whichever call it
+  answered, and nothing asks with that key again (`eddb2_refused`); 426 marks the
   version unsupported (the check every `CHECK_EVERY_S`, 404 counting as supported; one hold, said once: the check's
   "to <latest>" only rewords its card); anything else drops the batch,
   so one bad line can't stall the queue. Batches stay under 500 events and `MAX_BYTES`, sent as compact as they were
@@ -2209,7 +2213,9 @@ enabled`, off by default) and one key; with the switch off nothing is sent, no l
   a later stop was reached", so it is set as you fly past and Outrider's tracker has moved on already. Polled every
   `PLAN_POLL_S` with its ETag, at once on the live link's flight-plan event, and each time the link opens (no event
   comes for what changed while it was closed). The ETag is kept only once the plan was dealt with, and forgotten on
-  the switches, so a plan is judged anew then, not answered 304. Profit per hop is units × (sell − the buy at the stop
+  the switches and once a plan was dismissed (`etag_for`), so a plan is judged anew then, not answered 304; a failed look
+  is taken again after `PLAN_RETRY_S`. A plan loaded part-way starts from its own progress (`plan_progress`: a loop has
+  its start twice), then Outrider's tracker goes on. A plan deleted on the site (404) counts as stopped. Profit per hop is units × (sell − the buy at the stop
   before), EDDB2's prices at planning time (the card says so).
 
 ### Count first footfall in the bio levels (issue #34, 2026-12-21)

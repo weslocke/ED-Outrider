@@ -7555,7 +7555,9 @@ const releasePayloads = async () => {
         && /or EDDB2 lists you twice/.test(other.textContent) && !/lists you twice/.test(t);
       // each control posts its own change
       const keep = data.uploads, aj = window.apiJson, sent = [];
-      window.apiJson = async (u, o) => { sent.push([u, JSON.parse(o.body)]); return /plan$/.test(u) ? Object.assign({}, x, {offer: null}) : x; };
+      window.apiJson = async (u, o) => { const body = JSON.parse(o.body); sent.push([u, body]);
+        const ids = x.ids.map(a => a.commander === body.commander ? {commander: a.commander, id: body.cmdr_id.toLowerCase()} : a);
+        return /plan$/.test(u) ? Object.assign({}, x, {offer: null}) : Object.assign({}, x, {ids}); };
       data.uploads = {eddn: {}, edsm: {}, inara: {}, eddb2: x}; uploadsDrawn = ""; renderUploads();
       const box = document.getElementById("uploadsBox");
       const name = box.querySelector('[data-eddb2opt="name"]'); name.checked = true; name.dispatchEvent(new Event("change", {bubbles: true}));
@@ -7563,6 +7565,9 @@ const releasePayloads = async () => {
       const id = box.querySelector('.eddb2id[data-cmdr="Alt"] .eddb2Id'); id.value = "FEDCBA9876543210";
       box.querySelector('.eddb2id[data-cmdr="Alt"] .eddb2IdSave').click();
       await new Promise(res => setTimeout(res, 20));
+      // typed in capitals, saved: shown as the server keeps it, and no longer "not saved"
+      const idNow = document.querySelector('#uploadsBox .eddb2id[data-cmdr="Alt"] .eddb2Id');
+      r.idSaved = [idNow.value, idNow.defaultValue];
       document.getElementById("uploadsBox").querySelector('[data-eddb2plan="load"]').click();
       await new Promise(res => setTimeout(res, 20));
       const k = document.getElementById("uploadsBox").querySelector(".eddb2Key"); k.value = "eddb2_k3y_0123456789abcdef";
@@ -7575,13 +7580,15 @@ const releasePayloads = async () => {
       const d = {route: {systems: [{i: 0, station: "Alpha Port", system: "Sys A", sell: [], buy: []}, {i: 1, station: "Beta Hub", system: "Sys B", sell: [{name: "Gold"}], buy: []}],
                          count: 2, at: 0, next: 1, options: {source: "eddb2"}, from: "Sys A", created_ts: "2026-12-22T10:00:00Z"}};
       const head = document.createElement("div"); head.innerHTML = tradeHeadHtml(d);
+      const bare = document.createElement("div"); d.route.systems[1].station = null; bare.innerHTML = tradeHeadHtml(d);
+      r.bare = /Next: Sys B/.test(bare.textContent) && /Next: Beta Hub, Sys B/.test(head.textContent) && !/Spansh/.test(TRADE_HEAD);
       r.head = /EDDB2 flight plan from Alpha Port/.test(head.textContent) && /EDDB2's prices/.test(head.textContent) && /planned on EDDB2/.test(head.textContent);
       return r; })()`);
     const want = {block: true, opts: "location+ ship+ route+ name- eddn- copy+ plans+", eddnNote: true, ids: ["0123456789abcdef", "made at the first report"],
-                  live: true, offer: true, stepped: true, other: true,
+                  live: true, offer: true, stepped: true, other: true, idSaved: ["fedcba9876543210", "fedcba9876543210"],
                   sent: ['api/uploads/eddb2 {"options":{"name":true}}', 'api/uploads/eddb2 {"commander":"Alt","cmdr_id":"FEDCBA9876543210"}',
                          "api/uploads/eddb2/plan {}", 'api/uploads/eddb2 {"api_key":"eddb2_k3y_0123456789abcdef"}'],
-                  keyGone: true, action: true, head: true};
+                  keyGone: true, action: true, bare: true, head: true};
     const goodE = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && goodE;
     console.log(goodE ? "OK" : "FAIL", "| eddb2 settings |", goodE ? "its key's ends, switches, IDs, the live link, stepping back, the plan offered, each control's post, the plan's heading" : JSON.stringify(got), errors.slice(before));

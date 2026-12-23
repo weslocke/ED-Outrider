@@ -1098,6 +1098,11 @@ def _goods(cs):
     return " and ".join(f"{c['amount']:,} tonnes of {c['name']}" for c in cs)
 
 
+def _next_stop(r):
+    """A stop by name: its station and system, or the system alone (an EDDB2 plan can end in a system)."""
+    return f"{r['station']} in {r['system']}" if r.get("station") else r["system"]
+
+
 def trade_text(rows, i, left):
     """The spoken line on arriving at a trade stop: where to dock and what to sell and buy there."""
     r = rows[i]
@@ -1106,10 +1111,11 @@ def trade_text(rows, i, left):
     if sells:
         parts.append(f"sell {_goods(sells)}")
     if buys:
-        nxt = rows[i + 1]["station"] if i + 1 < len(rows) else None
+        nxt = (rows[i + 1]["station"] or rows[i + 1]["system"]) if i + 1 < len(rows) else None
         parts.append(f"buy {_goods(buys)}" + (f" for {nxt}" if nxt else ""))
     if not parts:
-        return f"{r['station']}: nothing left to trade here." + (f" Next stop: {rows[i + 1]['station']}." if i + 1 < len(rows) else "")
+        nxt = (rows[i + 1]["station"] or rows[i + 1]["system"]) if i + 1 < len(rows) else None
+        return f"{r['station'] or r['system']}: nothing left to trade here." + (f" Next stop: {nxt}." if nxt else "")
     return f"Dock at {r['station']}: {', then '.join(parts)}."
 
 
@@ -1124,4 +1130,4 @@ def trade_done_text(rows, i, done=None):
     nxt = rows[i + 1]
     head = (f"Hop {i} done, {said}. " if i else f"Moving on, {said}. ") if short else \
         f"Hop {i} done, about {r['profit']:,} credits. " if i else ""
-    return head + f"Next stop: {nxt['station']} in {nxt['system']}" + (f", {nxt['distance']:.0f} light years." if nxt.get("distance") else ".")
+    return head + f"Next stop: {_next_stop(nxt)}" + (f", {nxt['distance']:.0f} light years." if nxt.get("distance") else ".")

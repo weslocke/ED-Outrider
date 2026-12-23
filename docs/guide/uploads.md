@@ -70,8 +70,10 @@ The switch applies at once and is kept in the config file (`[eddn] enabled`, `[e
   through EDDN anyway; this is about your account.
   - **What it gets**, each with its own switch under EDDB2 in Settings → Uploads (EDDB2's own defaults):
     - **Location** (on): where you are (jumps, carrier jumps, docking and undocking), for its trade tools and so a flight
-      plan moves on as you fly it.
-    - **Ship** (on): your ship's outfit (the Loadout), for the cargo, jump range and landing pad its trade tools use.
+      plan moves on as you fly it. It goes as the game's whole journal line, as EDDB2 asks, so with what else the game
+      writes there: whether you are wanted or have a fine, your fuel, your reputation with the system's factions and
+      which one is your squadron's, and your coordinates when you log in on a surface.
+    - **Ship** (on): your ship's outfit (the game's whole Loadout line: modules, engineering, values, rebuy), for the cargo, jump range and landing pad its trade tools use.
     - **Plotted route** (on): the systems of the route you plot in the galaxy map.
     - **Names** (off): your commander's and ships' names. Without it EDDB2 gets only a random ID for each commander, and
       your ships without their names. If you also use EDDB2's plugin in EDMC, set it the same there: a report without
@@ -86,10 +88,10 @@ The switch applies at once and is kept in the config file (`[eddn] enabled`, `[e
     - **Flight plans** (on): the trade route you plan on EDDB2 becomes Outrider's trade route, in Plot Route, the line
       under the tiles, the overlay, 🎯 and the voice, as one Spansh plots. Outrider follows it with its own tracker
       (the tonnes you buy and sell at each stop's market, undocking to move on), not EDDB2's. A new plan on EDDB2
-      replaces it, and a plan you stop there clears it here. A plan you clear here (or finish) while it is still
+      replaces it, and a plan you stop or delete there clears it here. A plan you clear here (or finish) while it is still
       active on EDDB2 is not loaded again by itself: it waits on the card below. While you have another route of yours here (an exo
-      route, a Spansh trade route not finished), a new plan waits for you to choose: a card ("EDDB2 flight plan ready:
-      3 stops, about 3,000,000 cr: load it as your trade route?") with **Load it**, and the same button in Settings.
+      route, a Spansh trade route not finished), a new plan waits for you to choose: a card ("EDDB2 flight plan ready
+      (3 stops, about 3,000,000 cr): load it as your trade route?") with **Load it**, and the same button in Settings.
     - **Copies from EDDB2** (off): EDDB2's copy buttons put the name on this PC's clipboard, even while you browse
       EDDB2 on a phone (switch that on in your EDDB2 account too). Only a name of a system or station is taken: one
       line, at most 100 characters, never a link or anything else. The game PC only.
@@ -99,7 +101,7 @@ The switch applies at once and is kept in the config file (`[eddn] enabled`, `[e
     on the account. No key yet: the commander you are playing is held until you save one, as for EDSM.
   - **Commander IDs:** EDDB2 knows your commanders by a random ID (16 characters, 0-9 and a-f), never by name.
     Outrider makes one per commander when it first reports. If you also use EDDB2's plugin in EDMC, type the ID it
-    shows into the commander's ID field here (or this one there), so EDDB2 sees one commander, not two; Settings says
+    shows into the commander's ID field here (or this one there; Save here either way), so EDDB2 sees one commander, not two; Settings says
     so when that plugin is on your account. Listed twice already: use one ID in both, then unlink the extra commander on
     your EDDB2 account page (which deletes that one's location history). The IDs are in your backups: a new PC or a
     restore keeps them.
