@@ -74,11 +74,14 @@ The switch applies at once and is kept in the config file (`[eddn] enabled`, `[e
     - **Ship** (on): your ship's outfit (the Loadout), for the cargo, jump range and landing pad its trade tools use.
     - **Plotted route** (on): the systems of the route you plot in the galaxy map.
     - **Names** (off): your commander's and ships' names. Without it EDDB2 gets only a random ID for each commander, and
-      your ships without their names.
+      your ships without their names. If you also use EDDB2's plugin in EDMC, set it the same there: a report without
+      names removes them.
     - **Find my EDDN messages** (off): the event, time and place of each message Outrider sends to EDDN (never what is in
       it), so EDDB2 can show you your own EDDN messages. EDDN gives every uploader a new anonymous ID every few
       minutes, so EDDB2 matches on these instead. Only what Outrider itself sends to EDDN is marked: with EDDN sent by
-      EDMC, it has nothing to mark.
+      EDMC, it has nothing to mark. Your jumps and dockings are found by your Location reports, so not with Location off.
+      If you also use EDDB2's plugin in EDMC, set its EDDN switch the same: switched off there, it deletes the matches
+      still waiting.
   - **What comes back:**
     - **Flight plans** (on): the trade route you plan on EDDB2 becomes Outrider's trade route, in Plot Route, the line
       under the tiles, the overlay, 🎯 and the voice, as one Spansh plots. Outrider follows it with its own tracker
@@ -96,12 +99,16 @@ The switch applies at once and is kept in the config file (`[eddn] enabled`, `[e
     on the account. No key yet: the commander you are playing is held until you save one, as for EDSM.
   - **Commander IDs:** EDDB2 knows your commanders by a random ID (16 characters, 0-9 and a-f), never by name.
     Outrider makes one per commander when it first reports. If you also use EDDB2's plugin in EDMC, type the ID it
-    shows into the commander's ID field here (or this one there), so EDDB2 sees one commander, not two. The IDs are in
-    your backups: a new PC or a restore keeps them.
+    shows into the commander's ID field here (or this one there), so EDDB2 sees one commander, not two; Settings says
+    so when that plugin is on your account. Listed twice already: use one ID in both, then unlink the extra commander on
+    your EDDB2 account page (which deletes that one's location history). The IDs are in your backups: a new PC or a
+    restore keeps them.
   - **Its own plugin first:** while EDDB2's plugin for EDMC or EDDiscovery is connected to your account, Outrider
     steps back: it sends nothing and closes its live link, and the switch's line says so. Once that plugin closes,
     Outrider reports again (where you are and your ship first). Flight plans still load meanwhile. At start Outrider
     asks EDDB2 first, so it never sends what that plugin already reported (it waits a minute at most).
+    On your EDDB2 account you can also choose the program it takes your reports from. With a choice made, Outrider no
+    longer steps back: EDDB2 ignores the programs you did not choose, and Settings says so while Outrider is one of them.
   - **The live link:** while it reports, Outrider keeps a link open to EDDB2, so EDDB2 shows Outrider as connected and
     a new flight plan or a copy arrives at once. Settings shows it ("live link open since 12:04"). Without it, the
     plan is asked for once a minute.

@@ -2,6 +2,24 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-22 · EDDB2: its maintainer's review, API 1.2.0
+- **Why:** Denoik (EDDB2) answered our questions and reviewed the branch; a Fable check of both found two more.
+  - The mark of a route sent to EDDN cleared the plotted route just reported; those of jumps and dockings undocked you,
+    and said where you were with Location switched off.
+  - With Outrider chosen on EDDB2 (new in API 1.2.0) and its EDMC plugin running, nobody's reports were used.
+  - `X-Eddb2-EDDN: 0` went with every request while the matching was off, deleting other programs' waiting matches.
+  - Switched on or back mid-session, Outrider sent a made-up Location: EDDB2 could list the commander twice.
+  - Rows waiting out a hold still went after their switch was turned off.
+  - Marks went almost one a request, for messages too late to be found too, and some named no system. A batch near the
+    limit grew by a tenth on its way out. A route file later than 30 s left the route empty.
+- **The change:** `mark` skips `NO_MARK` and names the system; `eddb2_mark` skips late ones and lets them wait for
+  company. `yield_to` follows `source`; `used_instead` and the answers' `used` are said in Settings, and where you are goes
+  again once Outrider's reports are used. The 0 goes once per commander ID (meta `eddb2_matching`, live-only). `track`
+  keeps the game's own last position lines for `eddb2_resync`. `allowed` checks each row against the switches when it
+  is sent. `encode` sends the compact text. Settings asks for the plugin's commander ID when it is on the account. The
+  uploads guide, DESIGN_NOTES and AGENT_GUIDE follow. Still untried against eddb2.io.
+- **Tests:** test_eddb2 (each of these) and the smoke block `eddb2_settings` (another program chosen, the ID to share).
+
 ## 2026-12-22 · Fable round 14, batch 6: EDDB2
 - **Why:** the EDDB2 findings of the Fable sweep of 2026-12-22.
   - The active flight plan was never asked for while the live link was open: a plan made, or stopped, while Outrider

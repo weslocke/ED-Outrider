@@ -9899,6 +9899,9 @@ class State:
         # plan offered or fetched (its ETag), the copies made; live_gen: bumped when the live link must reopen
         self.eddb2 = {"supported": None, "check_at": None, "yield_to": None, "live": {"state": "off", "since": None, "error": None},
                       "live_gen": 0, "offer": None, "etag": None, "copies": [], "next_plan": None,
+                      # other: the program whose reports EDDB2 uses instead (the player's choice there); used: what the
+                      # last events answer said of Outrider's
+                      "other": None, "used": None,
                       # asked: plugin/status has answered (or failed) since wait_from; until then, at most
                       # FIRST_STATUS_S, nothing is sent and no live link opens (EDDB2's own plugin may be reporting)
                       "asked": False, "wait_from": time.time()}
@@ -17763,7 +17766,8 @@ class State:
                 self.uploads_hub.flush()
                 self.uploads_hub.catch_up(service, LIVE_DIRS, dict(self.journals.offsets))
         if service == "eddb2":   # asked anew: the version, who else reports, the plan; where you are now if on
-            self.eddb2.update(supported=None, check_at=None, yield_to=None, live_gen=self.eddb2["live_gen"] + 1,
+            self.eddb2.update(supported=None, check_at=None, yield_to=None, other=None, used=None,
+                              live_gen=self.eddb2["live_gen"] + 1,
                               etag=None, asked=False, wait_from=time.time())   # the plan judged anew, not a 304
             self.eddb2_offer_gone()
             if on and not was:
@@ -18880,13 +18884,15 @@ class State:
         return outrider.eddb2.options(self.upload_cfg.get("eddb2"))
 
     def eddb2_account(self):
-        """{key: the API key or None, ids: {in-game commander: their 16-hex id}} (meta eddb2_account, live-only). One key
-        for the account, whose commanders each have an id. Never served: the page sees the key's ends only."""
+        """{key: the API key or None, ids: {in-game commander: their 16-hex id}, typed: the commanders whose id the player
+        saved} (meta eddb2_account, live-only). One key for the account, whose commanders each have an id. Never served:
+        the page sees the key's ends only."""
         a = meta_get(self.db, "eddb2_account")
         a = a if isinstance(a, dict) else {}
         ids = a.get("ids") if isinstance(a.get("ids"), dict) else {}
         return {"key": a["key"] if isinstance(a.get("key"), str) and a["key"] else None,
-                "ids": {str(c): i for c, i in ids.items() if outrider.eddb2.cmdr_id_ok(i)}}
+                "ids": {str(c): i for c, i in ids.items() if outrider.eddb2.cmdr_id_ok(i)},
+                "typed": [str(c) for c in a.get("typed") or []] if isinstance(a.get("typed"), list) else []}
 
     def eddb2_cmdr_id(self, cmdr, create=True):
         """The commander's id for EDDB2, made (random) and stored the first time it is needed. The caller commits."""
@@ -18912,15 +18918,17 @@ class State:
         if body.get("remove") is True:
             a["key"] = None
             meta_set(self.db, "eddb2_account", a)
-            self.eddb2.update(yield_to=None, live_gen=self.eddb2["live_gen"] + 1)
+            self.eddb2.update(yield_to=None, other=None, used=None, live_gen=self.eddb2["live_gen"] + 1)
+            meta_set(self.db, "eddb2_matching", None)
         elif "api_key" in body:
             key = str(body.get("api_key") or "").strip() or a["key"]
             if not outrider.eddb2.key_ok(key):
                 return {"error": "api_key: the key from eddb2.io -> Account -> API keys"}, 400
             outrider.serverlog.hide(key)
             if key != a["key"]:
-                self.eddb2.update(live_gen=self.eddb2["live_gen"] + 1, etag=None, asked=False,
+                self.eddb2.update(live_gen=self.eddb2["live_gen"] + 1, etag=None, asked=False, other=None, used=None,
                                   wait_from=time.time())   # the live link reconnects with it, once the status is in
+                meta_set(self.db, "eddb2_matching", None)   # the matches waiting were the other account's
             a["key"] = key
             meta_set(self.db, "eddb2_account", a)
             self.clear_key_hold("eddb2")   # a new key: try again
@@ -18934,6 +18942,9 @@ class State:
             self.upload_cfg.setdefault("eddb2", {}).update(opts)
             out, status = self.config_save({"eddb2": dict(opts)}, hidden=True)
             note = None if status == 200 else f"EDDB2's switches hold until Outrider stops, but the config file could not keep them: {out.get('error')}"
+            if opts.get("eddn") is False and was["eddn"]:   # who sent matches is owed one "0" (eddb2_send)
+                m = meta_get(self.db, "eddb2_matching")
+                meta_set(self.db, "eddb2_matching", {i: "off" for i in m} if isinstance(m, dict) and m else None)
             if opts.get("copy") is not None and opts["copy"] != was["copy"]:
                 self.eddb2["live_gen"] += 1   # the live link asks for copies, or no longer, at once
             if opts.get("plans") is not None and opts["plans"] != was["plans"]:
@@ -18953,6 +18964,7 @@ class State:
             if not outrider.eddb2.cmdr_id_ok(cid):
                 return {"error": "cmdr_id: 16 characters, 0-9 and a-f (as EDDB2's EDMC plugin shows it)"}, 400
             a["ids"][cmdr] = cid
+            a["typed"] = sorted(set(a["typed"]) | {cmdr})
             meta_set(self.db, "eddb2_account", a)
         else:
             return {"error": "expected {api_key}, {remove: true}, {options: {...}} or {commander, cmdr_id}"}, 400
@@ -18972,21 +18984,39 @@ class State:
         """Send the leading rows of one commander (outrider.eddb2.same_batch) to EDDB2 in one request, with the account's
         key and the commander's id. No key: held while that commander plays, else dropped (as Inara's). EDDB2's answer
         settles them (outrider.eddb2.outcome): a 5xx raises (the loop's backoff), 429 waits its Retry-After, 401 and 426
-        hold the sending until the player acts."""
-        batch = outrider.eddb2.same_batch(rows)
+        hold the sending until the player acts. The switches as they are now decide, not as they were when a row was
+        queued: a row waiting out a hold does not go once its kind is switched off.
+
+        X-Eddb2-EDDN: 1 while the player wants their EDDN messages found, and left out otherwise, but for one 0 after it
+        was switched off, to each commander id that had sent a 1 (meta eddb2_matching, live-only: {id: "on", or "off"
+        while owed}): 0 deletes all of that commander's waiting matches, another program's too."""
+        opts = self.eddb2_opts()
+        off = [r for r in rows if not outrider.eddb2.allowed(r, opts)]
+        gone = [(r["id"], "dropped", "not sent: switched off in Settings -> Uploads", None) for r in off]
+        skip = {r["id"] for r in off}
+        batch = outrider.eddb2.same_batch([r for r in rows if r["id"] not in skip])
+        if not batch:
+            return gone
         cmdr = batch[0]["cmdr"]
         key = self.eddb2_account()["key"]
         if not key:
             held = self.no_key_hold("eddb2", cmdr, batch, "no EDDB2 API key: add it in Settings -> Uploads")
             if held:
-                return held
-            return [(r["id"], "dropped", "not sent: no EDDB2 API key (Settings -> Uploads)", None) for r in batch]
+                return gone + held
+            return gone + [(r["id"], "dropped", "not sent: no EDDB2 API key (Settings -> Uploads)", None) for r in batch]
         self.upload_no_key.pop("eddb2", None)
-        opts = self.eddb2_opts()
-        body = outrider.eddb2.request(batch, self.eddb2_cmdr_id(cmdr), cmdr if opts["name"] else None)
-        headers = {"Authorization": f"Bearer {key}", "X-Eddb2-EDDN": "1" if opts["eddn"] else "0", "X-Eddb2-Copy": "0"}
-        async with self.upload_session.post(outrider.eddb2.BASE_URL + outrider.eddb2.EVENTS_PATH, json=body,
-                                            headers=headers) as resp:
+        cid = self.eddb2_cmdr_id(cmdr)
+        body = outrider.eddb2.request(batch, cid, cmdr if opts["name"] else None)
+        body["events"] = [outrider.eddb2.strip(e, opts) for e in body["events"]]
+        headers = {"Authorization": f"Bearer {key}", "X-Eddb2-Copy": "0", "Content-Type": "application/json"}
+        matching = meta_get(self.db, "eddb2_matching")
+        matching = matching if isinstance(matching, dict) else {}
+        if opts["eddn"]:
+            headers["X-Eddb2-EDDN"] = "1"
+        elif cid in matching:
+            headers["X-Eddb2-EDDN"] = "0"
+        async with self.upload_session.post(outrider.eddb2.BASE_URL + outrider.eddb2.EVENTS_PATH,
+                                            data=outrider.eddb2.encode(body), headers=headers) as resp:
             status = resp.status
             if status >= 500:
                 raise outrider.health.HttpError(status, f"EDDB2 answered HTTP {status}")
@@ -19002,15 +19032,40 @@ class State:
         if status == 426:
             self.eddb2_unsupported(held)
         if state == "sent":
+            self.eddb2_matched(cid, headers.get("X-Eddb2-EDDN"))
             self.eddb2_next(reply)
         elif state != "queued":
             print(f"EDDB2 refused {len(batch)} event{'' if len(batch) == 1 else 's'}: {status} {said}".rstrip(), file=sys.stderr)
         text = held or f"{status} {said[:200]}".strip()
-        return [(r["id"], "held" if held else state, text, retry) for r in batch]
+        return gone + [(r["id"], "held" if held else state, text, retry) for r in batch]
+
+    def eddb2_matched(self, cid, sent):
+        """A request EDDB2 took with X-Eddb2-EDDN `sent` for commander id `cid`: a 1 is remembered, a 0 is owed no more
+        (meta eddb2_matching, read anew: a switch may have changed it during the request)."""
+        if sent is None:
+            return
+        m = meta_get(self.db, "eddb2_matching")
+        m = dict(m) if isinstance(m, dict) else {}
+        was = dict(m)
+        if sent == "1":
+            m[cid] = "on" if self.eddb2_opts()["eddn"] else "off"
+        elif m.get(cid) == "off":
+            del m[cid]
+        if m != was:
+            meta_set(self.db, "eddb2_matching", m or None)
+            self.db.commit()
 
     def eddb2_next(self, reply):
         """An events answer's `next` (the active flight plan's next stop): a plan other than the one in the slot, or
-        none where one was, is fetched (the live link may not be open)."""
+        none where one was, is fetched (the live link may not be open). `used` false (the player chose another program on
+        EDDB2) says nothing of the plan; that answer changing asks plugin/status at once, which names the program."""
+        used = reply.get("used") if isinstance(reply, dict) else None
+        if isinstance(used, bool):
+            if (self.eddb2.get("used") is not False) != used:
+                self.eddb2_kick(status_due=True)
+            self.eddb2["used"] = used
+            if not used:
+                return
         nx = reply.get("next") if isinstance(reply, dict) else None
         plan = nx.get("plan") if isinstance(nx, dict) else None
         if plan != self.eddb2.get("next_plan"):
@@ -19020,34 +19075,38 @@ class State:
 
     def eddb2_mark(self, row):
         """An EDDN message Outrider just sent (its outbox row), as a mark for EDDB2 to find your own EDDN messages by
-        (outrider.eddb2.mark): queued only with the switch on and EDDB2 queueing. In the EDDN sender's transaction."""
+        (outrider.eddb2.mark): queued only with the switch on and EDDB2 queueing, and while EDDB2 still looks for it
+        (MARK_LATE_S after the event). It waits HOLD_S for company: a scan is several messages. In the EDDN sender's
+        transaction."""
         if not self.eddb2_opts()["eddn"] or not self.upload_queueing("eddb2"):
             return False
-        m = outrider.eddb2.mark(row.get("schema"), row.get("message"))
+        s = next((s for s in self.uploads_hub.sessions.values() if s.system and s.cmdr and s.cmdr == row.get("cmdr")), None)
+        m = outrider.eddb2.mark(row.get("schema"), row.get("message"), s.system if s else None)
         if not m:
+            return False
+        now = time.time()
+        try:
+            if now - ts_seconds(m["timestamp"]) > outrider.eddb2.MARK_LATE_S:
+                return False
+        except (TypeError, ValueError):
             return False
         who = types.SimpleNamespace(cmdr=row.get("cmdr"), gameversion=row.get("gameversion") or "",
                                     gamebuild=row.get("gamebuild") or "")
-        return outrider.uploads.enqueue(self.db, "eddb2", "EDDNMark", f"eddn#{row['id']}", m["timestamp"], who, m)
+        return outrider.uploads.enqueue(self.db, "eddb2", "EDDNMark", f"eddn#{row['id']}", m["timestamp"], who, m,
+                                        outrider.uploads.deadline(self.db, "eddb2") or now + outrider.eddb2.HOLD_S)
 
     def eddb2_resync(self):
-        """EDDB2 starts hearing from Outrider mid-session (switched on, back from stepping back): where you are and your
-        ship now, as EDDB2's own plugin does at its start, while the game is live (the switches still decide)."""
+        """EDDB2 starts hearing from Outrider mid-session (switched on, back from stepping back, chosen as the program it
+        uses): where you are and your ship, while the game is live (the switches still decide). The game's own last
+        lines, with their own times, never one made up here: by them EDDB2 knows a commander another program reported
+        under another id (outrider.eddb2.track)."""
         if not self.upload_queueing("eddb2") or not (self.journals.status_json or {}).get("live"):
             return 0
         s = self.uploads_prime()
         if s.blocked():
             return 0
         opts, now = self.eddb2_opts(), time.time()
-        lines = []
-        if opts["location"] and s.system and isinstance(s.addr, int):
-            loc = {"timestamp": iso_ts(now), "event": "Location", "StarSystem": s.system, "SystemAddress": s.addr,
-                   "Docked": bool(s.station)}
-            if s.pos:
-                loc["StarPos"] = s.pos
-            if s.station:
-                loc.update(StationName=s.station, MarketID=s.market_id)
-            lines.append(loc)
+        lines = outrider.eddb2.where_lines(s, opts)
         if opts["ship"] and s.ship_id is not None:
             row = self.db.execute("SELECT loadout FROM fleet_loadouts WHERE ship_id = ?", (s.ship_id,)).fetchone()
             try:
@@ -19056,6 +19115,7 @@ class State:
                 lo = None
             if isinstance(lo, dict) and lo.get("event") == "Loadout":
                 lines.append(outrider.eddb2.strip(lo, opts))
+        lines.sort(key=lambda ev: str(ev.get("timestamp") or ""))   # oldest first (EDDB2's rule)
         n = sum(1 for i, ev in enumerate(lines) if outrider.uploads.enqueue(
             self.db, "eddb2", ev["event"], f"resync:{now:.3f}#{i}", ev.get("timestamp"), s, ev))
         self.db.commit()
@@ -19144,8 +19204,9 @@ class State:
         return j["supported"]
 
     async def eddb2_status(self, key):
-        """plugin/status: step back while EDDB2's own EDMC or EDDiscovery plugin is connected (outrider.eddb2.yield_to);
-        back again: where you are and your ship are sent anew (eddb2_resync)."""
+        """plugin/status: step back while EDDB2's own EDMC or EDDiscovery plugin is connected, unless the player chose a
+        program there (outrider.eddb2.yield_to, used_instead). Once EDDB2 uses Outrider's reports again, where you are and
+        your ship are sent anew (eddb2_resync)."""
         try:
             status, j, _ = await self.eddb2_get(outrider.eddb2.STATUS_PATH, key)
         except asyncio.CancelledError:
@@ -19162,7 +19223,13 @@ class State:
             return
         self.eddb2.update(status_error=None, status_at=time.time(),
                           programs=[p for p in j.get("programs") or [] if isinstance(p, dict)][:10])
-        now = outrider.eddb2.yield_to(j)
+        now, other, instead = outrider.eddb2.yield_to(j), self.eddb2.get("other"), outrider.eddb2.used_instead(j)
+        unused = bool(self.eddb2.get("yield_to") or other)
+        if instead != other:
+            self.eddb2["other"] = instead
+            print(f"uploads: EDDB2 uses {instead}'s reports, not Outrider's (chosen on EDDB2)" if instead else
+                  "uploads: EDDB2 uses Outrider's reports")
+            self.bump()
         if now != self.eddb2.get("yield_to"):
             was, self.eddb2["yield_to"] = self.eddb2.get("yield_to"), now
             self.eddb2["live_gen"] += 1
@@ -19173,9 +19240,9 @@ class State:
                                 "service = 'eddb2' AND state = 'queued' AND schema != 'EDDNMark'",
                                 (f"not sent: {now} reports it", time.time()))
                 self.db.commit()
-            else:
-                self.eddb2_resync()
             self.bump()
+        if unused and not (now or instead):
+            self.eddb2_resync()
 
     def eddb2_slot(self):
         """The survey slot as plan_decision reads it: {kind, source, plan, fp, done, busy}."""
@@ -19313,8 +19380,7 @@ class State:
                 now = time.time()
                 key = self.eddb2_account()["key"]
                 if not self.eddb2_active():
-                    if E.get("yield_to"):
-                        E["yield_to"] = None
+                    E.update(yield_to=None, other=None, used=None)
                     last_status = last_plan = 0.0
                 else:
                     if E.get("supported") is None and now - (E.get("check_at") or 0) >= 60 \
@@ -19505,8 +19571,10 @@ class State:
             ids.insert(0, {"commander": cur, "id": None})
         offer = E.get("offer")
         slot = self.eddb2_slot()
+        # EDDB2's own plugin on this account too, and the commander's id made here: two ids are two commanders there
+        twin = outrider.eddb2.own_plugin(E.get("programs")) if k and cur and cur not in a["typed"] else None
         return {"key_set": bool(k), "hint": hint, "ids": ids, "options": self.eddb2_opts(), "live": dict(E["live"]),
-                "yield_to": E.get("yield_to"), "supported": E.get("supported"), "latest": E.get("latest"),
+                "yield_to": E.get("yield_to"), "other": E.get("other"), "twin": twin, "supported": E.get("supported"), "latest": E.get("latest"),
                 "status_error": E.get("status_error"), "plan_error": E.get("plan_error"),
                 "offer": {"id": offer["id"], "words": outrider.eddb2.plan_words(offer)} if offer else None,
                 "plan": slot["plan"] if slot["source"] == "eddb2" else None,

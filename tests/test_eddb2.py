@@ -103,6 +103,19 @@ class Pure(unittest.TestCase):
         self.assertEqual(E.build(late, s, opts), [])
         s.now += E.ROUTE_WAIT_S + 1
         self.assertEqual(E.idle(s), [("NavRoute", dict(late, Route=[]), "Journal.x.log:10")])
+        # the file later still: the same line again with its route, under a source of its own (the outbox has the first)
+        self.assertEqual(E.idle(s), [])
+        with open(os.path.join(d, "NavRoute.json"), "w", encoding="utf-8") as f:
+            json.dump({"timestamp": "2026-12-22T11:00:00Z", "event": "NavRoute", "Route": route}, f)
+        s.now += E.ROUTE_LOOK_S + 1
+        self.assertEqual(E.idle(s), [("NavRoute", dict(late, Route=route), "Journal.x.log:10#late")])
+        self.assertEqual(E.idle(s), [])
+        self.assertEqual(E.build(dict(late, timestamp="2026-12-22T12:00:00Z"), s, opts), [])   # never comes: given up
+        s.now += E.ROUTE_WAIT_S + 1
+        self.assertEqual(len(E.idle(s)), 1)
+        s.now += E.ROUTE_LATE_S
+        self.assertEqual(E.idle(s), [])
+        self.assertNotIn("eddb2_route", s.pending)
 
     def test_batches_and_answers(self):
         rows = [{"cmdr": "A", "message": "{}"}] * 3 + [{"cmdr": "B", "message": "{}"}]
@@ -157,6 +170,30 @@ class Pure(unittest.TestCase):
         self.assertIsNone(E.mark("journal/1", env({"event": "Scan"})))   # no time: nothing to match
         self.assertIsNone(E.mark("journal/1", "not json"))
 
+    def test_no_mark_of_a_position_or_a_route(self):
+        """EDDB2 reads those marks as reports (Denoik, 2026-12-22): a NavRoute without its Route cleared the route just
+        sent, a Location without Docked undocked you, and with location off they said where you are."""
+        env = lambda msg: json.dumps({"message": dict(msg, timestamp="t1", StarSystem="Sys A", SystemAddress=77)})
+        for event in ("Location", "FSDJump", "CarrierJump", "Docked"):
+            self.assertIsNone(E.mark("journal/1", env({"event": event})), event)
+        self.assertIsNone(E.mark("navroute/1", env({"event": "NavRoute", "Route": []})))
+        self.assertIsNone(E.mark("navroute/1", env({"Route": []})))
+
+    def test_a_mark_always_names_the_system(self):
+        env = lambda msg: json.dumps({"message": dict(msg, timestamp="t1")})
+        self.assertEqual(E.mark("dockinggranted/1", env({"event": "DockingGranted", "MarketID": 5}), "Sys A"),
+                         {"event": "DockingGranted", "timestamp": "t1", "MarketID": 5, "StarSystem": "Sys A"})
+        fss = E.mark("fssdiscoveryscan/1", env({"event": "FSSDiscoveryScan", "SystemName": "Sys B"}), "Sys A")
+        self.assertEqual(fss, {"event": "FSSDiscoveryScan", "timestamp": "t1", "SystemName": "Sys B"})   # its own stays
+
+    def test_the_body_is_as_small_as_it_was_counted(self):
+        """aiohttp's own JSON adds a space after each comma and colon: a batch near the limit grew by a tenth."""
+        ev = dict(loadout("2026-12-22T10:00:00Z"), ShipName="Étoile", Modules=[{"Slot": "a", "On": True, "Health": 1.0}] * 20)
+        rows = [{"cmdr": "A", "message": json.dumps(ev, separators=(",", ":"))}] * 30
+        body = E.encode(E.request(rows, "0123456789abcdef"))
+        self.assertLess(len(body), sum(len(r["message"]) + 1 for r in rows) + 60)
+        self.assertEqual(json.loads(body)["events"][0], ev)
+
     def test_stepping_back(self):
         st = lambda *p: {"programs": list(p)}
         edmc = {"app": "eddb2-edmc", "name": "EDMC plugin", "connected": True}
@@ -167,6 +204,23 @@ class Pure(unittest.TestCase):
         # never "anyone else": another program (Outrider itself, a stranger) is not stepped back for
         self.assertIsNone(E.yield_to(st(dict(edmc, app="ED-Outrider"), dict(edmc, app="SomeTool"))))
         self.assertIsNone(E.yield_to(None))
+
+    def test_the_program_chosen_on_eddb2(self):
+        """API 1.2.0's `source`: with a choice made Outrider keeps reporting (stepping back for the EDMC plugin with
+        Outrider chosen left nobody reporting)."""
+        edmc = {"app": "eddb2-edmc", "name": "EDMC plugin", "connected": True, "accepted": False}
+        mine = {"app": "ED-Outrider", "name": "ED-Outrider", "connected": True, "accepted": True}
+        chose = lambda source, *p: {"programs": list(p), "source": source}
+        self.assertEqual(E.yield_to(chose(None, edmc, mine)), "EDDB2's EDMC plugin")   # no choice: as before
+        for source in ("ED-Outrider", "eddb2-edmc", "SomeTool"):
+            self.assertIsNone(E.yield_to(chose(source, edmc, mine)), source)
+        self.assertIsNone(E.used_instead(chose(None, edmc, mine)))
+        self.assertIsNone(E.used_instead(chose("ED-Outrider", edmc)))
+        no = dict(mine, accepted=False)
+        self.assertEqual(E.used_instead(chose("eddb2-edmc", edmc, no)), "EDDB2's EDMC plugin")
+        self.assertEqual(E.used_instead(chose("SomeTool", {"app": "SomeTool", "name": "Some Tool"}, no)), "Some Tool")
+        self.assertEqual(E.used_instead(chose("eddb2-edmc", edmc)), "EDDB2's EDMC plugin")   # not reported yet
+        self.assertIsNone(E.used_instead(chose("eddb2-edmc", edmc, mine)))   # not seen for 7 days: everyone's are used
 
     def test_live_events(self):
         sse, got = E.SSE(), []
@@ -256,6 +310,8 @@ class Session:
 
     def _go(self, method, url, **kw):
         path = url[len(E.BASE_URL):]
+        if isinstance(kw.get("data"), bytes):   # a body sent as text: read as the site would
+            kw = dict(kw, json=json.loads(kw["data"]))
         self.calls.append((method, path, kw))
         a = self.answers.get((method, path))
         if isinstance(a, list):
@@ -347,7 +403,8 @@ class Server(unittest.TestCase):
         self.assertEqual([x[1] for x in got], ["sent"])
         method, path, kw = s.calls[0]
         self.assertEqual(kw["headers"]["Authorization"], f"Bearer {KEY}")
-        self.assertEqual((kw["headers"]["X-Eddb2-EDDN"], kw["headers"]["X-Eddb2-Copy"]), ("0", "0"))
+        self.assertNotIn("X-Eddb2-EDDN", kw["headers"])               # never switched on: not a word of it
+        self.assertEqual((kw["headers"]["X-Eddb2-Copy"], kw["headers"]["Content-Type"]), ("0", "application/json"))
         cid = kw["json"]["cmdr_id"]
         self.assertTrue(E.cmdr_id_ok(cid))
         self.assertNotIn("cmdr", kw["json"])                          # the name only when shared
@@ -429,6 +486,173 @@ class Server(unittest.TestCase):
         asyncio.run(self.state.eddn_send(row))
         self.assertEqual(len(self.rows()), 1)
 
+    def send_eddn(self, n, ago, schema="journal", cmdr="Briadin", **msg):
+        """An EDDN message for an event `ago` seconds old, sent to a fake EDDN now."""
+        sess = types.SimpleNamespace(cmdr=cmdr, gameversion="4.5.0.0", gamebuild="r1")
+        m = dict({"timestamp": self.stamp(ago), "event": "Scan", "StarSystem": "Sys A"}, **msg)
+        U.enqueue(self.db, "eddn", schema, f"Journal.x.log:{n}", m["timestamp"], sess, {"message": m})
+
+        class R(Resp):
+            async def text(self):
+                return "OK"
+        self.state.upload_session = types.SimpleNamespace(post=lambda *a, **k: R(200))
+        row = dict(self.db.execute("SELECT * FROM upload_queue WHERE service='eddn' ORDER BY id DESC LIMIT 1").fetchone())
+        asyncio.run(self.state.eddn_send([row]))
+
+    def test_which_marks_are_queued(self):
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.state.set_eddb2({"options": {"eddn": True, "location": False}})
+        self.play(jump(self.stamp(60)))
+        self.send_eddn(1, 5, event="FSDJump")                         # where you are: never by a mark
+        self.assertEqual(self.rows(), [])
+        self.send_eddn(2, 600)                                        # sent long after its event: EDDB2 won't find it
+        self.assertEqual(self.rows(), [])
+        self.send_eddn(3, 5)
+        self.send_eddn(4, 4)
+        rows = self.rows()
+        self.assertEqual(len(rows), 2)
+        self.assertGreater(rows[0]["next_try"], time.time())          # they wait a moment and go together
+        self.assertEqual(rows[0]["next_try"], rows[1]["next_try"])
+        dock = {"event": "DockingGranted", "MarketID": 5}
+        self.send_eddn(5, 5, schema="dockinggranted", StarSystem=None, **dock)
+        self.assertEqual(json.loads(self.rows()[-1]["message"])["StarSystem"], "Sys A")   # the message names none
+        self.send_eddn(6, 5, schema="dockinggranted", cmdr="Alt", StarSystem=None, **dock)
+        self.assertNotIn("StarSystem", json.loads(self.rows()[-1]["message"]))            # not another commander's
+
+    def send_now(self, *answers):
+        rows = U.due(self.db, "eddb2", time.time() + 60)
+        self.state.upload_session = s = Session({("POST", E.EVENTS_PATH): list(answers) or [Resp(200, {"ok": True, "used": True})]})
+        got = asyncio.run(self.state.eddb2_send(rows))
+        for rid, state, text, retry in got:
+            U.settle(self.db, rid, state, text, time.time(), retry)
+        self.db.execute("UPDATE upload_queue SET next_try = 0, attempts = 0")
+        return got, [c[2] for c in s.calls]
+
+    def test_matching_off_is_said_once(self):
+        """X-Eddb2-EDDN: 0 deletes the commander's waiting matches, another program's too: it went with every request
+        while the matching was off. Now once, after the switch, and a restart in between does not lose it."""
+        self.state.set_eddb2({"api_key": KEY})
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        head = lambda calls: [c["headers"].get("X-Eddb2-EDDN") for c in calls]
+        self.play(jump(self.stamp(60)))
+        self.assertEqual(head(self.send_now()[1]), [None])            # never on: nothing to say
+        self.state.set_eddb2({"options": {"eddn": True}})
+        self.state.set_eddb2({"options": {"eddn": False}})
+        self.play(jump(self.stamp(58)))
+        self.assertEqual(head(self.send_now()[1]), [None])            # on, but nothing went meanwhile: no match waits
+        self.state.set_eddb2({"options": {"eddn": True}})
+        self.play(jump(self.stamp(56)))
+        self.assertEqual(head(self.send_now()[1]), ["1"])
+        self.state.set_eddb2({"options": {"eddn": False}})
+        cid = self.state.eddb2_account()["ids"]["Briadin"]
+        self.assertEqual(ed_outrider.meta_get(self.db, "eddb2_matching"), {cid: "off"})   # in the database: kept
+        self.play(jump(self.stamp(54)))
+        self.assertEqual(head(self.send_now(Resp(429, {}))[1]), ["0"])   # not taken: still owed
+        self.assertEqual(head(self.send_now()[1]), ["0"])
+        self.play(jump(self.stamp(52)))
+        self.assertEqual(head(self.send_now()[1]), [None])
+
+    def test_a_switch_turned_off_holds_for_what_waits(self):
+        """Rows waiting out a hold went out by the switches of when they were queued: location switched off meanwhile,
+        where you were was still sent."""
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.set_eddb2({"options": {"name": True, "eddn": True}})
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.play(jump(self.stamp(60)), loadout(self.stamp(59)))
+        self.send_eddn(1, 5)
+        self.state.set_eddb2({"options": {"location": False, "name": False, "eddn": False}})
+        got, calls = self.send_now()
+        self.assertEqual([x[1] for x in got], ["dropped", "dropped", "sent"])
+        self.assertIn("switched off", got[0][2])
+        self.assertEqual([e["event"] for e in calls[0]["json"]["events"]], ["Loadout"])
+        self.assertNotIn("ShipName", calls[0]["json"]["events"][0])
+        self.play(loadout(self.stamp(20)))
+        self.state.set_eddb2({"options": {"ship": False}})
+        got, calls = self.send_now()
+        self.assertEqual(([x[1] for x in got], calls), (["dropped"], []))   # nothing left: no request
+
+    def test_a_mark_queued_by_an_earlier_build(self):
+        who = types.SimpleNamespace(cmdr="Briadin", gameversion="4", gamebuild="r")
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.set_eddb2({"options": {"eddn": True}})
+        U.enqueue(self.db, "eddb2", "EDDNMark", "eddn#1", self.stamp(5), who, {"event": "NavRoute", "timestamp": self.stamp(5)})
+        got, calls = self.send_now()
+        self.assertEqual(([x[1] for x in got], calls), (["dropped"], []))
+
+    def test_another_program_chosen_on_eddb2(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.live_login()
+        self.state.set_upload("eddb2", True)
+        self.j.status_json = {"live": True}
+        self.state.eddb2.update(supported=True)
+        edmc = {"app": "eddb2-edmc", "name": "EDMC", "connected": True, "accepted": True}
+        mine = {"app": "ED-Outrider", "name": "ED-Outrider", "connected": True, "accepted": False}
+
+        def status(source, *programs):
+            self.state.upload_session = Session({("GET", E.STATUS_PATH): Resp(200, {"programs": list(programs), "source": source})})
+            asyncio.run(self.state.eddb2_status(KEY))
+        status("eddb2-edmc", edmc, mine)
+        self.assertTrue(self.state.upload_on("eddb2"))                # goes on: the choice can change
+        self.assertTrue(self.state.eddb2_live_wanted())
+        self.assertEqual(self.state.uploads_summary()["eddb2"]["other"], "EDDB2's EDMC plugin")
+        self.play(jump(self.stamp(60)))
+        self.state.eddb2["next_plan"] = "p-1"
+        self.send_now(Resp(200, {"ok": True, "stored": 0, "used": False}))
+        self.assertEqual(self.state.eddb2["next_plan"], "p-1")        # no `next` there says nothing of the plan
+        self.assertTrue(self.state.eddb2.pop("status_due"))           # the answer changed: who, is asked now
+        self.play(jump(self.stamp(50)))
+        self.send_now(Resp(200, {"ok": True, "stored": 0, "used": False}))
+        self.assertNotIn("status_due", self.state.eddb2)              # the same answer: not again
+        n = len(self.rows())
+        status("ED-Outrider", dict(edmc, accepted=False), dict(mine, accepted=True))   # Outrider chosen, EDMC running
+        self.assertTrue(self.state.upload_on("eddb2"))
+        self.assertIsNone(self.state.uploads_summary()["eddb2"]["other"])
+        self.assertEqual([r["schema"] for r in self.rows()[n:]], ["FSDJump"])   # what it threw away meanwhile
+        n = len(self.rows())
+        status("ED-Outrider", dict(edmc, accepted=False), dict(mine, accepted=True))
+        self.assertEqual(len(self.rows()), n)
+        status(None, edmc, dict(mine, accepted=True))                 # the choice taken back: Outrider steps back
+        self.assertFalse(self.state.upload_on("eddb2"))
+
+    def test_the_ids_hint(self):
+        """EDDB2's own plugin on the account and an id made here: Settings says to type the plugin's, until you save one."""
+        self.state.set_eddb2({"api_key": KEY})
+        self.j.commander = {"name": "Briadin"}
+        twin = lambda: self.state.uploads_summary()["eddb2"]["twin"]
+        self.assertIsNone(twin())
+        self.state.eddb2["programs"] = [{"app": "eddb2-edmc", "connected": False}]
+        self.assertEqual(twin(), "EDDB2's EDMC plugin")
+        self.state.set_eddb2({"commander": "Briadin", "cmdr_id": "0123456789abcdef"})
+        self.assertIsNone(twin())
+        self.state.set_eddb2({"remove": True})
+        self.assertEqual(self.state.eddb2_account()["typed"], ["Briadin"])
+
+    def test_where_you_are_in_the_games_own_lines(self):
+        """EDDB2 knows a commander under another id by an event it already has: a Location made up here, with the time of
+        now, never was one, and listed them twice. The game's last lines go unchanged, the docking after them too."""
+        self.state.set_eddb2({"api_key": KEY})
+        self.live_login()
+        self.j.status_json = {"live": True}
+        docked = {"timestamp": self.stamp(40), "event": "Docked", "StationName": "Alpha Port", "StarSystem": "Sys B",
+                  "SystemAddress": 88, "MarketID": 1001}
+        last = jump(self.stamp(50), "Sys B", 88)
+        self.play(jump(self.stamp(60)), loadout(self.stamp(55)), last, docked)
+        self.state.set_upload("eddb2", True)
+        sent = [json.loads(r["message"]) for r in self.rows()]
+        self.assertEqual([e["event"] for e in sent], ["Loadout", "FSDJump", "Docked"])   # oldest first
+        self.assertEqual(sent[1:], [last, docked])
+        # a new session forgets them; a continued file does not
+        s = U.Session()
+        for ev in login("t")[1:] + [last, {"event": "Fileheader", "part": 2}]:
+            s.feed(ev, "Journal.x.log")
+        self.assertEqual(E.where_lines(s, E.options({})), [last])
+        self.assertEqual(E.where_lines(s, E.options({"location": False})), [])
+        s.feed(login("t")[2], "Journal.y.log")
+        self.assertEqual(E.where_lines(s, E.options({})), [])
+
     def test_stepping_back_for_its_own_plugin(self):
         self.state.set_eddb2({"api_key": KEY})
         self.live_login()
@@ -444,7 +668,7 @@ class Server(unittest.TestCase):
         self.assertFalse(self.state.eddb2_live_wanted())              # and the live link closed
         asyncio.run(self.state.eddb2_status(KEY))                     # the plugin gone: Outrider reports again
         self.assertTrue(self.state.upload_on("eddb2"))
-        self.assertEqual([r["schema"] for r in self.rows()], ["Location"])   # where you are now, at once
+        self.assertEqual([r["schema"] for r in self.rows()], ["FSDJump"])   # where you are now, at once
         self.assertEqual(json.loads(self.rows()[0]["message"])["StarSystem"], "Sys A")
 
     def test_switched_on_alone_sends_where_you_are(self):
@@ -455,7 +679,7 @@ class Server(unittest.TestCase):
         self.play(jump(self.stamp(60)), loadout(self.stamp(59)))
         self.j.status_json = {"live": True}
         self.state.set_upload("eddb2", True)
-        self.assertEqual([r["schema"] for r in self.rows()], ["Location", "Loadout"])
+        self.assertEqual([r["schema"] for r in self.rows()], ["FSDJump", "Loadout"])
         self.assertEqual(json.loads(self.rows()[0]["message"])["StarSystem"], "Sys A")
         self.play({"timestamp": self.stamp(5), "event": "Music", "MusicTrack": "NoTrack"})   # the session goes on
         self.assertEqual(self.state.uploads_hub.session.system, "Sys A")

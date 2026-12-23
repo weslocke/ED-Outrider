@@ -1,7 +1,7 @@
 """EDDB2 (eddb2.io, by Denoik): its plugin API, pure. Opt-in like the other uploads (Settings -> Uploads; the guide's
 Uploads page), the fourth uploads service: no I/O here, the server (ed_outrider.py, State.eddb2_*) sends.
 
-The contract is EDDB2's own (https://eddb2.io/docs/api, OpenAPI 1.1.0, its /api/v1/plugin/* paths marked stable):
+The contract is EDDB2's own (https://eddb2.io/docs/api, OpenAPI 1.2.0, its /api/v1/plugin/* paths marked stable):
 
 - User-Agent `ED-Outrider/<version>` on every call (no space in the name: EDDB2 refuses one). The uploads' session
   already sends it.
@@ -11,11 +11,14 @@ The contract is EDDB2's own (https://eddb2.io/docs/api, OpenAPI 1.1.0, its /api/
   the name is not shared), only the kinds the player allows: where you are (Location, FSDJump, CarrierJump, Docked,
   Undocked), the ship (Loadout), the route plotted (NavRoute with NavRoute.json's Route, NavRouteClear), and with
   X-Eddb2-EDDN: 1 a mark (event, time, place) of each message Outrider itself sent to EDDN, so EDDB2 can find your own
-  EDDN messages (EDDN changes the uploader's id every few minutes). Up to 500 a request, oldest first. A 5xx, a 429
+  EDDN messages (EDDN changes the uploader's id every few minutes). Never a mark of a position or a route: EDDB2 reads
+  those as reports (NO_MARK), and the full line serves as its own mark. The header is left out while the matching is
+  off; 0 goes once, after it was switched off (it deletes the commander's waiting matches, any program's). Up to 500 a request, oldest first. A 5xx, a 429
   or no answer: kept and tried again; any other refusal drops them (duplicates are harmless to EDDB2).
 - cmdr_id: 16 random hex digits per commander, never made from the name; the player may type the one EDDB2's EDMC
   plugin uses, so both report one commander.
-- GET plugin/status: the programs on the account. While EDDB2's own plugin for EDMC or EDDiscovery is connected,
+- GET plugin/status: the programs on the account, and `source`, the one the player chose there. With a choice made
+  Outrider keeps reporting, whoever was chosen (EDDB2 ignores the others: `accepted`, `used` false). With none, while EDDB2's own plugin for EDMC or EDDiscovery is connected,
   Outrider steps back (sends nothing, closes its live link): YIELD_APPS only, never "anyone else", or two programs
   could each stop for the other.
 - GET plugin/live: server-sent events (hello, ping every 15 s, copy, flight-plan). An open link shows Outrider as
@@ -51,7 +54,7 @@ OPTION_WORDS = {
     "ship": "your ship's outfit (Loadout): cargo, jump range and landing pad for its trade tools",
     "route": "the route you plot in the galaxy map (the systems): for flight plans",
     "name": "your commander's and ships' names (otherwise EDDB2 gets only a random ID)",
-    "eddn": "find my EDDN messages: the event, time and place of what Outrider sends to EDDN, so EDDB2 can show you yours",
+    "eddn": "find my EDDN messages: the event, time and place of what Outrider sends to EDDN, so EDDB2 can show you yours (jumps and dockings only with your location on)",
     "copy": "let EDDB2's copy buttons put names on this PC's clipboard (switch that on in your EDDB2 account too)",
     "plans": "load the flight plan you make on EDDB2 as Outrider's trade route",
 }
@@ -66,6 +69,8 @@ CHECK_EVERY_S = 3600    # plugin/check again after `supported` false: at most ho
 PLAN_POLL_S = 60        # the active plan without the live link (EDDB2 allows every 15 s or slower)
 FIRST_STATUS_S = 60     # at start (or switched on, a new key): reports and the live link wait at most this for the first
                         # plugin/status, which says whether EDDB2's own plugin reports (Fable round 14)
+MARK_LATE_S = 60        # an EDDN message sent later than this after its event is not marked: EDDB2 looks for it up to 30 s
+                        # after (the rest is room for a game PC's clock that is off)
 LIVE_SILENT_S = 45      # no line (a ping every 15 s) this long: reconnect
 LIVE_BACKOFF_S = (5, 10, 20, 40, 80, 160, 300)   # after a failed link, up to 5 minutes
 CMDR_MAX_BYTES = 64     # plugin/events' cmdr: at most 64 bytes (UTF-8)
@@ -73,6 +78,8 @@ LINE_MAX = 4096         # a live line longer than this is skipped
 COPY_MAX = 100          # copy: one line, at most this many characters
 COPY_RATE = (10, 10)    # at most 10 copies in 10 s
 ROUTE_WAIT_S = 30       # NavRoute.json for a NavRoute line: given up after this long (then sent with what it has)
+ROUTE_LATE_S = 300      # ...but the file is still looked for this long, and its route then replaces the empty one
+ROUTE_LOOK_S = 5        # ...every so often
 ROUTE_WINDOW_S = 10     # the file's time within this of the line's
 CMDR_ID_RE = re.compile(r"^[0-9a-f]{16}$")
 KEY_RE = re.compile(r"^[\x21-\x7e]{8,200}$")
@@ -103,6 +110,42 @@ def key_ok(key):
 
 
 # ---- what a journal line sends ----
+
+def track(session, ev):
+    """Keep the lines that say where you are, as the game wrote them (outrider.uploads.TRACKERS): session.track["eddb2"] =
+    {place: the last Location / FSDJump / CarrierJump, dock: the Docked / Undocked after it}. EDDB2 is sent these when it
+    starts hearing from Outrider mid-session (State.eddb2_resync): it knows a commander under a new id only by an event
+    it already has from another program, so a line made up here would list them twice."""
+    name = ev.get("event")
+    if name in ("Location", "FSDJump", "CarrierJump"):
+        session.track["eddb2"] = {"place": ev, "dock": None}
+    elif name in ("Docked", "Undocked"):
+        session.track["eddb2"] = dict(session.track.get("eddb2") or {"place": None}, dock=ev)
+    elif name in ("LoadGame", "JoinACrew", "QuitACrew"):
+        session.track.pop("eddb2", None)
+    elif name == "Fileheader":
+        from outrider.uploads import continued
+        if not continued(ev):
+            session.track.pop("eddb2", None)
+
+
+def where_lines(session, opts):
+    """The lines track() kept, as they are sent (oldest first); [] when none are known or location is not shared."""
+    t = session.track.get("eddb2") or {}
+    return [strip(t[k], opts) for k in ("place", "dock") if t.get(k)] if opts.get("location") else []
+
+
+def allowed(row, opts):
+    """Whether an outbox row may still go: its kind switched on now (a switch turned off while it waited counts), and
+    never a mark of a position or a route (NO_MARK; one queued by an earlier build)."""
+    kind = row["schema"]
+    if kind == "EDDNMark":
+        try:
+            return bool(opts.get("eddn")) and json.loads(row["message"]).get("event") not in NO_MARK
+        except (ValueError, AttributeError):
+            return False
+    return bool(opts.get("location" if kind in POSITION else "ship" if kind in SHIP else "route" if kind in ROUTE else ""))
+
 
 def strip(ev, opts):
     """The line as the game wrote it, less the ship's names unless the player shares names."""
@@ -151,14 +194,28 @@ def route_from_file(folder, ts):
 
 def idle(session):
     """The tick with no new line: a NavRoute whose file came late, or after ROUTE_WAIT_S without it (sent with an empty
-    Route, as EDDB2's own plugin does): [(event name, line, origin)]."""
+    Route, as EDDB2's own plugin does; a file later still, up to ROUTE_LATE_S, sends the line again with its Route,
+    which replaces the empty one): [(event name, line, origin)]."""
     w = session.pending.get("eddb2_route")
     if not isinstance(w, dict):
         return []
+    timed = w.get("since") is not None and session.now is not None
+    if w.get("empty"):   # sent without its route already
+        if not timed or session.now - w["since"] > ROUTE_LATE_S:
+            session.pending.pop("eddb2_route", None)
+            return []
+        if session.now < w.get("look", 0):
+            return []
+        w["look"] = session.now + ROUTE_LOOK_S
     route = route_from_file(session.dir, w["ev"].get("timestamp"))
-    if route is None and (w.get("since") is None or session.now is None or session.now - w["since"] < ROUTE_WAIT_S):
-        return []
-    session.pending.pop("eddb2_route", None)
+    if route is None:
+        if w.get("empty") or not timed or session.now - w["since"] < ROUTE_WAIT_S:
+            return []
+        w["empty"] = True
+    else:
+        session.pending.pop("eddb2_route", None)
+        if w.get("empty") and w.get("origin"):   # its own source: the outbox has the empty one under the line's
+            return [("NavRoute", dict(w["ev"], Route=route), f"{w['origin']}#late")]
     return [("NavRoute", dict(w["ev"], Route=route or []), w.get("origin"))] if w.get("origin") else []
 
 
@@ -189,6 +246,12 @@ def request(rows, cmdr_id, cmdr=None):
     if cmdr and len(str(cmdr).encode("utf-8")) <= CMDR_MAX_BYTES:   # longer: left out (a cut name is a wrong one)
         body["cmdr"] = str(cmdr)
     return body
+
+
+def encode(body):
+    """The body as sent: compact, as the outbox stores the lines, so its size is the one same_batch counted (aiohttp's
+    own JSON adds a space after every comma and colon, about a tenth more)."""
+    return json.dumps(body, separators=(",", ":")).encode("ascii")
 
 
 def outcome(status):
@@ -231,13 +294,17 @@ def live_wait(status, fails, retry=None):
 # EDDN schemas whose message carries no "event": the journal event it comes from
 SCHEMA_EVENT = {"commodity": "Market", "outfitting": "Outfitting", "shipyard": "Shipyard", "fcmaterials_capi": "FCMaterials",
                 "navroute": "NavRoute", "fcmaterials_journal": "FCMaterials"}
+NO_MARK = POSITION + ROUTE   # EDDB2 reads these as reports: a mark's cut-down copy would undock you, clear the route
+# just sent, or say where you are with location off. Their full lines (the switches on) are matched as they are
+SYSTEM_KEYS = ("StarSystem", "SystemName", "System")
 MARK_KEYS = ("StarSystem", "SystemName", "System", "SystemAddress", "MarketID")
 
 
-def mark(schema, envelope):
+def mark(schema, envelope, system=None):
     """A sent EDDN message (its schema name and the envelope Outrider sent, JSON) as EDDB2's mark: {event, timestamp,
     StarSystem/SystemName/System, SystemAddress, MarketID} as the message has them (the market schemas' systemName and
-    marketId under the journal's names). None when the message has no time."""
+    marketId under the journal's names). system: where you are, for the messages that name no system (docking granted and
+    denied, a carrier's bartender), as EDDB2 wants it always. None when the message has no time, or in NO_MARK."""
     try:
         msg = (json.loads(envelope) if isinstance(envelope, str) else envelope).get("message") or {}
     except (ValueError, AttributeError):
@@ -246,7 +313,7 @@ def mark(schema, envelope):
         return None
     base = str(schema or "").split("/")[0].split(":")[0]
     event = msg.get("event") or SCHEMA_EVENT.get(base)
-    if not event:
+    if not event or event in NO_MARK:
         return None
     out = {"event": event, "timestamp": msg["timestamp"]}
     for k in MARK_KEYS:
@@ -256,15 +323,48 @@ def mark(schema, envelope):
         out["StarSystem"] = msg["systemName"]
     if "MarketID" not in out and msg.get("marketId") is not None:
         out["MarketID"] = msg["marketId"]
+    if system and not any(k in out for k in SYSTEM_KEYS):
+        out["StarSystem"] = system
     return out
 
 
 # ---- plugin/status: whether to step back ----
 
+def _programs(status):
+    return [p for p in status.get("programs") or [] if isinstance(p, dict)] if isinstance(status, dict) else []
+
+
+def _source(status):
+    s = status.get("source") if isinstance(status, dict) else None
+    return s if isinstance(s, str) and s else None
+
+
+def used_instead(status):
+    """The program whose reports EDDB2 uses in place of Outrider's (its name), or None while Outrider's are used: the
+    player's choice there (`source`). `accepted` says it for Outrider once it has reported (a choice not seen for 7
+    days no longer counts); before that, any other choice."""
+    src = _source(status)
+    if not src:
+        return None
+    mine = next((p for p in _programs(status) if p.get("app") == APP), None)
+    if src == APP or mine and mine.get("accepted") is not False:
+        return None
+    return YIELD_NAMES.get(src) or next((str(p["name"]) for p in _programs(status) if p.get("app") == src and p.get("name")), src)
+
+
+def own_plugin(status_programs):
+    """EDDB2's own plugin among the account's programs (its YIELD_NAMES words), connected or not, or None."""
+    return next((YIELD_NAMES[p["app"]] for p in status_programs or [] if p.get("app") in YIELD_APPS), None)
+
+
 def yield_to(status):
     """The program Outrider steps back for (its YIELD_NAMES words), or None: one of EDDB2's own plugins with its live
-    link open now. A program that only reported in the last 30 days does not count (it may be long closed)."""
-    for p in (status or {}).get("programs") or [] if isinstance(status, dict) else []:
+    link open now. A program that only reported in the last 30 days does not count (it may be long closed). Nobody once
+    the player chose a program on EDDB2 (`source`): it ignores the others itself, and with Outrider chosen, stepping
+    back would leave nobody reporting."""
+    if _source(status):
+        return None
+    for p in _programs(status):
         if isinstance(p, dict) and p.get("app") in YIELD_APPS and p.get("connected") is True:
             return YIELD_NAMES[p["app"]]
     return None

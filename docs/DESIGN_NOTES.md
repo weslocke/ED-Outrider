@@ -2145,7 +2145,7 @@ at all left it stays `bio_done_last`, with anything worth it `bio_done_more`.
   species' value comes from the server (`bio_tags_here`'s `value`, ×1), a sampled one's from the body's organics.
 
 ### EDDB2: reports, live link and flight plans (2026-12-22)
-A goodwill client for EDDB2 (eddb2.io), whose maintainer asked for more apps to report to it; its plugin API v1.1.0
+A goodwill client for EDDB2 (eddb2.io), whose maintainer asked for more apps to report to it; its plugin API v1.2.0
 (`/api/v1/plugin/*`). What it gives over EDDN is small and private to your account: its trade form and flight plans
 start from where you are and your ship, "Your EDDN messages" lists what you sent, and the site's copy buttons can put
 a system name on the game PC's clipboard. No commander profile is built. All of it sits under one switch (`[eddb2]
@@ -2156,23 +2156,44 @@ enabled`, off by default) and one key; with the switch off nothing is sent, no l
 - **What is reported:** position (Location, FSDJump, CarrierJump, Docked, Undocked), the ship (Loadout) and the
   plotted route (NavRoute with the route file, NavRouteClear), each its own
   option; ship names and idents only with `name` on (`strip`). NavRoute waits up to `ROUTE_WAIT_S` for
-  NavRoute.json, then goes with an empty route rather than a stale one. A catch-up sends at most the last hour
+  NavRoute.json, then goes with an empty route rather than a stale one; a file up to `ROUTE_LATE_S` late sends the line
+  again (same time, its Route), which EDDB2 puts in the empty one's place. The switches count when a row is sent, not
+  when it was queued (`allowed`): a hold can keep rows for days. A catch-up sends at most the last hour
   (`CATCHUP_MAX_S`): an old position is no use to a live map.
 - **EDDN marks only for what Outrider sent.** With `eddn` on, each EDDN message Outrider really sent (its queue row
   `sent`) is queued as a small `EDDNMark` with the event and the system/market fields, so "Your EDDN messages" lists
-  them. The uploader ID EDDN publishes is rehashed every few minutes, so EDDB2 cannot match it by itself.
+  them. The uploader ID EDDN publishes is rehashed every few minutes, so EDDB2 cannot match it by itself. It matches on
+  event, time and MarketID, or the system when a side has no MarketID, against EDDN messages from 2 s before to 30 s
+  after (Denoik, 2026-12-22), so a later one is not marked (`MARK_LATE_S`, 60 s: room for a clock that is off), and a
+  message that names no system (docking granted or denied, FCMaterials) gets the one you are in.
+- **Never a mark of a position or a route** (`NO_MARK`). EDDB2 reads Location, FSDJump, CarrierJump, Docked and
+  NavRoute as reports whatever sent them: the cut-down marks undocked you, cleared the route just sent, and said where
+  you were with location off. The full lines are matched as they are; with location off, jumps and dockings go unmatched.
+- **`X-Eddb2-EDDN: 0` once.** It deletes all of the commander's waiting matches, another program's too, so it goes with
+  one request after the switch goes off, to each ID that had sent a 1 (meta `eddb2_matching`, live-only: it survives a
+  restart), and the header is left out otherwise. Switching all of EDDB2 off sends nothing more, so no 0 either.
 - **Stepping back.** EDDB2's own EDMC / EDDiscovery plugins (`YIELD_APPS`) also report; while `status` says one of
-  them is connected, Outrider holds its reports (the switch shows why) and drops the live link, and resends a
-  Location and the last Loadout when it takes over again (and when EDDB2 is switched on as the only upload: the
+  them is connected, Outrider holds its reports (the switch shows why) and drops the live link, and resends where you
+  are and the last Loadout when it takes over again (and when EDDB2 is switched on as the only upload: the
   uploads' session is primed from the journal then, `uploads_prime`, since the reader feeds the hub nothing while every
   upload is off). At start, on the switch and on a new key, reports and the live link wait for the first `status`
   (`eddb2_waiting`, at most `FIRST_STATUS_S`; an unreachable status ends the wait), asked in the same round as the
   version check; a plugin found then has the outbox's reports dropped (EDDN marks stay), as they are its to send. Its EDMC plugin 1.3.0 never steps back, so the rule is one
-  way: an older plugin of his and Outrider both send for a while, which the site takes as two reports.
+  way (EDMC, then EDDiscovery, then Outrider): an older plugin of his and Outrider both send for a while, which the
+  site takes as two reports.
+- **The program chosen on EDDB2** (`source` in `status`, API 1.2.0): with any choice made Outrider keeps reporting and
+  keeps its link, since EDDB2 itself ignores the others; stepping back for EDMC with Outrider chosen left nobody
+  reporting. While another is chosen (`used_instead`: `accepted` false) Settings says so, and where you are goes again
+  once Outrider's are used. `PUT plugin/source` is not used: the choice is made on the site.
+- **Where you are is the game's own line** (`track`, `where_lines`), never one made up with the time of now: EDDB2 knows a
+  commander under a new ID only by an event it already has from another program, and a made-up Location listed the
+  commander twice. It cannot help when that program never saw the line, so Settings asks for the plugin's ID while one
+  is on the account and the commander's ID was made here (`own_plugin`, `typed`).
 - **Answers:** 5xx, 429 (Retry-After) and no answer keep the batch and retry; 401 holds for a new key; 426 marks the
   version unsupported (the check every `CHECK_EVERY_S`, 404 counting as supported; one hold, said once: the check's
   "to <latest>" only rewords its card); anything else drops the batch,
-  so one bad line can't stall the queue. Batches stay under 500 events and `MAX_BYTES`.
+  so one bad line can't stall the queue. Batches stay under 500 events and `MAX_BYTES`, sent as compact as they were
+  counted (`encode`: over 1 MB EDDB2 stores none of it).
 - **The live link** (SSE) is open while EDDB2 is on with a key it takes, and not stepped back: it is what shows
   Outrider connected on the site, and it brings copies and plan changes. Copies are off by
   default and happen only on the game PC (not a remote browser), at most `COPY_RATE`, `COPY_MAX` characters,

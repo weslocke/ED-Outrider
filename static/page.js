@@ -16133,13 +16133,15 @@ const EDDB2_OPTS = [
   ["ship", "Ship", "your ship's outfit (Loadout): cargo, jump range and landing pad for its trade tools"],
   ["route", "Plotted route", "the systems of the route you plot in the galaxy map"],
   ["name", "Names", "your commander's and ships' names (otherwise EDDB2 gets only a random ID)"],
-  ["eddn", "Find my EDDN messages", "the event, time and place of what Outrider sends to EDDN, so EDDB2 can show you yours"],
+  ["eddn", "Find my EDDN messages", "the event, time and place of what Outrider sends to EDDN, so EDDB2 can show you yours (jumps and dockings only with Location on)"],
   ["copy", "Copies from EDDB2", "its copy buttons put names on this PC's clipboard (switch that on in your EDDB2 account too)"],
   ["plans", "Flight plans", "the flight plan you make on EDDB2 becomes your trade route here"]];
 function eddb2LiveHtml(x) {
   if (!x.wanted || !x.key_set) return "";
   const l = x.live || {};
   if (x.yield_to) return "";   // stepped back: the switch's line says why
+  // the player chose another program on EDDB2: Outrider goes on reporting (the choice can change), nothing of it is used
+  if (x.other) return `<div class="hint"><span class="warnc">EDDB2 uses ${esc(x.other)}'s reports, not Outrider's</span>: your choice on <a href="https://eddb2.io/account" target="_blank" rel="noopener">your EDDB2 account</a></div>`;
   const words = l.state === "connected" ? `<span class="ok">live link open</span>${l.since ? ` since ${upTime(l.since)}` : ""}: EDDB2 shows Outrider connected`
     : l.state === "connecting" ? "live link: connecting…" : l.state === "error" ? `<span class="warnc">live link: ${esc(l.error || "failed")}</span> (trying again)`
     : x.supported === false ? "" : "live link: not open yet";
@@ -16165,7 +16167,8 @@ function eddb2Html(u) {
     `${x.key_set ? ` <a href="#" class="eddb2Remove">remove</a>` : ""}` +
     (x.hint ? `<div class="hint">stored key: <code title="its first and last four characters: compare them with your key on eddb2.io">${esc(x.hint)}</code></div>` : "") +
     keyCheckHtml("eddb2", "") + `</div>` + eddb2LiveHtml(x) + plan + copy + `<div class="eddb2opts">${opts}</div>` +
-    `<div class="hint">Commander IDs: EDDB2 knows your commanders by these, not by name. If you also use EDDB2's plugin in EDMC, type the ID it shows here (or this one there), so EDDB2 sees one commander.</div>` +
+    (x.twin ? `<div class="hint eddb2twin"><span class="warnc">${esc(x.twin)} reports to this account too</span>: type the commander ID it shows here (or this one there) and Save, or EDDB2 lists you twice.</div>`
+      : `<div class="hint">Commander IDs: EDDB2 knows your commanders by these, not by name. If you also use EDDB2's plugin in EDMC, type the ID it shows here (or this one there), so EDDB2 sees one commander.</div>`) +
     (ids || `<div class="unk">no commander seen yet</div>`);
 }
 function uploadsHtml(u) {
@@ -16218,7 +16221,7 @@ function uploadsHtml(u) {
     `Switch Inara off in EDMC, EDDI or EDDiscovery first: two apps sending can get the key revoked (Outrider sees only EDMC's setting).</div>` +
     (inacc || `<div class="unk">no commander seen yet</div>`)) + block("eddb2", row("eddb2") +
     `<div class="hint">Your key is at <a href="https://eddb2.io/account" target="_blank" rel="noopener">eddb2.io → Account → API keys</a>; it stays on this Outrider. ` +
-    `What EDDB2 gets stays with your account: nobody else sees it. While EDDB2's own plugin for EDMC or EDDiscovery is connected, Outrider steps back.</div>` +
+    `What EDDB2 gets stays with your account: nobody else sees it. While EDDB2's own plugin for EDMC or EDDiscovery is connected, Outrider steps back, unless you chose a program on EDDB2.</div>` +
     eddb2Html(u)) + `<div class="hint" id="uploadsMsg">${esc(uploadsNote)}</div>` +
     (u.simulate ? `<div class="unk">--simulate: nothing is uploaded</div>` : "");
 }

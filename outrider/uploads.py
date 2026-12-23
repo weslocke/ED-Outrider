@@ -96,6 +96,7 @@ def version_tuple(v):
 # every line fed, after the session's own handling. What it keeps lives in the session (snapshot() covers it: a failed
 # tick's retry starts from the same place). outrider.inara adds its own on import.
 TRACKERS = []
+TRACKERS.append(_eddb2.track)   # where you are, in the game's own lines (it cannot import this module at its top)
 
 
 class Session:

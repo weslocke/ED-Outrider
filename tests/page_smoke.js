@@ -7548,6 +7548,11 @@ const releasePayloads = async () => {
       back.innerHTML = uploadsHtml({eddn: {}, edsm: {}, inara: {}, eddb2: Object.assign({}, x, {yield_to: "EDDB2's EDMC plugin", offer: null,
         held: "EDDB2's EDMC plugin is connected and reports to EDDB2: Outrider steps back while it runs"})});
       r.stepped = /held: EDDB2's EDMC plugin is connected/.test(back.textContent) && !/live link open/.test(back.textContent);
+      // another program chosen on EDDB2: said in the live link's place; its plugin on the account: the ID to share
+      const other = document.createElement("div");
+      other.innerHTML = uploadsHtml({eddn: {}, edsm: {}, inara: {}, eddb2: Object.assign({}, x, {other: "EDDB2's EDMC plugin", twin: "EDDB2's EDMC plugin"})});
+      r.other = /EDDB2 uses EDDB2's EDMC plugin's reports, not Outrider's/.test(other.textContent) && !/live link open/.test(other.textContent)
+        && /or EDDB2 lists you twice/.test(other.textContent) && !/lists you twice/.test(t);
       // each control posts its own change
       const keep = data.uploads, aj = window.apiJson, sent = [];
       window.apiJson = async (u, o) => { sent.push([u, JSON.parse(o.body)]); return /plan$/.test(u) ? Object.assign({}, x, {offer: null}) : x; };
@@ -7573,7 +7578,7 @@ const releasePayloads = async () => {
       r.head = /EDDB2 flight plan from Alpha Port/.test(head.textContent) && /EDDB2's prices/.test(head.textContent) && /planned on EDDB2/.test(head.textContent);
       return r; })()`);
     const want = {block: true, opts: "location+ ship+ route+ name- eddn- copy+ plans+", eddnNote: true, ids: ["0123456789abcdef", "made at the first report"],
-                  live: true, offer: true, stepped: true,
+                  live: true, offer: true, stepped: true, other: true,
                   sent: ['api/uploads/eddb2 {"options":{"name":true}}', 'api/uploads/eddb2 {"commander":"Alt","cmdr_id":"FEDCBA9876543210"}',
                          "api/uploads/eddb2/plan {}", 'api/uploads/eddb2 {"api_key":"eddb2_k3y_0123456789abcdef"}'],
                   keyGone: true, action: true, head: true};
