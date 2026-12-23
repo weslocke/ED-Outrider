@@ -236,7 +236,7 @@ import outrider.service    # Install as a service (S70): a systemd user unit on 
 import outrider.health     # what kind of failure a call to an outside service met (dns, offline, timeout, http5xx...)
 import outrider.tls        # the one TLS context of every outgoing HTTPS connection: the system store plus certifi's
 import outrider.target_help   # the auto-target steps' cheatsheet page (GET /help/autotarget)
-from outrider.core import iso_ts, region_spoken, ts_seconds   # journal timestamps; a region in a sentence
+from outrider.core import SUIT_WORDS, iso_ts, not_a_ship, region_spoken, ts_seconds   # suits and shuttles; journal timestamps...
 from outrider.fsd import (   # the frame shift drive's maths: range, fuel per jump, the fuel model, fleet figures
     FSD_RANGE_MODS, conservative_optimal_mass, conservative_range, fleet_figures, fleet_range, fsd_range,
     FUEL_RUN_MAX_HOPS, fsd_supercharge, fuel_model, fuel_run, fuel_window, hop_fuel, jumps_left, max_fuel_for_jump,
@@ -1900,7 +1900,6 @@ SUIT_EVENTS = ("SuitLoadout", "SwitchSuitLoadout")
 SUIT_PAIR_S = 45   # s: a Disembark and its suit line this close are one step out (2-10 s in the author's journals, once 36)
 # a suit's journal symbol (SuitName: "utilitysuit_class1") by its prefix, in the words the page speaks: the localised
 # name is the game language's. Only the Artemis (explorationsuit_*) carries a Genetic Sampler
-SUIT_WORDS = {"explorationsuit": "Artemis", "utilitysuit": "Maverick", "tacticalsuit": "Dominator", "flightsuit": "flight"}
 # a CommitCrime's CrimeType in words (the author's journals: dockingMajorTresspass, dockingMajorBlockingLandingPad and
 # their Minor forms, dumpingNearStation, dumpingDangerous, fireInNoFireZone, collidedAtSpeedInNoFireZone,
 # recklessWeaponsDischarge); others split at their capitals
@@ -2726,13 +2725,6 @@ def forget_last_played(db):
     whoever played last: gone when the commander filter changes, or the filter's commander was docked where another one is."""
     db.execute("DELETE FROM meta WHERE key IN ('docked', 'docked_ship', 'last_event_ts', 'last_play_ts')")
     db.commit()
-
-
-def not_a_ship(kind):
-    """True for a journal 'Ship' value that is not a ship of yours: a suit (ExplorationSuit_Class1, the plain FlightSuit), an SRV
-    (TestBuggy, Combat_Multicrew_SRV_01), the Nomad (Lander01) or an Apex/Frontline shuttle (adder_taxi)."""
-    k = (kind or "").lower()
-    return "suit_class" in k or k.startswith(tuple(SUIT_WORDS)) or k.endswith("_taxi") or k == "testbuggy" or "_srv_" in k or k.startswith("lander")
 
 
 def stamp_next_stop(db):
@@ -18245,17 +18237,20 @@ class State:
         return {"ok": True, "accounts": self.edsm_account_list()}, 200
 
     def edsm_account_list(self):
-        """For the page: [{commander, name, set, hint}], the commander in the journals first if missing. Never the key:
+        """For the page: [{commander, name, set, hint}], the commander in the journals first if missing (and, under
+        [journals] commander, the one who plays: their uploads wait for a key). Never the key:
         hint is its first and last four characters and its length, enough to compare with EDSM's settings page (the
         page may be open to the whole network without a password)."""
         accounts = self.edsm_accounts()
         hint = lambda k: f"{k[:4]}…{k[-4:]} ({len(k)} characters)" if k and len(k) >= 16 else None
         out = [{"commander": c, "name": a.get("name") or c, "set": bool(a.get("key")), "hint": hint(a.get("key"))}
                for c, a in sorted(accounts.items())]
-        cur = (self.journals.commander or {}).get("name")
-        if cur and cur not in accounts:
-            out.insert(0, {"commander": cur, "name": cur, "set": False, "hint": None})
+        out[:0] = [{"commander": c, "name": c, "set": False, "hint": None} for c in self.keyless_commanders(accounts)]
         return out
+
+    def keyless_commanders(self, accounts):
+        """The journals' commander and the one playing now, those with no account yet: Settings shows each an empty row."""
+        return [c for c in dict.fromkeys(((self.journals.commander or {}).get("name"), self.commander_playing())) if c and c not in accounts]
 
     def inara_build(self, ev, session):
         """What a live journal line sends to the commander's Inara profile (outrider.inara.build: only what changed)."""
@@ -18613,9 +18608,11 @@ class State:
         busy = self.edsm_bf_busy()
         if busy:
             return {"error": busy}, 409
-        # what EDSM's live stream has (or had queued) is never sent again
+        # what EDSM's live stream has (or had queued) is never sent again; a row dropped here ("not sent: no EDSM
+        # account...") never reached EDSM: that gap is what this fills
         skip = {r[0] for r in self.db.execute("SELECT source FROM upload_queue WHERE service = 'edsm' AND created >= ? "
-                                              "AND created < ?", (iso_ts(s), iso_ts(e)))}
+                                              "AND created < ? AND NOT (state = 'dropped' AND coalesce(last_status, '') "
+                                              "LIKE 'not sent: %')", (iso_ts(s), iso_ts(e)))}
         dirs, discard, left_out = self.backfill_dirs(), self.edsm_discard, {}
         try:
             rows, files = await asyncio.get_running_loop().run_in_executor(
@@ -18754,9 +18751,14 @@ class State:
     def edsm_import(self):
         """The import's progress (meta edsm_import, live-only): {state: running | stopped | done | failed, commander,
         start (the game's launch), end (the oldest journal when it began), cursor (read back to here), weeks, weeks_done,
-        entries (new entries kept), started, finished?, why?}, or None before the first one and after Remove."""
+        entries (new entries kept), imported (the commanders whose whole log was read), started, finished?, why?}, or
+        None before the first one and after Remove."""
         v = meta_get(self.db, "edsm_import")
-        return v if isinstance(v, dict) else None
+        if not isinstance(v, dict):
+            return None
+        if v.get("state") == "done" and v.get("commander") not in (v.get("imported") or []):   # done before it was kept
+            v["imported"] = [*(v.get("imported") or []), v.get("commander")]
+        return v
 
     def edsm_import_set(self, **changes):
         p = dict(self.edsm_import() or {}, **changes)
@@ -18827,15 +18829,16 @@ class State:
         if self.upload_session is None:
             return {"error": "Outrider is still starting"}, 503
         prev = self.edsm_import()
-        if prev and prev.get("state") == "done":
-            return {"error": "your EDSM flight log is imported already: Remove them first to import it again"}, 409
+        imported = (prev or {}).get("imported") or []
+        if commander in imported:
+            return {"error": f"CMDR {commander}'s EDSM flight log is imported already: Remove them first to import it again"}, 409
         if not (prev and prev.get("commander") == commander and prev.get("cursor") and prev.get("start")):
             cut = el.cutoff(self.db)
             end = ts_seconds(cut) if cut else time.time()
             start = ts_seconds(el.GAME_LAUNCH)
             prev = {"commander": commander, "start": el.GAME_LAUNCH, "end": iso_ts(end), "cursor": iso_ts(end),
                     "weeks": len(outrider.backfill.windows(start, end, outrider.readclient.EDSM_LOGS_WINDOW_S)),
-                    "weeks_done": 0, "entries": 0, "started": time.time()}
+                    "weeks_done": 0, "entries": 0, "started": time.time(), "imported": imported}
         prev.update(state="running", why=None, finished=None)
         meta_set(self.db, "edsm_import", prev)
         self.db.commit()
@@ -18887,7 +18890,7 @@ class State:
                 self.bump()
                 await asyncio.sleep(IMPORT_GAP_S)
             await self.edsm_import_resolve(el.unlocated(self.db))
-            self.edsm_import_set(state="done", why=None, finished=time.time())
+            self.edsm_import_set(state="done", why=None, finished=time.time(), imported=[*(p.get("imported") or []), commander])
             self.db.commit()
             self.edsm_visited_changed()
         except asyncio.CancelledError:
@@ -18972,14 +18975,12 @@ class State:
         return None
 
     def inara_account_list(self):
-        """For the page: [{commander, set, hint}], the commander in the journals first if missing. Never the key: hint is
+        """For the page: [{commander, set, hint}], as edsm_account_list. Never the key: hint is
         its first and last four characters and its length (the page may be open to the network without a password)."""
         accounts = self.inara_accounts()
         hint = lambda k: f"{k[:4]}…{k[-4:]} ({len(k)} characters)" if k and len(k) >= 16 else None
         out = [{"commander": c, "set": bool(a.get("key")), "hint": hint(a.get("key"))} for c, a in sorted(accounts.items())]
-        cur = (self.journals.commander or {}).get("name")
-        if cur and cur not in accounts:
-            out.insert(0, {"commander": cur, "set": False, "hint": None})
+        out[:0] = [{"commander": c, "set": False, "hint": None} for c in self.keyless_commanders(accounts)]
         return out
 
     def catch_up_uploads(self):

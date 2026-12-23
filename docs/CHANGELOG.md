@@ -2,6 +2,24 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 6: the EDSM and Inara uploads
+- **Why:** nine bugs from the same review.
+  - **Fill gaps in EDSM's flight log** left out what Outrider itself had dropped unsent (played with no key saved for that
+    commander), and said there was nothing to send: the very gap it is for.
+  - **A key for the one playing:** with `[journals] commander` set and another commander playing, their uploads waited for a key,
+    and Settings had no row to type it in.
+  - **The flight log import** took one commander's log only, and one that found nothing left no control at all. The commander
+    picked went back to the first one when the box was redrawn. One lost connection of a kind Outrider did not know (Windows'
+    "semaphore timeout") stopped an import of hours.
+  - **Inara** was told an Apex shuttle is your ship, and a login on foot named the suit. Two commanders in one journal folder:
+    the second one without Odyssey got the first one's ship locker. Its key check read a warning (other names match too) as
+    a refusal.
+  - **iPad:** with the keyboard still up, Check and Preview showed no answer.
+- **The change:** `edsm_backfill_preview` skips only what reached EDSM or still waits. `State.keyless_commanders`.
+  `edsm_import`'s `imported` list. `not_a_ship` moved to `outrider/core.py`, used by `inara.track` too. `health.classify` names
+  every aiohttp connection failure; `readclient.transient` also passes a secure connection cut short.
+- **Tests:** test_review15 (Uploads, BackfillGaps, ImportEach), page_unit, page_smoke.
+
 ## 2026-12-23 · Whole-codebase review, batch 5: the voice and the spoken answers
 - **Why:** thirty bugs from the same review.
   - **How words are said:** a system code's A was read "uh" ("Byoomao uh uh ay"); a carrier's callsign K7B-T3M was "K7

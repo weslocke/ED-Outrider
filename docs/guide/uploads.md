@@ -247,7 +247,8 @@ pick the commander (one with an EDSM key saved) and press **Import**.
   where you went, your journals say what you did.
 - **Your journals always win:** an entry within a minute of a journal arrival, or from after your first journal, is
   left out. If you add an older journal folder later, what it covers becomes the journal's.
-- Every commander whose log you import counts as you.
+- **More commanders:** once one is done, pick the next one with a key and press **Import** again. Every commander whose log
+  you import counts as you. **Remove them** forgets them all.
 
 ---
 

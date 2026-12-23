@@ -10,6 +10,7 @@ import os
 import shutil
 import socket
 import sqlite3
+import ssl
 import sys
 import tempfile
 import time
@@ -22,7 +23,9 @@ from support import ed_outrider  # also puts the repository root on sys.path
 import outrider.ask  # noqa: E402
 import outrider.auth  # noqa: E402
 import outrider.cargo  # noqa: E402
+import outrider.health  # noqa: E402
 import outrider.honk  # noqa: E402
+import outrider.inara  # noqa: E402
 import outrider.log  # noqa: E402
 import outrider.materials  # noqa: E402
 import outrider.orbits  # noqa: E402
@@ -30,16 +33,28 @@ import outrider.overlay_runner  # noqa: E402
 import outrider.overlay_tracking  # noqa: E402
 import outrider.pronounce  # noqa: E402
 import outrider.rail  # noqa: E402
+import outrider.readclient  # noqa: E402
 import outrider.screenshots  # noqa: E402
 import outrider.serverlog  # noqa: E402
 import outrider.service  # noqa: E402
 import outrider.speech  # noqa: E402
 import outrider.target  # noqa: E402
 import outrider.tts  # noqa: E402
+import test_backfill  # noqa: E402
+import test_edsm_import  # noqa: E402
+import test_inara  # noqa: E402
 from test_cargo import trade_answer  # noqa: E402
 from test_settings import TempConfig  # noqa: E402
 
 LOG = logging.getLogger("review15")
+
+
+def only_own(cls):
+    """A class on another module's setUp: that module's tests are not run again here."""
+    for n in dir(cls):
+        if n.startswith("test_") and n not in vars(cls):
+            setattr(cls, n, None)
+    return cls
 
 
 class Config(TempConfig):
@@ -808,6 +823,121 @@ class Voice(unittest.TestCase):
             self.assertEqual(s(same), same)
         self.assertEqual(s("2.3M, 45k and 12.6B"), "2.3 million, 45 thousand and 12.6 billion")
         self.assertIn("resources/speech.json", outrider.speech.SpeechLines(os.path.join(outrider.ROOT, "resources", "speech.json")).info()["path"])
+
+
+class Uploads(unittest.TestCase):
+    """Batch 6: the EDSM and Inara uploads."""
+
+    def test_the_one_playing_gets_a_row_for_a_key(self):
+        """#40: under [journals] commander the other one's uploads waited for a key Settings gave no row for."""
+        db = ed_outrider.open_db(":memory:")
+        self.addCleanup(db.close)
+        state = ed_outrider.State(db, ed_outrider.Journals(db), types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+        state.journals.commander, state.journals.other_playing = {"name": "Alpha"}, "Beta"
+        for rows in (state.edsm_account_list, state.inara_account_list):
+            self.assertEqual([(a["commander"], a["set"]) for a in rows()], [("Alpha", False), ("Beta", False)])
+        state.edsm_accounts = lambda: {"Beta": {"name": "B", "key": "k" * 40}}
+        self.assertEqual([(a["commander"], a["set"]) for a in state.edsm_account_list()], [("Alpha", False), ("Beta", True)])
+        state.journals.other_playing = None
+        state.edsm_accounts = dict
+        self.assertEqual([a["commander"] for a in state.edsm_account_list()], ["Alpha"])
+
+    def test_a_shuttle_or_a_suit_is_no_ship_of_yours(self):
+        """#155: a shuttle's Loadout went to Inara as the current ship; a login on foot named the suit."""
+        f = test_inara.Feed()
+        f(*test_inara.login())
+        shuttle = {"timestamp": test_inara.ts(5), "event": "Loadout", "Ship": "adder_taxi", "ShipID": 4293000003,
+                   "Modules": [{"Slot": "Armour", "Item": "x"}]}
+        self.assertEqual(f(shuttle), [])
+        self.assertEqual(f.session.track["inara"]["ship"]["type"], "mandalay")
+        f(*test_inara.login(20, Ship="ExplorationSuit_Class1", ShipID=4293000001))
+        got = f({"timestamp": test_inara.ts(30), "event": "CarrierJump", "Docked": True, "StationName": "G0X-85Z", "MarketID": 1,
+                 "StarSystem": "Sys B", "SystemAddress": 78, "StarPos": [1.0, 2.0, 3.0]})
+        self.assertTrue(got)
+        self.assertNotIn("ExplorationSuit", json.dumps(got))
+        got = f(dict(shuttle, Ship="mandalay", ShipID=74))
+        self.assertIn("setCommanderShip", test_inara.names(got))
+
+    def test_a_locker_stays_with_its_commander(self):
+        """#156: a commander without Odyssey writes no ShipLocker: the last one's was sent to their profile."""
+        locker = {"timestamp": test_inara.ts(3), "event": "ShipLocker", "Items": [{"Name": "secretplans", "Count": 3}],
+                  "Components": [], "Consumables": [], "Data": []}
+        mats = {"timestamp": test_inara.ts(3), "event": "Materials", "Raw": [{"Name": "iron", "Count": 9}], "Manufactured": [], "Encoded": []}
+        cargo = {"timestamp": test_inara.ts(4), "event": "Cargo", "Vessel": "Ship", "Count": 0, "Inventory": []}
+        for same_file in (False, True):
+            f = test_inara.Feed()
+            self.assertIn("secretplans", json.dumps(f(*test_inara.login(), mats, locker, cargo)))
+            head, who, load = test_inara.login(100, cmdr="Bravo", Odyssey=False)
+            theirs = dict(mats, Raw=[{"Name": "zinc", "Count": 2}])
+            got = json.dumps(f(*([] if same_file else [head]), who, theirs, load, dict(cargo, timestamp=test_inara.ts(104))))
+            self.assertNotIn("secretplans", got)
+            self.assertIn("zinc", got)       # their own, written before LoadGame, stays
+            self.assertNotIn("iron", got)
+
+    def test_a_lost_connection_is_tried_again(self):
+        """#157: a plain OSError in aiohttp's connection errors was "other": an hour's import stopped at one blip."""
+        import aiohttp
+        key = types.SimpleNamespace(host="www.edsm.net", port=443, ssl=True, is_ssl=True)
+        sem = OSError(22, "The semaphore timeout period has expired")
+        sem.winerror = 121
+        cut = aiohttp.ClientConnectorSSLError(key, ssl.SSLEOFError(8, "EOF occurred in violation of protocol"))
+        cases = [(aiohttp.ClientConnectorError(key, sem), "timeout"), (aiohttp.ClientOSError(22, "x"), "refused"),
+                 (aiohttp.ClientConnectionError("Connection closed"), "refused"), (cut, "tls"),
+                 (aiohttp.ClientPayloadError("Response payload is not completed"), "bad_answer")]
+        for exc, kind in cases:
+            self.assertEqual(outrider.health.classify(exc)[0], kind, repr(exc))
+            self.assertEqual(outrider.readclient.transient(exc), kind)
+        self.assertEqual(outrider.health.classify(RuntimeError("x"))[0], "other")
+        for exc in (RuntimeError("x"), aiohttp.ClientConnectorSSLError(key, ssl.SSLError(1, "wrong version number"))):
+            self.assertIsNone(outrider.readclient.transient(exc))
+
+    def test_inaras_warning_is_no_refusal(self):
+        """#152: 202 (other names match too) with the profile was "Inara refused the key"."""
+        got = outrider.readclient.inara_profile_answer({"header": {"eventStatus": 200}, "events": [
+            {"eventStatus": 202, "eventStatusText": "Other names found", "eventData": {
+                "userName": "wes", "commanderName": "Wes", "inaraURL": "https://inara.cz/elite/cmdr/1/", "otherNamesFound": ["Wesley"]}}]})
+        self.assertEqual((got["ok"], got["name"], got["url"]), (True, "Wes", "https://inara.cz/elite/cmdr/1/"))
+
+
+@only_own
+class BackfillGaps(test_backfill.Server):
+    """#41, on test_backfill's server (its own tests not run again)."""
+
+    def test_a_row_dropped_here_is_a_gap(self):
+        rows, _ = outrider.backfill.rebuild([self.live], *[outrider.backfill.parse_when(self.range()[k]) for k in ("start", "end")], "Sample Pilot")
+        self.assertEqual(len(rows), 2)
+        who = types.SimpleNamespace(cmdr="Sample Pilot", gameversion="4.4", gamebuild="r1")
+        for r in rows:
+            outrider.uploads.enqueue(self.db, "edsm", r["event"], r["source"], r["ts"], who, r["message"])
+        count = lambda: self.post([(200, {})], dict(self.range(), action="preview"))[0][1]["preview"]["summary"]["events"]   # noqa: E731
+        for state, status, want in (("queued", None, 0), ("sent", "100 OK", 0), ("dropped", None, 0), ("dropped", "303 refused", 0),
+                                    ("dropped", "not sent: no EDSM account for CMDR Sample Pilot (Settings -> Uploads)", 2)):
+            self.db.execute("UPDATE upload_queue SET state = ?, last_status = ? WHERE service = 'edsm'", (state, status))
+            self.assertEqual(count(), want, (state, status))
+
+
+@only_own
+class ImportEach(test_edsm_import.Server):
+    """#42, on test_edsm_import's server (its own tests not run again)."""
+
+    def test_each_commanders_log_once(self):
+        self.state.set_edsm_account("Second Pilot", "Second EDSM", "f" * 40)
+        second = {"action": "start", "commander": "Second Pilot"}
+        self.assertEqual(self.start(self.weeks())[0][0], 202)
+        self.assertEqual(self.post([self.logs()] * 3, second)[0][0], 202)          # was 409: Remove them first
+        p = self.state.edsm_import()
+        self.assertEqual((p["state"], p["commander"], p["entries"], p["imported"]), ("done", "Second Pilot", 0, ["Sample Pilot", "Second Pilot"]))
+        self.assertEqual(self.state.edsm_import_summary()["stored"], 5)            # the first one's stay
+        for who in ("Sample Pilot", "Second Pilot"):
+            [(status, j)] = self.post([], {"action": "start", "commander": who})
+            self.assertEqual(status, 409)
+            self.assertIn(who, j["error"])
+        self.post([], {"action": "remove"})
+        self.assertIsNone(self.state.edsm_import())
+        # one done before `imported` was kept
+        ed_outrider.meta_set(self.db, "edsm_import", {"state": "done", "commander": "Sample Pilot"})
+        self.assertEqual(self.state.edsm_import()["imported"], ["Sample Pilot"])
+
 
 
 if __name__ == "__main__":

@@ -1,6 +1,15 @@
 """Small helpers shared by ed_outrider.py and the outrider modules (no dependencies of their own)."""
 import time
 
+SUIT_WORDS = {"explorationsuit": "Artemis", "utilitysuit": "Maverick", "tacticalsuit": "Dominator", "flightsuit": "flight"}
+
+
+def not_a_ship(kind):
+    """True for a journal 'Ship' value that is not a ship of yours: a suit (ExplorationSuit_Class1, the plain FlightSuit), an SRV
+    (TestBuggy, Combat_Multicrew_SRV_01), the Nomad (Lander01) or an Apex/Frontline shuttle (adder_taxi)."""
+    k = (kind or "").lower()
+    return "suit_class" in k or k.startswith(tuple(SUIT_WORDS)) or k.endswith("_taxi") or k == "testbuggy" or "_srv_" in k or k.startswith("lander")
+
 
 def ts_seconds(ts):
     """Journal timestamp ('2026-09-28T02:06:56Z') -> seconds since the epoch (UTC)."""

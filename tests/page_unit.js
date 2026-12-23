@@ -1505,6 +1505,30 @@ later.push(["round 13 S: the body's data landing redraws the surface map (its le
                 renderOnBody = was.rob; obData = was.obData; obKey = was.obKey; } })()`));
   assert.deepStrictEqual(out, ["strip", "surface", "strip", "now", "strip"]);
 }]);
+// ---- review 2026-12-23, batch 6: the uploads ----
+t("The flight log import: each commander once, Remove always there when done (#42)", () => {
+  const html = (progress, more = {}) => ev(`importHtml(${JSON.stringify({edsm: {accounts: ["A", "B"].map(c => ({commander: c, set: true})),
+    import: Object.assign({progress, counted: null, stored: 0, gap_s: 10}, more)}})})`);
+  const done = html({state: "done", commander: "A", imported: ["A"]});
+  assert.ok(/data-imact="remove"/.test(done) && /nothing from before your journals/.test(done), done);
+  assert.deepStrictEqual([...done.matchAll(/<option[^>]*>(\w+)/g)].map(m => m[1]), ["B"]);
+  assert.ok(/>Import</.test(done));
+  const both = html({state: "done", commander: "B", imported: ["A", "B"]}, {stored: 3});
+  assert.ok(!/<select|save an EDSM key/.test(both) && (both.match(/data-imact="remove"/g) || []).length === 1, both);
+  assert.ok(!/<select|data-imact="remove"/.test(html({state: "running", commander: "A"})));
+});
+t("The flight log import: the commander picked outlives a redraw, an open list is not redrawn (#123)", () => {
+  eq(`(() => { const d = data, box = document.getElementById("uploadsBox"), keep = [IM.commander, uploadsDrawn, box.innerHTML];
+    try {
+      const up = n => ({edsm: {available: true, sent_24h: n, accounts: ["A", "B"].map(c => ({commander: c, set: true})), import: {progress: null, stored: 0}}});
+      const sel = () => box.querySelector("[data-im=commander]");
+      IM.commander = ""; data = {uploads: up(1)}; uploadsDrawn = ""; renderUploads();
+      sel().value = "B"; sel().dispatchEvent(new Event("input", {bubbles: true}));
+      data = {uploads: up(2)}; renderUploads(); const kept = sel().value;
+      const was = sel(); was.focus(); data = {uploads: up(3)}; renderUploads(); const held = sel() === was;
+      uploadsLetGo(); renderUploads(); return [kept, held, sel() !== was];
+    } finally { data = d; [IM.commander, uploadsDrawn] = keep; box.innerHTML = keep[2]; } })()`, ["B", true, true]);
+});
 (async () => {
   for (const [name, fn] of later) {
     try { await fn(); ok++; console.log("OK |", name); }

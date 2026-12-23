@@ -96,6 +96,13 @@ def classify(exc=None, status=None, text=None):
                 kind = "refused"      # reset, aborted, or a sender's own "unreachable"
             if kind:
                 break
+        if not kind:   # a connection lost in a way none of those names (Windows' "semaphore timeout", a plain OSError
+            # in aiohttp's ClientConnectorError or ClientOSError; "Connection closed"): it passes as the others do
+            chain = _chain(exc)
+            if any(getattr(e, "winerror", None) == 121 for e in chain):
+                kind = "timeout"
+            elif any(c.__name__ == "ClientConnectionError" for e in chain for c in type(e).__mro__):
+                kind = "refused"
     elif status is not None:
         kind = _by_status(status, text or "")
     elif text:

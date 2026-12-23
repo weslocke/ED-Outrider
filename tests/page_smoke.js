@@ -9085,6 +9085,7 @@ const releasePayloads = async () => {
       const box = document.getElementById("uploadsBox");
       o.buttons = [...box.querySelectorAll("[data-kcheck]")].map(b => b.dataset.kcheck + ":" + b.textContent);
       box.querySelector(".edsmacc .edsmKey").value = "0123456789abcdef0123456789abcdef01234567";
+      box.querySelector(".edsmacc .edsmKey").focus();   // Safari leaves the focus there: the answer was never drawn (#124)
       box.querySelector('.edsmacc [data-kcheck="edsm"]').click();
       o.busy = box.querySelector(".edsmacc .keycheck").textContent;
       box.querySelector('.inaraacc [data-kcheck="inara"]').click();
@@ -9477,7 +9478,7 @@ const releasePayloads = async () => {
     Object.assign(got, JSON.parse(w.eval(`(() => {
       const box = document.getElementById("uploadsBox"), q = s => box.querySelector(s);
       const o = {running: [...box.querySelectorAll(".imlog .hint")].map(h => h.textContent).find(t => t.startsWith("Importing")) || "", importGone: !q('[data-imact="start"]')};
-      data.uploads.edsm.import = {progress: {state: "done", commander: "Sample Pilot", weeks: 210, weeks_done: 210, entries: 1290, finished: 0},
+      data.uploads.edsm.import = {progress: {state: "done", commander: "Sample Pilot", weeks: 210, weeks_done: 210, imported: ["Sample Pilot"], entries: 1290, finished: 0},
         counted: {visits: 1288, systems: 1100, first: "2016-03-02T10:00:00Z", last: "2019-11-30T22:00:00Z"}, stored: 1290, gap_s: 10};
       uploadsDrawn = ""; renderUploads();
       o.after = q(".imafter").textContent; o.noImport = !q('[data-imact="start"]');
@@ -9506,7 +9507,7 @@ const releasePayloads = async () => {
     const want = {offered: "Import your EDSM flight log from before your journals", running: "Importing: week 2 of 210, 340 entries so far (CMDR Sample Pilot) Stop",
                   importGone: true, after: "1,288 visits from EDSM, 2016-03-02 to 2019-11-30 (1,100 systems) · Remove them", noImport: true,
                   afterRemove: [true, true], hist: [true, "12", "", true], pop: true,
-                  posted: [["start", "Sample Pilot"], ["remove", "Sample Pilot"]], asks: ["Forget every visit imported fr"]};
+                  posted: [["start", "Sample Pilot"], ["remove", ""]], asks: ["Forget every visit imported fr"]};
     const good = Object.keys(want).every(k => JSON.stringify(got[k]) === JSON.stringify(want[k])) && errors.length === before;
     allOk = allOk && good;
     console.log(good ? "OK" : "FAIL", "| EDSM flight log import |", good ? "Import, its week and Stop, the visits from EDSM and Remove them, History's from EDSM, the Map's hover" : JSON.stringify(got), errors.slice(before));

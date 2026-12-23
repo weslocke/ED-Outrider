@@ -1377,8 +1377,8 @@ upstream project's choices, not rules of the game.
   those: Nearby's and Search's visited marks, the target's verdict, Find and `locate`, the route's hops, the boxel lists
   and the sector grid, the Map, History's sessions (`edsmlog.sessions`, marked `edsm`, every journal count 0; the
   all-time row stays the journals'). Never firsts, sales, discoveries, the codex or your scans (EDSM's firstDiscover is
-  not kept), never `visit_count`, the left-behind list or the boxel code stats (your scans' figures). One-off: a done
-  import refuses another until Remove them; a stopped one goes on from its cursor (meta `edsm_import`). Paced at one
+  not kept), never `visit_count`, the left-behind list or the boxel code stats (your scans' figures). Each
+  commander's log once (`imported` in meta `edsm_import`; Remove them forgets them all); a stopped one goes on from its cursor (meta `edsm_import`). Paced at one
   read every 10 s (`IMPORT_GAP_S`; EDSM limits its API per hour) besides the 2 s gate; a slow-down answer waits
   `IMPORT_RATE_WAIT_S`. A failure that passes (a timeout, no connection or DNS, an HTTP 5xx, EDSM's own msgnum 5xx:
   `readclient.transient`, `try_later`) is asked again for the same week after each of `readclient.RETRY_WAITS_S` (30 s,

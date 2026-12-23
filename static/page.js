@@ -16163,8 +16163,9 @@ function importHtml(u) {
   const x = (u.edsm || {}).import;
   if (!x) return "";
   const cmdrs = ((u.edsm || {}).accounts || []).filter(a => a.set).map(a => a.commander);
-  if (!cmdrs.includes(IM.commander)) IM.commander = cmdrs[0] || "";
   const pr = x.progress, c = x.counted, running = !!(pr && pr.state === "running");
+  const left = cmdrs.filter(n => !((pr && pr.imported) || []).includes(n));   // each commander's log once
+  if (!left.includes(IM.commander)) IM.commander = left[0] || "";
   const out = [`<div class="hint">Once: your systems from before your first journal, from EDSM's flight log. They count as visited ` +
     `(Nearby, Search, the target's verdict, Find, boxels, the Map, History's sessions "from EDSM"), never as first discoveries, sales or scans. ` +
     `Outrider reads one week of the log every ${x.gap_s || 10} s, so years take a while; nothing is sent.</div>`];
@@ -16180,8 +16181,9 @@ function importHtml(u) {
   if (c && c.visits) out.push(`<div class="hint imafter">${upN(c.visits)} visit${c.visits === 1 ? "" : "s"} from EDSM, ${esc(imDay(c.first))} to ${esc(imDay(c.last))}` +
     ` <span class="unk">(${upN(c.systems)} system${c.systems === 1 ? "" : "s"})</span> · <a href="#" data-imact="remove">Remove them</a></div>`);
   else if (x.stored && !running) out.push(`<div class="hint imafter">${upN(x.stored)} entr${x.stored === 1 ? "y" : "ies"} from EDSM, none from before your journals · <a href="#" data-imact="remove">Remove them</a></div>`);
-  if (!pr || (pr.state !== "done" && !running && !cmdrs.includes(pr.commander))) {
-    out.push(cmdrs.length ? `<div class="bfrow">CMDR <select data-im="commander">${cmdrs.map(n => `<option${n === IM.commander ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` +
+  else if (pr && pr.state === "done") out.push(`<div class="hint imafter">EDSM has nothing from before your journals · <a href="#" data-imact="remove">Remove them</a> <span class="unk">(to import again)</span></div>`);
+  if (!pr || (pr.state === "done" ? left.length : !running && !cmdrs.includes(pr.commander))) {
+    out.push(left.length ? `<div class="bfrow">CMDR <select data-im="commander">${left.map(n => `<option${n === IM.commander ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` +
       ` <button type="button" class="try" data-imact="start" title="read EDSM's flight log from before your first journal (get-logs, a week at a time): nothing is sent">Import</button></div>`
       : `<div class="unk">save an EDSM key above first</div>`);
   }
@@ -16243,7 +16245,8 @@ function renderUploads() {
   const box = document.getElementById("uploadsBox");
   if (!box || !data) return;
   // a field being typed in is not redrawn under the player's fingers
-  if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT" && document.activeElement.type !== "checkbox") return;
+  const at = document.activeElement;   // nor an open list
+  if (box.contains(at) && (at.tagName === "SELECT" || (at.tagName === "INPUT" && at.type !== "checkbox"))) return;
   const html = uploadsHtml(data.uploads);
   if (html === uploadsDrawn) return;
   // what was typed in an account row and not saved yet stays (a redraw of the counts must not wipe it)
@@ -16263,6 +16266,12 @@ function renderUploads() {
   }
   unsavedRedraw();
 }
+/* A button of the box pressed: the field typed in lets go of the focus (Safari leaves it there), so the answer is drawn. */
+function uploadsLetGo() {
+  const at = document.activeElement;
+  if (at && document.getElementById("uploadsBox").contains(at) && ((at.tagName === "INPUT" && at.type !== "checkbox") || at.tagName === "SELECT")) at.blur();
+}
+document.getElementById("uploadsBox").addEventListener("click", e => { if (e.target.closest("button, a, input[type=checkbox]")) uploadsLetGo(); }, true);   // before the button's own
 async function setUpload(service, on, confirmed) {
   try {
     const j = await apiJson("api/uploads", {method: "POST", headers: {"Content-Type": "application/json"},
@@ -16320,6 +16329,7 @@ document.getElementById("uploadsBox").addEventListener("change", e => {
 // S47's block: what is typed is kept in BF (a redraw draws it back), its open state too; each button posts its action
 document.getElementById("uploadsBox").addEventListener("input", e => {
   const f = e.target.closest("[data-bf]"); if (f) BF[f.dataset.bf] = f.value;
+  const im = e.target.closest("[data-im]"); if (im) IM[im.dataset.im] = im.value;   // kept at once: a redraw drew the first commander again
 });
 document.getElementById("uploadsBox").addEventListener("toggle", e => {
   if (e.target.classList && e.target.classList.contains("bfill") && !e.target.classList.contains("imlog")) BF.open = e.target.open;   // the Import block has bfill's look, and its own state
