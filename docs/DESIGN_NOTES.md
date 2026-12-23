@@ -278,7 +278,7 @@ upstream project's choices, not rules of the game.
     arrival or the last recap there (one ring per system in all of the author's 23 stays), `MINING_RECAP_MIN_T` (20 t)
     at least; a death sets the mark, so what it ended is never recapped; a ship with no mining kit says nothing. Under
     the `ring` row. The one "best price" follow-up is asked only docked (a jump has left the system the distances
-    would be from), never when Hold full named where to sell in that system (`holdSellSaid`), and dropped if the answer
+    would be from), never when Hold full named where to sell on that visit (`holdSellSaid`), and dropped if the answer
     takes over 15 s or comes after you left.
   - **S4's wrong suit** is a different thing from D2b (dropped by the author: an Artemis-only gate on the overlay's
     radar, which hid a tool from everyone not wearing that suit). This hides nothing: one line under `sampling`, once a

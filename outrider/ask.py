@@ -22,6 +22,7 @@ import outrider
 import outrider.dock as dock
 from outrider.core import iso_ts, region_spoken, ts_seconds
 import outrider.materials as materials
+import outrider.overlay as overlay
 import outrider.riches as riches
 import outrider.tools as tools
 
@@ -273,9 +274,8 @@ def nearest_query(text):
     if any(w in TRADER_ASK for w in words):
         kinds = [TRADER_WORDS[w] for w in words if w in TRADER_WORDS]
         need.append(kinds[0] if kinds else "Trader")
-    kind = "station" if any(w in STATION_WORDS for w in words) else \
-        "carrier" if any(w in CARRIER_WORDS for w in words) else None
-    return need, kind
+    station, carrier = any(w in STATION_WORDS for w in words), any(w in CARRIER_WORDS for w in words)
+    return need, None if station == carrier else "station" if station else "carrier"   # both named: either will do
 
 
 async def nearest_dock(get, text, rows=10):
@@ -288,6 +288,8 @@ async def nearest_dock(get, text, rows=10):
     rows_ = [dict(p, ly=p["distance_ly"], here=not p["distance_ly"], warn=p["warnings"],
                   station_type=p.get("station_type"), own=bool(p.get("yours") or p.get("your_squadrons")),
                   squadron=bool(p.get("squadron_carrier"))) for p in d.get("places") or []]
+    if kind == "station":   # a station was asked for: the finder keeps your own carrier in every list, this answer does not
+        rows_ = [r for r in rows_ if r.get("kind") != "carrier"]
     said = dock.spoken({"rows": rows_}, need, kind)
     # the row dock.spoken names: your own carrier where you are is no answer
     place = next((p for p in rows_ if not (p["here"] and p["own"])), None)
@@ -424,6 +426,31 @@ async def this_body(get, rows):
     return " ".join(out)
 
 
+async def whats_left(get, limits=None):
+    """What is left to do in the system you are in, judged as Now's suggested order and the leaving line judge it
+    (overlay.plan_items with the page's levels, `limits` as left_behind's), lost scans to redo first."""
+    d = await tools.here_now(get)
+    if d.get("error"):
+        return d["error"]
+    l = d.get("leaving") or {}
+    lim = tuple(limits or ())[:5]
+    body_min, bio_min, species_min, codex, footfall = lim + (0, 0, 0, True, False)[len(lim):]
+    items = overlay.plan_items(l, body_min, bio_min, codex, memo=None, species_min=species_min, footfall=footfall)
+    lost, bits = l.get("rescan") or {}, []
+    if lost.get("bodies"):
+        bits.append(f"redo {plural(len(lost['bodies']), 'lost scan')} in the FSS"
+                    + (f", worth {words_cr(lost['value'])}" if lost.get("value") else ""))
+    if l.get("honked") is False:
+        bits.append("honk the system")
+    if l.get("unscanned"):
+        bits.append(f"find {plural(l['unscanned'], 'more body', 'more bodies')} in the FSS")
+    for kind, lead in (("bio", "biology on "), ("map", "map ")):
+        names = [str(it["body"]) for it in items if it["kind"] == kind]
+        if names:
+            bits.append(lead + ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else ""))
+    return ("Still to do here: " + "; ".join(bits) + ".") if bits else "Nothing worth staying for here."
+
+
 LEFT_RADIUS = 100
 
 
@@ -480,7 +507,7 @@ def species_worth(b, species_min, codex=True, factor=1):
 
 async def fixed_answer(command, get, rows=10, text="", limits=None):
     """The words for a fixed command (hush and unhush are the caller's: they change state, the tools cannot).
-    `limits`: (body, bio, species) credits, codex, footfall: the server's thresholds for left_behind (State.bio_levels for
+    `limits`: (body, bio, species) credits, codex, footfall: the server's thresholds for left_behind and whats_left (State.bio_levels for
     the bio ones, codex_counts, bio_footfall)."""
     if command == "fsd_injection":
         return await fsd_injection(get, rows)
@@ -521,6 +548,8 @@ async def fixed_answer(command, get, rows=10, text="", limits=None):
         if u.get("error"):
             return u["error"]
         c, b = (u.get("cartographic") or {}).get("estimated_payout") or 0, (u.get("exobiology") or {}).get("estimated_value") or 0
+        if u.get("note") and not (u.get("total") or c or b):
+            return u["note"]
         if not (u.get("total") or c or b):
             return "Nothing unsold aboard."
         parts = [f"{words_cr(c)} cartographic" if c else "", f"{words_cr(b)} exobiology" if b else ""]
@@ -550,7 +579,8 @@ async def fixed_answer(command, get, rows=10, text="", limits=None):
             if n.get("within_ly") is not None:   # the note's own words are for the AI ("... within 37.5 ly")
                 return f"No known unvisited system within {ly(n['within_ly'])} light years."
             return n.get("note") or "No known unvisited system nearby."
-        return f"Nearest unvisited: {x['name']}, {ly(x.get('distance_ly'))} light years" + (", scoopable." if x.get("scoopable") else ".")
+        return f"Nearest unvisited: {x['name']}, {ly(x.get('distance_ly'))} light years" + (", scoopable." if x.get("scoopable") else ".") \
+            + (f" {n['note']}" if n.get("note") else "")
     if command == "nearest_scoop":
         n = await tools.call("nearest_scoopable", {}, get, rows)
         if n.get("error"):
@@ -560,6 +590,8 @@ async def fixed_answer(command, get, rows=10, text="", limits=None):
         # the star you are at scoops: said first (review 8: it was left out, and you were sent on elsewhere)
         cls = h.get("main_star") if h.get("main_star") and len(h["main_star"]) <= 2 else None
         here = f"The star here scoops{f', {a_or_an_letter(cls)} {cls} star' if cls else ''}. " if h else ""
+        if not x and n.get("incomplete"):
+            return f"{here}{n['note']}."
         if not x:
             r = n.get("radius_ly")
             within = f"within {round(r):,} light years" if isinstance(r, (int, float)) else "nearby"
@@ -568,20 +600,7 @@ async def fixed_answer(command, get, rows=10, text="", limits=None):
         reach = {True: ", within one jump", False: ", beyond one jump at your range"}.get(x.get("one_jump"), "")
         return f"{here}Nearest known scoopable star: {x['name']}{star}, {ly(x.get('distance_ly'))} light years{reach}.{note}"
     if command == "whats_left":
-        s = await tools.call("this_system", {}, get, rows)
-        if s.get("error"):
-            return s["error"]
-        t = s.get("to_do") or {}
-        bits = []
-        if t.get("honked") is False:
-            bits.append("honk the system")
-        if t.get("bodies_to_find"):
-            bits.append(f"find {t['bodies_to_find']} more bod{'y' if t['bodies_to_find'] == 1 else 'ies'} in the FSS")
-        if t.get("bio_to_sample"):
-            bits.append("biology on " + ", ".join(t["bio_to_sample"][:3]))
-        if t.get("worth_mapping"):
-            bits.append("map " + ", ".join(x["body"] for x in t["worth_mapping"][:3]))
-        return ("Still to do here: " + "; ".join(bits) + ".") if bits else "Nothing worth staying for here."
+        return await whats_left(get, limits)
     if command == "status_report":
         s = await tools.call("current_status", {}, get, rows)
         if s.get("error"):

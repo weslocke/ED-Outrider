@@ -2,6 +2,30 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 5: the voice and the spoken answers
+- **Why:** thirty bugs from the same review.
+  - **How words are said:** a system code's A was read "uh" ("Byoomao uh uh ay"); a carrier's callsign K7B-T3M was "K7
+    billion-T3 million"; "1 bodies"; a small moon's gravity "0 g".
+  - **Your files:** a typo in `data/pronounce.json` or `data/speech_banned.json` dropped every word or ban without a word,
+    and the next save wrote over the file. One made in speech.json while Outrider runs cleared the banner.
+  - **"What's left here"** left out lost scans to redo, and judged biology and mapping by other rules than the page. It
+    and "this body" waited for Spansh for up to a minute.
+  - **"Nearest ...":** "none within 25 light years" was said while the list was still loading; Nearby locked on your own
+    system counted as elsewhere; "station or carrier" looked at stations only; "nearest station" named your own carrier.
+  - "Unsold" said "nothing" before the first estimate. "Unhush" with no hush running was not answered aloud. The
+    `body_detail` tool gave an empty record for a full name with a system id.
+  - **Alerts:** the jumponium line sent with the FSD charge was always cut off. A jump that left the tank low at a star you
+    cannot scoop gave two fuel alerts. A commander's first codex entry was never announced. A mining recap named no price
+    on a second trip to the same system. A long chatter dialogue lost its last line. "The map stayed open" was said for any
+    panel. "Back in contact" was sent while Piper was still loading, so it was never heard.
+  - **Settings:** speaker boxes showed person #0 for a voice with another one kept; a crew member's ▶ and "Audition: by
+    crew" said danger lines it never says; "Audition: crew lines" ran at the voice lab's speed. A leftover "Play on this
+    PC" on a server away from the game PC hid the "allow audio" pill.
+- **The change:** `tts.code_letters` runs after `pronounce.apply`. `ask.whats_left` uses `overlay.plan_items` with the page's
+  levels. The tools send `quick=1` to `/api/body` and `/api/system`, which wait for Spansh `QUICK_WAIT_S` at most.
+  `Table.error()` and `SpeechLines.bans_error` say what is wrong with a file, and nothing is written over it.
+- **Tests:** test_review15 (Voice), page_unit, page_smoke.
+
 ## 2026-12-23 · Whole-codebase review, batch 4: the overlay, keys, auto-target, Windows, the launchers
 - **Why:** fourteen bugs from the same review.
   - On a second monitor with a scaled desktop, the overlay's panels were drawn on the first one. Without `xwininfo`, a

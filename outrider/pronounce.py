@@ -36,23 +36,36 @@ def valid(word, say):
         and bool(RESPELLING.match(say.strip()) or RAW.match(say.strip()))
 
 
-def read(path):
-    """{word: say} from one file ({"words": {...}}), bad entries left out; {} when it is missing or unreadable."""
+def load(path):
+    """(the file's "words" as written, None), or ({}, why) when it is there but cannot be read as such a file."""
     try:
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    words = doc.get("words") if isinstance(doc, dict) else None
-    return {w.strip(): s.strip() for w, s in (words or {}).items() if valid(w, s)} if isinstance(words, dict) else {}
+    except FileNotFoundError:
+        return {}, None
+    except (OSError, ValueError) as e:
+        return {}, f"{os.path.basename(path)} could not be read ({e})"
+    words = doc.get("words", {}) if isinstance(doc, dict) else None
+    return (words, None) if isinstance(words, dict) else ({}, f'{os.path.basename(path)} is not a {{"words": {{...}}}} file')
+
+
+def usable(words):
+    return {w.strip(): s.strip() for w, s in words.items() if valid(w, s)}
+
+
+def read(path):
+    """{word: say} from one file ({"words": {...}}), bad entries left out; {} when it is missing or unreadable."""
+    return usable(load(path)[0])
 
 
 class Table:
-    """The shipped words with yours on top, read again when either file changes. entries(): [{word, say, source}]."""
+    """The shipped words with yours on top, read again when either file changes. entries(): [{word, say, source}]. A
+    hand edit that broke your file is said (error()), its last good words stay in use, and save() leaves it alone."""
 
     def __init__(self, shipped=SHIPPED, own=OWN):
         self.shipped, self.own = shipped, own
         self._stamp, self._words, self._pattern, self._lock = None, {}, None, threading.Lock()
+        self._mine, self._error = {}, None   # your words as last read well, and what is wrong with the file now
 
     def _mtime(self, p):
         try:
@@ -66,7 +79,10 @@ class Table:
         with self._lock:
             if stamp != self._stamp:
                 merged = {w.lower(): s for w, s in read(self.shipped).items()}
-                merged.update({w.lower(): s for w, s in read(self.own).items()})
+                own, self._error = load(self.own)
+                if not self._error:
+                    self._mine = usable(own)
+                merged.update({w.lower(): s for w, s in self._mine.items()})
                 self._stamp, self._words = stamp, merged
                 self._pattern = re.compile(r"(?<![\w'’-])(" + "|".join(re.escape(w) for w in sorted(merged, key=len, reverse=True))
                                            + r")(?![\w'’-])([,.;:!?](?=\s|$))?", re.IGNORECASE) if merged else None
@@ -81,8 +97,14 @@ class Table:
         self.words()
         return self._pattern
 
+    def error(self):
+        """What is wrong with your file now, or None."""
+        self.words()
+        return self._error
+
     def entries(self):
-        shipped, own = read(self.shipped), read(self.own)
+        self.words()
+        shipped, own = read(self.shipped), self._mine
         out = {w.lower(): {"word": w, "say": s, "source": "shipped"} for w, s in shipped.items()}
         for w, s in own.items():
             out[w.lower()] = {"word": w, "say": s, "source": "yours", "shipped": shipped.get(w) or next(
@@ -91,14 +113,17 @@ class Table:
 
     def save(self, word, say):
         """Your file with `word` said as `say` (None: yours removed, the shipped one, if any, applies again). False for
-        an entry that cannot be used. Written to a temporary file moved into place."""
+        an entry that cannot be used; ValueError for a file that cannot be read, which is left as it is (it was written
+        over with the one word, the others lost). Written to a temporary file moved into place."""
         word = (word or "").strip() if isinstance(word, str) else ""
         if say is not None and not valid(word, say):
             return False
         if not WORD.match(word):
             return False
-        mine = read(self.own)
-        for k in [k for k in mine if k.lower() == word.lower()]:
+        mine, bad = load(self.own)   # as written: an entry that cannot be used stays in the file
+        if bad:
+            raise ValueError(f"{bad}: correct it first, or move it away")
+        for k in [k for k in mine if k.strip().lower() == word.lower()]:
             del mine[k]
         if say is not None:
             mine[word] = say.strip()
@@ -118,6 +143,7 @@ class Table:
             except OSError:
                 pass
             raise
+        self._mine = usable(mine)   # the last good words, should the file be broken before it is read again
         return True
 
 

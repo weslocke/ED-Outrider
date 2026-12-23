@@ -3464,6 +3464,15 @@ const releasePayloads = async () => {
     got.underOn = run(`lastUnderJumps = false; data.fuel = ${fuel(60, 3)}`);
     got.underOnce = run(`data.fuel = ${fuel(60, 3)}`);
     got.underArrival = run(`lastUnderJumps = true; data.position = Object.assign({}, data.position, {id64: 5008, id: "5008"}); data.here_star = "DA"; data.fuel = ${fuel(45, 3)}`);
+    // crossing it by that very jump: the arrival line only, not "Fuel low" after it (review 2026-12-23 #112)
+    got.underBoth = run(`lastUnderJumps = false; lastLowFlag = false; data.position = Object.assign({}, data.position, {id64: 5009, id: "5009"});
+      data.here_star = "DA"; data.fuel = ${fuel(45, 3)}`).map(c => c[1]);
+    // a commander's first codex entry of all is announced (#115); another commander's old one is not
+    const codex = ts => { const n = []; w.alertOut = kind => (n.push(kind), true);
+      w.eval(`window.__cr = data.codex_recent; lastCodexTs = undefined; data.codex_recent = [{ts: "${ts}", name: "Class K Star"}]; onData(); data.codex_recent = __cr; lastCodexTs = (__cr || [])[0] && __cr[0].ts`);
+      return n.includes("codex"); };
+    got.codexFirst = [codex(new Date().toISOString()), codex("2020-01-01T00:00:00Z")];
+    if (JSON.stringify([got.underBoth, got.codexFirst]) !== JSON.stringify([["fuel_star"], [true, false]])) bad.push("underBoth", "codexFirst");
     w.localStorage.removeItem("fuelJumps");
     w.alertOut = realAlert;
     // the fuel tile (the local scoopable share, amber under two gaps; the in-system star when low) and the target's cost

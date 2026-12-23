@@ -431,6 +431,56 @@ later.push(["Hold full: the price answer is not said once you have left the ring
   ev(`alertOut = __ao; data = __d; MW.start = null`);
   assert.deepStrictEqual([gone, still], [0, 1]);
 }]);
+// ---- review 2026-12-23, batch 5: the voice ----
+t("A callsign is no amount (#79); one body is singular (#139); a moon's faint gravity is not 0 (#80)", () => {
+  eq(`["Docked at K7B-T3M.", "X9Z-42M", "42M-ABC", "2.3M, 45k and 12.6B"].map(spokenText)`,
+     ["Docked at K7B-T3M.", "X9Z-42M", "42M-ABC", "2.3 million, 45 thousand and 12.6 billion"]);
+  eq(`["FSS complete. 1 bodies. Nothing.", "All 1 bodies are in.", "Of all 1 bodies, none.", "11 bodies."].map(oneBody)`,
+     ["FSS complete. 1 body. Nothing.", "The one body is in.", "Of the one body, none.", "11 bodies."]);
+  eq(`[0.04, 0.34].map(g => destSpoken({name: "A 3 a", type: "Planet", gravity: g, genera: []}, {it: null, v: null}))`, ["A 3 a: under 0.1 g", "A 3 a: 0.3 g"]);
+});
+t("The jumponium line sent with the FSD charge is kept (#81); a dialogue's later lines may wait longer (#119)", () => {
+  eq(`(() => { const n = 1e6, j = (at, kind = "jumponium") => ({prio: 3, kind, at});
+    return speechForJump([j(n - 10), j(n - 5000), j(n - 10, "find")], n).length; })()`, 1);
+  eq(`(() => { const it = maxAge => ({notBefore: 0, sys: null, maxAge}); return speechExpire([it(null), it(90000)], 30000, null).map(x => x.maxAge); })()`, [90000]);
+});
+t("A honk that gave up says what it waited for (#111)", () => {
+  eq(`["the galaxy map is open", "the game is not live", "the comms panel is open", "still in the jump"].map(w => honkSkipped("gave up waiting: " + w))`,
+     ["Honk skipped. The map stayed open.", "Honk skipped.", "Honk skipped. A panel stayed open.", "Honk skipped."]);
+});
+t("Play on this PC does not count off the game PC (#82)", () => {
+  eq(`(() => { const d = data, was = store.get("speakOnServer", false); try { store.set("speakOnServer", true); data = {game_pc: false}; const off = serverPlay();
+    data = {game_pc: true}; return [off, serverPlay()]; } finally { data = d; store.set("speakOnServer", was); } })()`, [false, true]);
+});
+t("Back in contact is said once Outrider really answers and Piper is loaded (#129)", () => {
+  eq(`(() => { const keep = [disconnected, disconnectedAt, lostSaid, sayConnection, data, render, speechOn, isSpeaker], said = [];
+    try { sayConnection = () => said.push(data.tts.engine); render = () => {}; speechOn = isSpeaker = true;
+      const slow = {available: true, engine: null, voices: ["v"], status: "loading v"};
+      disconnected = "x"; lostSaid = true; data = {tts: {available: true, engine: "piper"}};
+      setConnected(true, false); said.push(!!disconnected);                    // starting: connected, nothing said
+      data = {tts: slow}; setConnected(true);   // its voice is still loading
+      said.push(lostSaid); data = {tts: {available: true, engine: "piper"}}; setConnected(true); setConnected(true);
+      // no voice on its way (none installed, one that would not load), or not spoken here: said at once
+      for (const [tts, on] of [[{...slow, voices: []}, true], [{...slow, status: "could not load v: x (browser speech is used)"}, true], [slow, false]]) {
+        lostSaid = true; speechOn = on; data = {tts}; setConnected(true); said.push(lostSaid); }
+      return said; } finally { [disconnected, disconnectedAt, lostSaid, sayConnection, data, render, speechOn, isSpeaker] = keep; } })()`, [false, true, "piper", null, false, null, false, null, false]);
+});
+t("The crew's samples: no danger line for a member that never says one, down to business where alerts are (#121)", () => {
+  eq(`(() => { const keep = [data, speechLib], prof = store.get("speechDangerBusiness", null);
+    try { store.set("speechDangerBusiness", true);
+      speechLib = {styles: {business: "B", pirate: "P"}, crew_roles: speechLib.crew_roles, lines: {fuel_low: {business: ["Fuel."], pirate: ["Arr."]}, find_bio: {pirate: ["Life."]}}};
+      const role = "science", d = (danger, rows) => ({crew: {on: true, danger, rows, members: {science: {personality: "pirate"}}}});
+      const texts = () => { const s = new Set(); for (let i = 0; i < 60; i++) { const x = crewSample(role); s.add(x && x.ln.text); } return [...s].sort(); };
+      data = d(true, {fuel: role, find: role}); const on = texts(); data = d(false, {fuel: role, find: role}); return [on.includes("Fuel."), texts().includes("Arr.")];
+    } finally { [data, speechLib] = keep; store.set("speechDangerBusiness", prof); } })()`, [false, false]);
+});
+later.push(["A speaker select shows the voice's kept speaker once its list is here (#117)", async () => {
+  ev(`window.__sp = speakersOf; speakersOf = async v => { await 0; speakerPicked[v] = 30; return [{id: 0, name: "0"}, {id: 30, name: "30"}]; }; window.__sel = document.createElement("select")`);
+  await ev(`fillSpeakers(__sel, "zz", () => speakerPicked.zz ?? 0)`);
+  const got = ev(`__sel.value`);
+  ev(`speakersOf = __sp; delete speakerPicked.zz`);
+  assert.strictEqual(got, "30");
+}]);
 // round 10's batch 7: S21's mining recap, S22's wanted line and S4's wrong suit (plain words; alertOut stubbed)
 const B7_STUB = `window.__ao = alertOut; window.__said = []; window.__d = data; linePlain = true;
   alertOut = (kind, title, body, o) => (__said.push([kind, title, body, o.tag, typeof o.say === "function" ? o.say() : o.say]), true)`;
@@ -493,15 +543,19 @@ later.push(["S21: the recap's one best-price follow-up: docked, still in the sys
   const jumped = await run({how: "jump"}, 9);                                   // a jump: never, whatever the position says
   const left = await run({}, 10);                                                // the answer came after you left
   const off = await run({}, 9, `async () => null`);                              // Spansh off or failing
-  ev(`holdSellSaid = "9"`);
+  ev(`holdSellSaid = "8|"`);
+  const before = await run({}, 9);                                               // it named one on an earlier visit elsewhere
+  assert.strictEqual(before.length, 2);
+  ev(`holdSellSaid = "9|"`);
   const sold = await run({}, 9);                                                 // Hold full named a place here
   ev(B7_UNSTUB);
   const recap = ["ring", "mining_recap", "4 B Ring: 86 tons in an hour and ten, 74 an hour, 3 motherlodes."];
   assert.deepStrictEqual(docked, [recap, ["ring", "mining_recap_sell", "Best price for Platinum within 100 light-years: Hub in Sys, 34 light-years, 182k credits a ton."]]);
   assert.deepStrictEqual([jumped, left, off, sold], [[recap], [recap], [recap], [recap]]);
 }]);
-t("S21: Hold full's place to sell is remembered for the system", () => {
-  assert.ok(/if \(best\) holdSellSaid = posId\(\)/.test(pageJs), "holdFullSell sets holdSellSaid");
+t("S21: Hold full's place to sell is remembered for the visit, not for good (#83)", () => {
+  eq(`(() => { const d = data; try { data = {position: {id64: 9, ts: "a"}}; const x = visitKey(); data = {position: {id64: 9, ts: "b"}}; return [x, visitKey()]; } finally { data = d; } })()`, ["9|a", "9|b"]);
+  assert.ok(/if \(best\) holdSellSaid = visitKey\(\)/.test(pageJs), "holdFullSell sets holdSellSaid");
 });
 later.push(["S22: wanted: the bounty as danger, the nearest Interstellar Factors in another system first; 'your offences' names it", async () => {
   ev(B7_STUB);

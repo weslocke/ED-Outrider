@@ -3612,7 +3612,8 @@ const piperSpeaks = t => !!(t && t.engine === "piper") && speechEngine() !== "br
 // the lines, but the PC running Outrider plays them and the alert sounds through its own player, so no click on
 // the page is needed. Whatever the server cannot play (no Piper voice, no player, another line playing, no
 // connection), this browser plays itself.
-const serverPlay = () => store.get("speakOnServer", false) === true;
+// (a tick from before Outrider moved off the game PC does not count: its box is hidden there)
+const serverPlay = () => store.get("speakOnServer", false) === true && !(data && data.game_pc === false);
 // ---- hush: the voice quiet for 10 or 30 minutes, or until the next jump (the ▾ beside 🗣, or the co-pilot button's
 // hold). The state is the server's (POST api/hush, back in the payload), so the button, a tablet and every window see
 // the same one, and the window that is speaking does the silencing. Danger lines (priority 0) and lines you ask for
@@ -3746,7 +3747,8 @@ const speechPrio = (kind, tag) => DANGER.has(tag) || kind === "hull" || kind ===
   : kind === "chatter" || kind === "chat" ? 4   // space chatter (#15) and other players' chat (#17): after everything else
   : ["find", "signals", "codex", "phenomena", "ggg", "rare_star", "surface_site", "signal_poi", "bodybrief", "supercharge", "jumponium", "ring"].includes(kind) ? 3 : 2;
 // the queue without what went stale by `now` with the ship at `pos`
-const speechExpire = (items, now, pos) => items.filter(it => now - it.notBefore <= SPEECH_MAX_AGE
+const speechMaxAge = it => it.maxAge || SPEECH_MAX_AGE;
+const speechExpire = (items, now, pos) => items.filter(it => now - it.notBefore <= speechMaxAge(it)
   && (it.sys == null || it.sys === pos) && (!it.still || it.still()));
 // the index of the next line: the most urgent, then the oldest
 const speechPick = items => items.reduce((b, it, i) => b < 0 || it.prio < items[b].prio || (it.prio === items[b].prio && it.at < items[b].at) ? i : b, -1);
@@ -3762,10 +3764,11 @@ const spokenNumber = m => String(Math.round(Number(m) * 10) / 10);
 // so a carrier id ("K7F-3XZ") and a hand-named system ("Jaques") are left alone. outrider.speech.spoken_text has the twin.
 const PROC_NAME = /\b([A-Z])([A-Z])-([A-Z]) ([a-h])(\d+)(?:-(\d+))?\b/g;
 const procSpoken = (_, a, b, c, mass, n, m) => `${a} ${b} ${c}, ${mass} ${n}${m ? " " + m : ""}`;
+// 2.3M, 45k, 12.6B said in words, never in a fleet carrier's callsign (K7B-T3M was "K7 billion-T3 million")
+const AMOUNT = /(?<![A-Za-z\d.])(?<![A-Z\d]{3}-)(\d+(?:\.\d+)?)([MkB])\b(?!-[A-Z\d]{3}\b)/g, AMOUNT_WORDS = {M: "million", k: "thousand", B: "billion"};
 const spokenText = t => String(t).replace(/<[^>]+>/g, "").replace(/[⚠📖🚢💰🧬🏁🗺👣⛽🌋🪨✦★☆]/gu, "")
   .replace(/(?<![\d.])\d+\.\d+(?![\d.])/g, spokenNumber)
-  .replace(/(\d+(?:\.\d+)?)M\b/g, "$1 million").replace(/(\d+(?:\.\d+)?)k\b/g, "$1 thousand")
-  .replace(/(\d+(?:\.\d+)?)B\b/g, "$1 billion").replace(/\bcr\b/g, "credits").replace(/\s·\s/g, ", ")
+  .replace(AMOUNT, (_, n, unit) => `${n} ${AMOUNT_WORDS[unit]}`).replace(/\bcr\b/g, "credits").replace(/\s·\s/g, ", ")
   .replace(PROC_NAME, procSpoken).replace(/\s+/g, " ").trim();
 // Piper's audio plays through the AudioContext, which the browser keeps suspended until you click the page.
 // Wait up to a second for it to resume; if it will not, the line goes to the browser's own voice instead
@@ -3783,7 +3786,7 @@ async function runningAudio() {
 // `log` is the transcript entry alertOut made for it (a line spoken some other way gets its own). `piperOnly`: said in
 // Piper or not at all, never the browser's own voice (the co-pilot channel's lines: the author's choice).
 function speak(text, {delay = 0, kind = "manual", tag = null, still = null, voice = null, speaker = null, pace = 1, log = null, piperOnly = false,
-                      role = null, crew = null, private: priv = false} = {}) {
+                      role = null, crew = null, private: priv = false, maxAge = null} = {}) {
   const words = spokenText(text);
   const entry = log || logSpeech({kind, tag});
   if (words) entry.words = words;
@@ -3795,7 +3798,7 @@ function speak(text, {delay = 0, kind = "manual", tag = null, still = null, voic
   const prevLast = tag ? speechLast[tag] : undefined;
   if (tag) speechLast[tag] = now;
   // priv (#17): another player's chat: never in the voice's cache or the log on the PC (api/say ...&private=1)
-  const item = {words, kind, tag, still, voice, speaker, pace, piperOnly, priv, role: voice ? role : null, prio: speechPrio(kind, tag), at: now, notBefore: now + delay, prevLast,
+  const item = {words, kind, tag, still, maxAge, voice, speaker, pace, piperOnly, priv, role: voice ? role : null, prio: speechPrio(kind, tag), at: now, notBefore: now + delay, prevLast,
                 sys: SPEECH_SYS_BOUND.has(kind) && data && data.position ? posId() : null, log: entry};
   const before = speechItems;
   speechItems = speechAdd(speechItems, item);
@@ -3807,12 +3810,15 @@ function speak(text, {delay = 0, kind = "manual", tag = null, still = null, voic
 // The FSD is charging for a jump: whatever was queued or playing is about where you are leaving, so it goes
 // and the charging line takes its place. Danger lines stay (a low tank or an unscoopable target matters most
 // now), and so does anything asked for in this window (the ▶ try button).
-const speechForJump = items => items.filter(it => it.prio === 0 || it.kind === "manual");
+// A jumponium line raised in the last second stays too: the server sends the one no FSS debrief got to say with the
+// charge itself, and the jump line waits for the tunnel.
+const keptForJump = (it, now) => it.prio === 0 || it.kind === "manual" || (it.kind === "jumponium" && now - it.at < 1000);
+const speechForJump = (items, now = Date.now()) => items.filter(it => keptForJump(it, now));
 function clearForJump() {
   const before = speechItems;
   speechItems = speechForJump(speechItems);
   dropFates(before, speechItems, "dropped: the FSD charged for a jump");
-  if (speechNow && speechNow.prio !== 0 && speechNow.kind !== "manual") { setFate(speechPlaying, "cut short: the FSD charged"); speechNow.stop(); }
+  if (speechNow && !keptForJump(speechNow, Date.now())) { setFate(speechPlaying, "cut short: the FSD charged"); speechNow.stop(); }
 }
 // why this window says nothing: speech off, this screen set never to speak (Settings), or another window speaks
 const hushReason = () => !speechOn ? "speech off"
@@ -3852,7 +3858,7 @@ async function speechWorker() {
       // speechExpire stays pure (the smoke test calls it): what it took out is told apart here
       const before = speechItems, now = Date.now(), pos = posId();
       speechItems = speechExpire(speechItems, now, pos);
-      dropFates(before, speechItems, it => now - it.notBefore > SPEECH_MAX_AGE ? `dropped: waited over ${SPEECH_MAX_AGE / 1000} s`
+      dropFates(before, speechItems, it => now - it.notBefore > speechMaxAge(it) ? `dropped: waited over ${speechMaxAge(it) / 1000} s`
         : it.sys != null && it.sys !== pos ? "dropped: you left the system" : "dropped: no longer true");
       const i = speechPick(speechItems); if (i < 0) break;
       const wait = speechItems[i].notBefore - Date.now();
@@ -3893,7 +3899,7 @@ function nextLine() {
   return it ? {text: it.words, voice: it.voice || null, speaker: it.speaker ?? null, speed: lineSpeed(it), role: it.role || null, private: !!it.priv} : null;
 }
 async function sayNow(item) {
-  const cur = speechNow = {prio: item.prio, kind: item.kind, stopped: false, halt: null, stop() { this.stopped = true; if (this.halt) this.halt(); }};
+  const cur = speechNow = {prio: item.prio, kind: item.kind, at: item.at, stopped: false, halt: null, stop() { this.stopped = true; if (this.halt) this.halt(); }};
   try {
     const browserPick = speechEngine() === "browser";   // never Piper, on the PC or here
     const onPc = !browserPick && serverPlay();
@@ -4150,8 +4156,12 @@ function line(key, vars = {}, plain = "") {
     store.set("speechHeard", recentLines);
   }
   lineStyle = style; lineKey = key; lineTemplate = pick;
-  return fillLine(pick, nameFor(all, style));
+  const said = fillLine(pick, nameFor(all, style));
+  return vars.count === 1 ? oneBody(said) : said;
 }
+// the lines count "{count} bodies": a system with one
+const oneBody = s => s.replace(/\b(a)ll 1 bodies\b/gi, (_, a) => a === "A" ? "The one body" : "the one body").replace(/\b1 bodies\b/g, "1 body")
+  .replace(/\b(one|1) body (are|match|fit|carry)\b/g, (_, n, v) => `${n} body ${{are: "is", match: "matches", fit: "fits", carry: "carries"}[v]}`);
 // The personality of the line line() picked last, and the voice it asks for: a style in speech.json may be
 // {label, voice, speed, speaker}, a Piper voice of its own (only if installed; it wins over the dialog's voice), one
 // person of a several-person voice (its own, else the main voice's) and a pace multiplying yours. A pick in Settings →
@@ -4576,7 +4586,7 @@ async function holdFullSell(m, ask = null) {
   }
   alertOut("limpets", best ? `Sell ${name}: ${best.station}, ${best.system}` : `Unload ${name}: your carrier`, shown.join(" · "),
            {tag: "hold_full_sell", say: said.join(" ")});
-  if (best) holdSellSaid = posId();   // S21: the recap's follow-up does not say a price again in this system
+  if (best) holdSellSaid = visitKey();   // S21: the recap's follow-up does not say a price again in this system
 }
 // ---- round 10's S21: a mining recap as you leave the system or dock (the server's mining_recap moment: the ring's
 // stints since you arrived, MINING_RECAP_MIN_T tons at least), under the ring row, in plain words: "4 B Ring: 86 tons in
@@ -4585,7 +4595,8 @@ async function holdFullSell(m, ask = null) {
 // slow (RECAP_SELL_WAIT_MS) or off, or once you have left the system. The card (never the voice) adds the best untouched
 // rock prospected (the moment's `best` [id, name, %], plan 2026-11-06 part 3): "best rock: Platinum 38 %" ----
 const RECAP_SELL_WAIT_MS = 15000;
-let holdSellSaid = null;   // the system (posId) the hold-full line last named a place to sell in
+let holdSellSaid = null;   // the visit (visitKey) the hold-full line last named a place to sell in
+const visitKey = () => data && data.position ? `${posId()}|${data.position.ts || ""}` : null;   // this stay in this system
 // "45 minutes", "an hour", "an hour and ten", "2 hours and five", "an hour and 35"
 function recapDuration(secs) {
   const mins = Math.max(1, Math.round((secs || 0) / 60));
@@ -4605,7 +4616,7 @@ function miningRecapText(m) {
 async function miningRecapOut(m, ask = null) {
   const t = miningRecapText(m);
   alertOut("ring", t.title, t.body, {tag: "mining_recap", say: t.say});
-  if (m.how !== "dock" || !Array.isArray(m.top) || (holdSellSaid != null && String(holdSellSaid) === m.system)) return;
+  if (m.how !== "dock" || !Array.isArray(m.top) || (holdSellSaid != null && holdSellSaid === visitKey())) return;
   const [id, name, tons] = m.top;
   ask = ask || ((within, sort, carriers) => holdSellAsk(id, tons, within, sort, carriers));
   const rows = await Promise.race([ask(100, "price", false), new Promise(r => setTimeout(() => r(null), RECAP_SELL_WAIT_MS))]);
@@ -4978,6 +4989,11 @@ function sayPhenomenaReported(m) {
   alertOut("phenomena", `🌀 Reported here: ${what}`, [m.system_name, more.trim()].filter(Boolean).join(" · "),
            {say: () => line("phenomena_reported", {what}, `I have reports of ${what} in this system.`) + more});
 }
+// a honk never pressed ("gave up waiting: the galaxy map is open"): what it waited for, in the server's words
+const honkSkipped = why => /combat mode/.test(why) ? "Honk skipped. The HUD stayed in combat mode."
+  : honkGroup(why) ? `Honk skipped. Fire group ${honkGroup(why)} stayed selected.`
+  : /galaxy map|system map|orrery/.test(why) ? "Honk skipped. The map stayed open."
+  : /panel|FSS|codex|scanner|services/.test(why) ? "Honk skipped. A panel stayed open." : "Honk skipped.";
 function sayJumponium(j) {
   const material = (j.name || j.material || "").toLowerCase(), pct = `${j.pct} percent`;
   if (jumponiumOn()) toast(`⛽ ${j.body}: ${material} ${j.pct}%`);
@@ -5061,7 +5077,7 @@ function destSpoken(b, {it, v}) {
   const f = bioFactor(b), n = b.bio || (b.genera || []).length;
   const upTo = it && it.kind === "bio" && it.value ? it.value : b.bio_options ? b.bio_options.high * f
     : (b.bio_guess || []).slice(0, n).reduce((a, x) => a + (x.value || 0) * f, 0);
-  const bits = [b.type === "Planet" && b.gravity != null && `${b.gravity.toFixed(1)} g`,
+  const bits = [b.type === "Planet" && b.gravity != null && (b.gravity < 0.05 ? "under 0.1 g" : `${b.gravity.toFixed(1)} g`),
     b.atmosphere && b.atmosphere !== "None" && String(b.atmosphere).toLowerCase(),
     n && `${n} bio signal${n === 1 ? "" : "s"}${upTo ? `, up to ${credits(upTo)}` : ""}`,
     it && it.kind === "map" && mapValueSaid(it.u || {increment: it.value}),
@@ -13031,11 +13047,13 @@ function onData() {
   }
   // arrival: low fuel at a star you cannot scoop (the target-time warning only covers plotted jumps)
   const pos = data.position, f0 = data.fuel;
+  let fuelSaid = false;   // said for this arrival: "fuel low" and "under N jumps" would say it again in the same breath
   if (pos && sysId(pos) !== lastPosId) {
     const hs = data.here_star;
     if (lastPosId !== undefined && f0 && f0.live && f0.pct != null && (f0.pct < 30 || fuelUnderJumps(f0)) && hs && !/^[OBAFGKM](_|$)/.test(hs)) {
       // another star here that scoops, when one is known already (Spansh, the honk): shown, and said; its absence
       // is shown on the tile but never said (most of the time it only means nothing is scanned yet)
+      fuelSaid = true;
       const jn = f0.pct >= 30 ? ` (${fuelJumps(f0)} ${jumpsWord(fuelJumps(f0))})` : "", other = hereScoopText(f0, true);
       alertOut("fuel", `Fuel ${f0.pct}%${jn} at a ${hs} star you cannot scoop`, other || scoopHint(),
                {tag: "fuel_star", say: () => line("fuel_star", {pct: f0.pct, star: spokenStar(hs)}, `Fuel ${f0.pct} percent, and this star cannot be scooped.`) + (other ? " " + other : "")});
@@ -13049,10 +13067,10 @@ function onData() {
   // boarding again would re-announce it, so those payloads keep the last reading
   if (!(f0 && f0.live && f0.in_ship === false)) {
     const low = !!(f0 && f0.low_flag);
-    if (low && !lastLowFlag) alertOut("fuel", "Fuel low", scoopHint(), {tag: "fuel_low", say: () => line("fuel_low", {pct: f0 && f0.pct}, "Fuel low.")});
+    if (low && !lastLowFlag && !fuelSaid) alertOut("fuel", "Fuel low", scoopHint(), {tag: "fuel_low", say: () => line("fuel_low", {pct: f0 && f0.pct}, "Fuel low.")});
     // "under N jumps" (off unless set in Settings): once on crossing it, like the game's own warning
     const under = !!(f0 && f0.live && fuelUnderJumps(f0));
-    if (under && !lastUnderJumps && !(low && !lastLowFlag)) {
+    if (under && !lastUnderJumps && !fuelSaid && !(low && !lastLowFlag)) {
       const jn = fuelJumps(f0);
       alertOut("fuel", `Fuel: ${jn} jump${jn === 1 ? "" : "s"} left`, scoopHint(), {tag: "fuel_low", say: () => line("fuel_low", {pct: f0.pct}, `Fuel low: ${jn} ${jumpsWord(jn)} left.`)});
     }
@@ -13127,10 +13145,7 @@ function onData() {
         const n = m.bodies, count = m.all_found ? "all bodies found" : n != null ? `${n} bod${n === 1 ? "y" : "ies"}` : "";
         // a honk that worked also gave the arrival briefing, which says the body count: one summary, not two
         alertOut("honk", m.ok ? `Honked ${m.system}${count ? " · " + count : ""}` : `Auto honk failed in ${m.system}`, m.why || "",
-                 {quiet: !!(m.ok && m.brief && alertSpeak.brief), say: !m.ok ? (/gave up/.test(m.why || "") ? (/still in the jump/.test(m.why) ? "Honk skipped."   // never pressed: "gave up waiting: the galaxy map is open"
-                                  : /combat mode/.test(m.why) ? "Honk skipped. The HUD stayed in combat mode."
-                                  : honkGroup(m.why) ? `Honk skipped. Fire group ${honkGroup(m.why)} stayed selected.`
-                                  : "Honk skipped. The map stayed open.")
+                 {quiet: !!(m.ok && m.brief && alertSpeak.brief), say: !m.ok ? (/gave up/.test(m.why || "") ? honkSkipped(m.why)
                                 : /map|FSS|panel|orrery|codex|scanner is open|services/.test(m.why || "") ? "Honk failed. A map or panel was open."
                                 : /combat mode/.test(m.why || "") ? "Honk failed. The HUD went into combat mode."
                                 : honkGroup(m.why) ? `Honk failed. Is the discovery scanner on primary fire in fire group ${honkGroup(m.why)}?`
@@ -13516,7 +13531,7 @@ function onData() {
   }
   const k = (data.codex_recent || [])[0];
   if (k && k.ts !== lastCodexTs) {
-    if (lastCodexTs) {
+    if (lastCodexTs || Date.now() - Date.parse(k.ts) < 3600e3) {   // a commander's first entry of all too (not another commander's old one)
       const what = codexWhat(k.voucher, false), said = codexWhat(k.voucher, true);
       alertOut("codex", `📖 ${k.name}`, what, {say: () => line("codex", {entry: k.name, what: said}, `Codex: ${k.name}, ${said}.`)});
       toast(`📖 ${k.name} — ${what}`);
@@ -13859,7 +13874,7 @@ function drawSpeechStyles() {
     (err ? `<span class="noscoop">${esc(err)}</span><br>` : "") +
     (!styles.length ? "No lines file, so alerts use plain wording." :
      !on.some(k => speechLib.styles[k]) ? "No personality ticked, so alerts use plain wording. " : "") +
-    (styles.length ? `A line is picked at random from ${speechShift() ? "the personality on shift (drawn from those ticked at each arrival)" : "every personality ticked"}. The lines live in ${esc((data && data.speech && data.speech.file) || "speech.json")} next to the script: edit it to change or add lines (or whole personalities) and the page picks the changes up on its own. Notifications keep the plain wording.` : "");
+    (styles.length ? `A line is picked at random from ${speechShift() ? "the personality on shift (drawn from those ticked at each arrival)" : "every personality ticked"}. The lines live in ${esc((data && data.speech && data.speech.path) || "resources/speech.json")}: edit it to change or add lines and the page picks the changes up on its own; a personality of your own goes in ${esc((data && data.speech && data.speech.folder) || "data/personalities")}/, which an update never touches. Notifications keep the plain wording.` : "");
 }
 document.getElementById("speechProfanity").onchange = e => { store.set("speechProfanity", e.target.checked); drawSpeechStyles(); };
 document.getElementById("speechProfanityPct").onchange = e => {
@@ -14124,7 +14139,8 @@ async function fillSpeakers(sel, voice, current) {
     // 2026-10-30: the select stayed empty until the voice changed)
     if (list.length) sel.dataset.voice = voice; else delete sel.dataset.voice;
   }
-  if (document.activeElement !== sel) sel.value = String(current ?? 0);
+  // a function: worked out once the list is here, which also brings the voice's kept speaker (speakerPicked)
+  if (document.activeElement !== sel) sel.value = String((typeof current === "function" ? current() : current) ?? 0);
   return list;
 }
 document.getElementById("ttsSpk").onchange = e => {
@@ -14140,7 +14156,7 @@ function drawStyleVoices(force = false) {
   const t = data && data.tts, styles = Object.entries(speechLib.styles || {}), picks = (data && data.style_picks) || {};
   row.hidden = !(t && t.available) || !styles.length;
   if (row.hidden) return;
-  const key = JSON.stringify([styles, picks, t.voices, t.voice]);
+  const key = JSON.stringify([styles, picks, t.voices, t.voice, t.speaker]);
   if (!force && (key === styleVoicesDrawn || (tb.contains(document.activeElement) && document.activeElement.tagName === "SELECT"))) return;
   styleVoicesDrawn = key;
   const voices = t.voices || [];
@@ -14158,7 +14174,7 @@ function drawStyleVoices(force = false) {
   for (const tr of tb.querySelectorAll("tr[data-svstyle]")) {   // a several-person voice picked: which of its people
     const p = picks[tr.dataset.svstyle], sel = tr.querySelector("[data-svspk]");
     if (!p) continue;
-    const cur = p.speaker ?? (p.voice === t.voice ? t.speaker : speakerPicked[p.voice]) ?? 0;
+    const cur = () => p.speaker ?? (p.voice === t.voice ? t.speaker : speakerPicked[p.voice]) ?? 0;
     fillSpeakers(sel, p.voice, cur).then(list => { sel.hidden = list.length < 2; });
   }
 }
@@ -14366,10 +14382,13 @@ function chatPick(key, m, vars) {
   return words ? {key, words, style: lineStyle, template: lineTemplate, m} : null;
 }
 // `kind` "manual" for ▶ Try chatter: heard in any window and through a hush, as the other ▶ buttons
-function chatSpeak(p, still, kind = "chatter") {
+// `later`: a dialogue's answer or reaction, queued behind the line before it: its wait is that line's length, so the 20 s
+// limit does not count for it (an alert since still drops it)
+const CHAT_LATER_AGE = 90000;
+function chatSpeak(p, still, kind = "chatter", later = false) {
   const entry = logSpeech({kind, tag: p.key, words: p.words});
   entry.style = p.style; entry.key = p.key; entry.template = p.template;
-  speak(p.words, {kind, tag: p.key, still, log: entry, ...crewVoice(p.m, p.style)});
+  speak(p.words, {kind, tag: p.key, still, log: entry, maxAge: later ? CHAT_LATER_AGE : null, ...crewVoice(p.m, p.style)});
   addCaption(p.words, p.m ? chatWho(p.m) : null);
 }
 // say something now: a dialogue (with two stations that may talk, info.dialogue of the time; `force`: half) or a
@@ -14389,9 +14408,9 @@ function chatterNow({force = false} = {}) {
       const ask = chatPick(`chat_${topic}_ask`, a, chatVars(c, {to: chatTo(b)}));
       const answer = ask && chatPick(`chat_${topic}_answer`, b, chatVars(c, {to: chatTo(a)}));
       if (ask && answer) {
-        chatSpeak(ask, alive, kind); chatSpeak(answer, alive, kind);
+        chatSpeak(ask, alive, kind); chatSpeak(answer, alive, kind, true);
         const react = Math.random() < info.third && chatPick("chatter_react", a, chatVars(c, {to: chatTo(b)}));
-        if (react) chatSpeak(react, alive, kind);
+        if (react) chatSpeak(react, alive, kind, true);
         return true;
       }
     }
@@ -14653,7 +14672,7 @@ function drawCrew(force = false) {
     const xo = tr.dataset.crole === "xo", m = (c.members && c.members[tr.dataset.crole]) || {};
     const v = xo ? t.voice : m.voice, sel = tr.querySelector("[data-cspk]"), dash = tr.querySelector("[data-cnospk]");
     if (!v || (xo && !(t.speakers > 1))) continue;
-    fillSpeakers(sel, v, xo ? t.speaker : m.speaker ?? speakerPicked[v] ?? 0).then(list => { sel.hidden = list.length < 2; dash.hidden = !sel.hidden; });
+    fillSpeakers(sel, v, () => xo ? t.speaker : m.speaker ?? (v === t.voice ? t.speaker : speakerPicked[v]) ?? 0).then(list => { sel.hidden = list.length < 2; dash.hidden = !sel.hidden; });
   }
 }
 // Settings > Alerts' Crew column: who says each row (a select), and a danger row's "spoken by Tactical" while that
@@ -14701,12 +14720,15 @@ async function crewPost(body) {
 // the personality's as heard), the XO standing in for one who cannot speak. {ln, voice, fill}, or null with no line.
 function crewSample(role) {
   const c = data && data.crew, m = (c && c.members && c.members[role]) || {}, lib = speechLib.styles || {};
-  const keys = [...(role === "tactical" && crewDangerOn() ? [...DANGER] : []), ...crewRowsOf(role).flatMap(r => ROW_KEYS[r] || []),
+  const danger = crewDangerOn();   // then Tactical says every danger line, and no other member any
+  const keys = [...(role === "tactical" && danger ? [...DANGER] : []), ...crewRowsOf(role).flatMap(r => ROW_KEYS[r] || []).filter(k => !danger || !DANGER.has(k)),
     ...(role === "xo" ? ["speech_on"] : [])];
   const fill = crewFill(m) || (m.personality && !(m.personality in lib) ? `personality ${m.personality} is not in the lines file` : null);
   const ticked = speechStyles().filter(st => st in lib);
   const styles = !fill && m.personality ? [m.personality] : ticked.length ? ticked : Object.keys(lib);
-  const lns = keys.flatMap(k => styles.map(st => labLine(k, st))).filter(Boolean);
+  // a danger line down to business where the alerts say it so (line())
+  const plain = k => DANGER.has(k) && speechDangerBusiness() ? labLine(k, "business") : null;
+  const lns = keys.flatMap(k => { const b = plain(k); return b ? [b] : styles.map(st => labLine(k, st)); }).filter(Boolean);
   if (!lns.length) return null;
   const ln = lns[Math.floor(Math.random() * lns.length)], sv = styleVoice(ln.style);
   const voice = !fill && role !== "xo" && m.voice ? {voice: m.voice, speaker: spkNum(m.speaker), pace: sv.pace} : heardVoice(ln.style);
@@ -14741,7 +14763,8 @@ async function crewAudition(out) {
 // Audition: crew lines (crew batch 3): one line naming another crew member for each alert that has them, in each
 // personality (or the one picked in the lab), with the names Settings gives and made-up ones (crew_roles' sample) for
 // a member without, so the author hears how they sound; through the voice lab's player, as Audition does
-async function crewLinesAudition(out, chosen = null) {
+// `pick` {voice, speaker, speed}: what a personality with no voice of its own is heard in (null: the lab's controls)
+async function crewLinesAudition(out, chosen = null, pick = null) {
   if (!Object.keys(speechLib.lines || {}).length) await loadSpeechLib();
   labStop();
   const names = Object.fromEntries(crewRoles().map(r => [r.id, crewName(r.id) || r.sample]));
@@ -14754,7 +14777,7 @@ async function crewLinesAudition(out, chosen = null) {
     out(`${k} · ${labStyleName(st)}: “${spokenText(ln.text)}”`, false);
     // the browser's voice at the personality's pace too, as its alerts (review round 9)
     const pace = speechEngine() === "browser" ? (styleVoice(ln.style.replace(/_profane$/, "")).pace || 1) : 1;
-    if (!(await (speechEngine() === "browser" ? browserSay(ln.text, speechSpeed() * pace) : labPlayLine(ln)))) return;   // stopped (or failed): the audition ends
+    if (!(await (speechEngine() === "browser" ? browserSay(ln.text, speechSpeed() * pace) : labPlayLine(ln, pick || undefined)))) return;   // stopped (or failed): the audition ends
     const token = labToken;
     await new Promise(res => setTimeout(res, 1500));
     if (token !== labToken) return;
@@ -14765,7 +14788,8 @@ const crewOut = (t, bad) => { const m = document.getElementById("crewMsg"); m.te
 document.getElementById("crewOn").onchange = e => crewPost({on: e.target.checked});
 document.getElementById("crewDanger").onchange = e => crewPost({danger: e.target.checked});
 document.getElementById("crewAudition").onclick = () => crewAudition(crewOut);
-document.getElementById("crewLinesAudition").onclick = () => crewLinesAudition(crewOut);
+document.getElementById("crewLinesAudition").onclick = () =>
+  crewLinesAudition(crewOut, null, {voice: null, speaker: null, speed: speechSpeed()});   // the main voice, at your Speed
 crewUi = true;
 {
   const tb = document.querySelector("#crewTable tbody");
@@ -14778,7 +14802,6 @@ crewUi = true;
     else if (e.target.matches("[data-cchat]")) chatPost({role, takes_part: e.target.checked});
     else if (e.target.matches("[data-cspk]")) {
       const spk = Number(e.target.value);
-      if (!xo) speakerPicked[m.voice] = spk;
       crewPost(xo ? {role, speaker: spk} : {role, voice: m.voice, speaker: spk});
     }
   });
@@ -14965,8 +14988,8 @@ function labLine(key, style, opts = {}) {
 // play a line: as its personality is heard (S40) when it has a voice or speaker of its own (picked in Personality voices,
 // else speech.json's; an uninstalled voice is the main voice, as in the alerts), else in the voice part's voice and
 // speaker; its pace either way. The Audition goes through here, so each personality is heard in its own.
-async function labPlayLine(ln) {
-  const pick = labPick(), base = ln.style.replace(/_profane$/, ""), sv = styleVoice(base);
+async function labPlayLine(ln, pick = labPick()) {
+  const base = ln.style.replace(/_profane$/, ""), sv = styleVoice(base);
   const hv = sv.voice || sv.speaker != null ? heardVoice(base) : null;
   labLast = {key: ln.key, template: ln.template};
   labEl("labCut").disabled = false;
@@ -15151,7 +15174,7 @@ labEl("labSave").onclick = async () => {
 // ---- How is it said (a review suggestion the author picked, 2026-10-12): the pronunciation table, word by word ----
 // api/pronounce: the shipped words with yours on top; a respelling ("fon-TIK-yoo-loo-uh") is tried as "{...}" in a line
 const PRON_SAY = /^(?:[A-Za-z]+(?:-[A-Za-z]+)*|\[\[[^\[\]{}]+\]\])$/, PRON_WORD = /^\p{L}[\p{L}\p{N}_'’-]*$/u;
-let pronEntries = null, pronSectors = [];
+let pronEntries = null, pronSectors = [], pronError = null;
 const pronFind = w => (pronEntries || []).find(e => e.word.toLowerCase() === w.trim().toLowerCase());
 // a sector word's reading as the server gave it ("Smojooe" -> "SMOH-joo"), from the sectors you visited most
 const pronSectorSay = w => { const lw = w.trim().toLowerCase();
@@ -15160,14 +15183,14 @@ const pronSectorSay = w => { const lw = w.trim().toLowerCase();
 function pronDraw() {
   const mine = (pronEntries || []).filter(e => e.source === "yours");
   labEl("pronWords").innerHTML = (pronEntries || []).map(e => `<option value="${esc(e.word)}">`).join("");
-  labEl("pronList").innerHTML = `${(pronEntries || []).length - mine.length} shipped` + (mine.length ? ` · yours: ` + mine.map(e =>
+  labEl("pronList").innerHTML = (pronError ? `<span class="warnc">⚠ ${esc(pronError)}</span> · ` : "") + `${(pronEntries || []).length - mine.length} shipped` + (mine.length ? ` · yours: ` + mine.map(e =>
     `<a href="#" data-pron="${esc(e.word)}">${esc(e.word)}</a> <span class="unk">${esc(e.say)}</span>`).join(", ") : " · none of yours yet");
   labEl("pronSectors").innerHTML = pronSectors.length ? pronSectors.map(s => `<span class="pronsec"><button type="button" class="mini"
     data-sector="${esc(s.name)}" title="hear it">▶</button> ${s.name.split(" ").map(w => `<a href="#" data-secword="${esc(w)}">${esc(w)}</a>`).join(" ")}
     <span class="unk">${esc(s.say)}</span></span>`).join("") : "No procedural sectors visited yet.";
 }
 async function pronLoad() {
-  try { const r = await apiJson("api/pronounce"); pronEntries = r.words; pronSectors = r.sectors || []; }
+  try { const r = await apiJson("api/pronounce"); pronEntries = r.words; pronSectors = r.sectors || []; pronError = r.error || null; }
   catch { pronEntries = null; labMsg("Could not reach Outrider", true); }
   pronDraw();
 }
@@ -18154,11 +18177,17 @@ function sayConnection(text) {
   toast(text);
   if (speechOn && speakerHere()) speak(text, {kind: "connection"});   // where "Lost contact" was said (a tablet too)
 }
-function setConnected(ok) {
+// `real`: a real answer, not "starting" (Outrider reads its journals: connected, but nothing is alerted or said yet).
+// "Back in contact" waits for one, and for Piper's voice to be loaded (BACK_WAIT_MS at most), or it was never heard
+const BACK_WAIT_MS = 60000;
+let backSince = 0;
+const voiceLoading = () => { const t = data && data.tts;   // only a voice on its way, and only where it would speak
+  return !!(t && t.available && t.engine !== "piper" && (t.voices || []).length && /^(starting|loading )/.test(t.status || "")
+            && speechOn && speakerHere() && speechEngine() !== "browser"); };
+function setConnected(ok, real = ok) {
   setTimeout(drawLinkPill, 0);
   if (ok && disconnected) {
     disconnected = null; disconnectedAt = 0;
-    if (lostSaid) { lostSaid = false; sayConnection("Back in contact with Outrider."); }
     if (data) render();
   }
   else if (!ok && !disconnected) {
@@ -18167,6 +18196,11 @@ function setConnected(ok) {
   }
   else if (!ok && !lostSaid && Date.now() - disconnectedAt >= LOST_SAY_MS) {
     lostSaid = true; sayLost();
+  }
+  if (!ok) backSince = 0;
+  else if (real && lostSaid) {
+    if (!backSince) backSince = Date.now();
+    if (!voiceLoading() || Date.now() - backSince >= BACK_WAIT_MS) { lostSaid = false; backSince = 0; sayConnection("Back in contact with Outrider."); }
   }
 }
 // A payload the page fails to draw is not a lost connection: the error shows in the Data tile, and polling
@@ -18222,7 +18256,7 @@ async function poll(once = false) {
   } catch {} finally { if (timer) clearTimeout(timer); }
   if (fresh) pageError = null;
   pageStarting = starting;
-  let drawn = guarded("drawing", () => setConnected(ok || !!starting));
+  let drawn = guarded("drawing", () => setConnected(ok || !!starting, ok));
   if (fresh) { const alerted = guarded("alerts", onData), rendered = guarded("drawing", render); drawn = drawn && alerted && rendered; }
   if (!drawn && data) guarded("drawing", renderStrip);   // at least the Data tile, which says what failed
   // the server holds the request until something changes, so ask again at once; back off if it failed

@@ -180,6 +180,23 @@ def body_letters(text, espeak_voice):
     return _BODY_NAME.sub(one, text)
 
 
+# a procedural system's code as spokenText writes it ("Smojooe A R E, b 25 8"), and a star named alone ("a black hole at
+# A."): its A was still read as the article ("uh R E"), so these letters go as phonemes too
+_CODE_SPOKEN = re.compile(r"\b([A-Z]) ([A-Z]) ([A-Z]), ([a-h])(?= \d)")
+_STAR_AT = re.compile(r"(?<=\bat )A([.,;:!?]|$)")
+
+
+def code_letters(text, espeak_voice):
+    """`text` with a spoken system code's letters (and a lone star A after "at") as raw phonemes. Run after
+    pronounce.apply, whose sector rule finds a sector by the plain letters after it. English voices only."""
+    if not str(espeak_voice or "").startswith("en"):
+        return text
+    s = LETTER_SOUNDS_US if espeak_voice.startswith("en-us") else LETTER_SOUNDS
+    code = lambda m: f"[[{s[m[1]]} {s[m[2]]} {s[m[3]]},]] [[{s[m[4].upper()]}]]"   # noqa: E731
+    return "".join(p if p.startswith("[[") else _STAR_AT.sub(lambda m: f"[[{s['A']}{m[1]}]]", _CODE_SPOKEN.sub(code, p))
+                   for p in pronounce.BLOCK.split(text))
+
+
 def voice_espeak(voice):
     """A loaded PiperVoice's espeak language ("en-gb-x-rp"), or None when it does not say (a stand-in)."""
     return getattr(getattr(voice, "config", None), "espeak_voice", None)
@@ -856,8 +873,8 @@ class Speaker:
             with wave.open(buf, "wb") as wf:
                 esv = voice_espeak(voice)
                 known = getattr(getattr(voice, "config", None), "phoneme_id_map", None)
-                voice.synthesize_wav(pronounce.apply(body_letters(text, esv), esv, PRONOUNCE,
-                                                     known=set(known) if isinstance(known, dict) else None), wf, syn_config=cfg)
+                words = pronounce.apply(body_letters(text, esv), esv, PRONOUNCE, known=set(known) if isinstance(known, dict) else None)
+                voice.synthesize_wav(code_letters(words, esv), wf, syn_config=cfg)
         except wave.Error:
             return None
         return buf.getvalue() or None

@@ -30,7 +30,7 @@ import json
 import os
 import re
 
-from . import DATA_DIR, RESOURCES_DIR
+from . import DATA_DIR, RESOURCES_DIR, ROOT
 from . import chatter as _chatter
 from . import pronounce as _pronounce
 
@@ -348,16 +348,23 @@ def banned_path(speech_path):
     return os.path.join(folder, BANNED_FILE)
 
 
-def read_bans(path):
-    """speech_banned.json as {alert: [line, ...]}; {} when it is missing or broken (a broken file bans nothing)."""
+def load_bans(path):
+    """(speech_banned.json as {alert: [line, ...]}, None), or ({}, why) for a file that is there but cannot be read."""
     try:
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
-    except (OSError, ValueError):
-        return {}
+    except FileNotFoundError:
+        return {}, None
+    except (OSError, ValueError) as e:
+        return {}, f"{BANNED_FILE} could not be read ({e})"
     if not isinstance(doc, dict):
-        return {}
-    return {k: [t for t in v if isinstance(t, str)] for k, v in doc.items() if isinstance(v, list)}
+        return {}, f"{BANNED_FILE} is not a list of banned lines by alert"
+    return {k: [t for t in v if isinstance(t, str)] for k, v in doc.items() if isinstance(v, list)}, None
+
+
+def read_bans(path):
+    """speech_banned.json as {alert: [line, ...]}; {} when it is missing or broken."""
+    return load_bans(path)[0]
 
 
 def shape_ok(doc):
@@ -462,7 +469,7 @@ class SpeechLines:
         self.path = path
         self.doc, self.error, self.problems, self._mtime = None, None, [], None
         self.bans_path = banned_path(path)
-        self.bans, self._bans_mtime, self._bans_gen = {}, None, 0
+        self.bans, self._bans_mtime, self._bans_gen, self.bans_error = {}, None, 0, None
         self.dirs = tuple(dirs) if dirs is not None else personality_dirs(path)
         # each personality file: {path: {mtime, doc (its last good copy), error, problems}}; the listing's signature
         self._files, self._files_sig = {}, None
@@ -475,7 +482,10 @@ class SpeechLines:
             mtime = None
         if mtime != self._bans_mtime:
             self._bans_mtime = mtime
-            self.bans = read_bans(self.bans_path) if mtime is not None else {}
+            bans, err = load_bans(self.bans_path) if mtime is not None else ({}, None)
+            self.bans_error = err and err + ("; the bans read before stay in use" if self.bans else "; nothing is banned")
+            if not err:
+                self.bans = bans
 
     def _listing(self):
         """[(source, path, mtime)] of the personality files now: the shipped folder's, then yours, by name."""
@@ -546,7 +556,7 @@ class SpeechLines:
         out = []
         for f in self._files.values():
             out += ([f["error"]] if f["error"] else []) + f["problems"]
-        return out + self.notes
+        return ([self.bans_error] if self.bans_error else []) + out + self.notes
 
     def refresh(self):
         self._refresh_bans()
@@ -588,7 +598,16 @@ class SpeechLines:
         """The payload's small summary: the page fetches the lines themselves when the version changes."""
         self.refresh()
         return {"version": self.version(), "error": self.error, "problems": (self.problems + self.file_problems())[:20],
-                "file": os.path.basename(self.path)}
+                "file": os.path.basename(self.path), "path": self.shown_path(),
+                "folder": self.shown_path(personality_dirs(self.path)[1])}
+
+    def shown_path(self, path=None):
+        """The lines file (or `path`) as a player looks for it: from Outrider's folder ("resources/speech.json"), else
+        in full."""
+        path = path or self.path
+        rel = os.path.relpath(os.path.abspath(path), ROOT) if os.path.splitdrive(os.path.abspath(path))[0] \
+            == os.path.splitdrive(ROOT)[0] else ".."
+        return os.path.abspath(path) if rel.startswith("..") else rel.replace(os.sep, "/")
 
     def banned(self):
         """The bans that still match a line in the speech file, {alert: [line, ...]} (an edited line's old ban does
@@ -617,8 +636,11 @@ class SpeechLines:
 
     def set_ban(self, alert, template, ban=True):
         """Ban (or unban) one line of an alert: (HTTP status, answer). Only a line that is in the speech file is
-        accepted, and a ban that would leave one of its lists empty is refused (409)."""
+        accepted, and a ban that would leave one of its lists empty is refused (409), as is any while the file cannot be
+        read (it was written over with the one line, every other ban lost)."""
         self.refresh()
+        if self.bans_error:
+            return 409, {"error": f"{self.bans_error}: correct it first, or move it away"}
         entry = (self._doc().get("lines") or {}).get(alert)
         if not isinstance(alert, str) or not isinstance(template, str) or not isinstance(entry, dict):
             return 400, {"error": "no such alert in the speech file"}
@@ -873,6 +895,8 @@ def fill(text, values, names=DEFAULT_NAMES, rng=None, crew=None):
 
 
 _PROC_NAME = re.compile(r"\b([A-Z])([A-Z])-([A-Z]) ([a-h])(\d+)(?:-(\d+))?\b")
+_AMOUNT = re.compile(r"(?<![A-Za-z\d.])(?<![A-Z\d]{3}-)(\d+(?:\.\d+)?)([MkB])\b(?!-[A-Z\d]{3}\b)")
+_AMOUNT_WORDS = {"M": "million", "k": "thousand", "B": "billion"}
 _EMOJI = re.compile("[☀-➿\U0001f300-\U0001faff⭐✨⚠️]")
 
 
@@ -883,9 +907,8 @@ def spoken_text(text):
     # numbers to a tenth at most, and "52.0" as "52" (12.64B is "12.6 billion", 52.0M "52 million")
     # (fixed-point, not :g, which goes to "1.23457e+06" from a million and drops the tenths from 100000)
     t = re.sub(r"(?<![\d.])\d+\.\d+(?![\d.])", lambda m: f"{float(m.group()):.1f}".removesuffix(".0"), t)
-    t = re.sub(r"(\d+(?:\.\d+)?)M\b", r"\1 million", t)
-    t = re.sub(r"(\d+(?:\.\d+)?)k\b", r"\1 thousand", t)
-    t = re.sub(r"(\d+(?:\.\d+)?)B\b", r"\1 billion", t)
+    # never in a fleet carrier's callsign (K7B-T3M was "K7 billion-T3 million")
+    t = _AMOUNT.sub(lambda m: f"{m[1]} {_AMOUNT_WORDS[m[2]]}", t)
     t = re.sub(r"\bcr\b", "credits", t)
     t = re.sub(r"\s·\s", ", ", t)
     # a procedural system name's sector suffix letter by letter ("Drojau LL-O b26-3" -> "Drojau L L O, b 26 3"),

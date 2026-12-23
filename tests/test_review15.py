@@ -19,6 +19,7 @@ import unittest.mock
 
 from support import ed_outrider  # also puts the repository root on sys.path
 
+import outrider.ask  # noqa: E402
 import outrider.auth  # noqa: E402
 import outrider.cargo  # noqa: E402
 import outrider.honk  # noqa: E402
@@ -27,11 +28,14 @@ import outrider.materials  # noqa: E402
 import outrider.orbits  # noqa: E402
 import outrider.overlay_runner  # noqa: E402
 import outrider.overlay_tracking  # noqa: E402
+import outrider.pronounce  # noqa: E402
 import outrider.rail  # noqa: E402
 import outrider.screenshots  # noqa: E402
 import outrider.serverlog  # noqa: E402
 import outrider.service  # noqa: E402
+import outrider.speech  # noqa: E402
 import outrider.target  # noqa: E402
+import outrider.tts  # noqa: E402
 from test_cargo import trade_answer  # noqa: E402
 from test_settings import TempConfig  # noqa: E402
 
@@ -618,6 +622,192 @@ class Desktop(unittest.TestCase):
         self.assertEqual(B(text.replace("ö", "o"), "cp850"), text.replace("ö", "o").encode())
         polish = text.replace("ö", "Щ")
         self.assertEqual(B(polish, "cp850").decode("utf-8"), polish.replace("off\r\n", "off\r\nchcp 65001 >nul\r\n"))
+
+
+class Voice(unittest.TestCase):
+    """Batch 5: the voice and the spoken answers (the page's half: tests/page_unit.js)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def state(self):
+        db = ed_outrider.open_db(":memory:")
+        self.addCleanup(db.close)
+        return ed_outrider.State(db, ed_outrider.Journals(db), types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+
+    def answer(self, command, answers, text="", limits=None):
+        """A fixed command's words from faked tool answers ({path: body})."""
+        async def get(path, params):
+            return answers[path]
+        return asyncio.run(outrider.ask.fixed_answer(command, get, text=text, limits=limits))
+
+    def test_a_system_codes_letters(self):
+        """#138: the A's of "Byoomao AA-A h5" were read as the article."""
+        C = outrider.tts.code_letters
+        self.assertEqual(C("Jumping to [[x]] A A E, a 5 1.", "en-gb-x-rp"), "Jumping to [[x]] [[ˈeɪ ˈeɪ ˈiː,]] [[ˈeɪ]] 5 1.")
+        self.assertEqual(C("a black hole at A.", "en-us"), "a black hole at [[ˈeɪ.]]")
+        for same in ("Look at A Belt", "at [[ˈeɪ]] 1", "arrive at Achenar", "K7F-3XZ"):
+            self.assertEqual(C(same, "en-us"), same)
+        self.assertEqual(C("Smojooe A R E, b 25", "de"), "Smojooe A R E, b 25")
+
+    def test_a_broken_pronounce_file_is_kept(self):
+        """#140: a typo in it dropped every word without a word, and the next save wrote over the file."""
+        own, shipped = os.path.join(self.tmp, "pronounce.json"), os.path.join(self.tmp, "shipped.json")
+        with open(shipped, "w") as f:
+            json.dump({"words": {}}, f)
+        with open(own, "w") as f:
+            json.dump({"words": {"Ratraii": "ruh-TRY", "Jaques Station": "zhahk"}}, f)
+        t = outrider.pronounce.Table(shipped, own)
+        self.assertEqual((t.words(), t.error()), ({"ratraii": "ruh-TRY"}, None))
+        self.assertTrue(t.save("Osseus", "OSS-ee-uss"))
+        with open(own) as f:
+            self.assertIn("Jaques Station", json.load(f)["words"])       # an entry it cannot use is not thrown away
+        with open(own, "w") as f:
+            f.write('{"words": {"Ratraii": "ruh-TRY",}}')
+        os.utime(own, (1, 1))
+        self.assertIn("could not be read", t.error())
+        self.assertEqual(set(t.words()), {"ratraii", "osseus"})          # the last good words stay in use
+        with self.assertRaises(ValueError):
+            t.save("Hypa", "HY-puh")
+        with open(own) as f:
+            self.assertIn("ruh-TRY", f.read())
+
+    def test_a_broken_bans_file_is_kept(self):
+        """#141"""
+        path = os.path.join(self.tmp, "speech.json")
+        with open(path, "w") as f:
+            json.dump({"styles": {"business": "B"}, "lines": {"heat": {"business": ["Hot.", "Heat.", "Too hot."]}}}, f)
+        sl = outrider.speech.SpeechLines(path, dirs=())
+        self.assertEqual(sl.set_ban("heat", "Hot.")[0], 200)
+        bans = outrider.speech.banned_path(path)
+        with open(bans, "w") as f:
+            f.write('{"heat": ["Hot.",]}')
+        os.utime(bans, (1, 1))
+        self.assertEqual(sl.lines()["lines"]["heat"]["business"], ["Heat.", "Too hot."])
+        self.assertIn("speech_banned.json could not be read", sl.info()["problems"][0])
+        self.assertEqual(sl.set_ban("heat", "Heat.")[0], 409)
+        with open(bans) as f:
+            self.assertEqual(f.read(), '{"heat": ["Hot.",]}')
+
+    def test_a_lines_file_broken_while_running_is_said(self):
+        """#142: the banner was cleared, since the last good copy was still in use."""
+        st, sp = self.state(), {"version": "1", "error": None, "problems": [], "file": "speech.json"}
+        st.speech_notice(sp)
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            for _ in range(2):
+                st.speech_notice(dict(sp, error="speech.json could not be read"))
+        self.assertIn("could not be read", json.dumps(st.notices.active()))
+        self.assertEqual(err.getvalue().count("could not be read"), 1)
+        st.speech_notice(sp)
+        self.assertNotIn("could not be read", json.dumps(st.notices.active()))
+
+    def test_whats_left_judges_as_the_page(self):
+        """#143, #144: lost scans were left out, and small biology and big maps judged by other rules."""
+        left = {"honked": True, "unscanned": 0, "bio_pending": [{"body": "1", "potential": 8_418_000, "partial": {}}],
+                "unmapped": [{"body": "2", "increment": 600_000}, {"body": "3", "increment": 600_000, "mapped_before": True},
+                             {"body": "4", "increment": 100}]}
+        ask = lambda l, lim: self.answer("whats_left", {"/api/status": {"id64": "1"}, "/api/system/1": {"leaving": l}}, limits=lim)
+        lim = (500_000, 10_000_000, 0, True, False)
+        self.assertEqual(ask(left, lim), "Still to do here: map 2.")
+        self.assertEqual(ask(left, (500_000, 1_000_000, 0, True, False)), "Still to do here: biology on 1; map 2.")
+        lost = dict(left, unmapped=[], rescan={"bodies": [{"name": "1"}, {"name": "Sys"}], "value": 6810})
+        self.assertEqual(ask(lost, lim), "Still to do here: redo 2 lost scans in the FSS, worth 7 thousand.")
+        self.assertEqual(ask(dict(left, unmapped=[]), lim), "Nothing worth staying for here.")
+
+    def test_no_claim_from_an_unfinished_list(self):
+        """#150, #145: "none within 25 ly" while the list loads; locked on the system you are in is around you."""
+        row = {"id": "2", "name": "X", "distance": 4.0, "visited": False, "main_scoopable": True, "xyz": [4, 0, 0]}
+        p = {"position": {"id": "1", "x": 0, "y": 0, "z": 0}, "radius": 25, "systems": [], "status": "asking Spansh about systems near Y"}
+        go = lambda c, **k: self.answer(c, {"/api/nearby": dict(p, **k), "/api/status": {"jump_range": 50}})
+        self.assertEqual(go("nearest_unvisited"), "The list of systems around you is still loading: ask again in a moment.")
+        self.assertIn("X, 4.0 light years, scoopable. Spansh could not be reached", go("nearest_unvisited", systems=[row], status="Spansh unavailable"))
+        self.assertEqual(go("nearest_scoop"), "The list of systems around you is still loading: ask again in a moment.")
+        self.assertEqual(go("nearest_unvisited", status="ok"), "No known unvisited system within 25.0 light years.")
+        self.assertIn("X, 4.0 light years, scoopable. Spansh could not be reached",      # beyond the part known in full: still no "none"
+                      go("nearest_unvisited", systems=[row], status="Spansh unavailable", sphere_cut=2.0))
+        locked = {"around": "lock", "name": "Here", "x": 0, "y": 0, "z": 0}
+        self.assertEqual(go("nearest_unvisited", status="ok", systems=[row], near_around=locked), "Nearest unvisited: X, 4.0 light years, scoopable.")
+        self.assertIn("set around Here", go("nearest_unvisited", status="ok", systems=[row], near_around=dict(locked, x=90)))
+
+    def test_nearest_station_or_carrier(self):
+        """#147: both named is either; #151: a station asked for is never your own carrier."""
+        Q = outrider.ask.nearest_query
+        self.assertEqual([Q(t)[1] for t in ("nearest station or carrier", "nearest station", "nearest carrier", "nearest uc")],
+                         [None, "station", "carrier", None])
+        rows = [{"kind": "carrier", "name": "BLUE", "system": "C", "ly": 20, "own": True, "services": [], "warn": []},
+                {"kind": "station", "name": "Dock", "system": "D", "ly": 300, "services": [], "warn": []}]
+        async def get(path, params):
+            return {"rows": rows}
+        said, place = asyncio.run(outrider.ask.nearest_dock(get, "nearest station"))
+        self.assertEqual((place["name"], "BLUE" in said), ("Dock", False))
+        self.assertEqual(asyncio.run(outrider.ask.nearest_dock(get, "nearest place to dock"))[1]["name"], "BLUE")
+
+    def test_unsold_not_known_yet(self):
+        """#148"""
+        go = lambda u: self.answer("unsold", {"/api/nearby": {"unsold": u}, "/api/firsts": {}})
+        self.assertIn("not worked out yet", go(None))
+        self.assertIn("failed", go({"error": "x"}))
+        self.assertEqual(go({"total": 0}), "Nothing unsold aboard.")
+
+    def test_unhush_with_no_hush(self):
+        """#28: nothing was said, and the app was told it had been."""
+        st = self.state()
+        ask = lambda: asyncio.run(st.ask("unhush", None)) and (st.copilot["action"], st.copilot["words"])
+        self.assertEqual(ask(), ("say", "The voice is not hushed."))
+        st.set_hush("30m")
+        self.assertEqual(ask(), ("caption", "Voice back on."))
+
+    def test_a_body_by_its_full_name_and_a_hanging_spansh(self):
+        """#146: the full name with a system id gave an empty record; #153: the voice waited for Spansh up to a minute."""
+        st, asked = self.state(), []
+        async def hang(id64):
+            asked.append(id64)
+            await asyncio.sleep(30)
+        st.spansh.lookup = hang
+        detail = {"name": "Sys", "bodies": [{"name": "1", "type": "Planet"}]}
+        async def go(name, quick):
+            return await asyncio.wait_for(st.body_detail(1, name, quick=quick), 5)
+        with unittest.mock.patch.object(st, "system_detail", lambda i: detail), unittest.mock.patch.object(ed_outrider, "QUICK_WAIT_S", 0.02):
+            self.assertEqual(asyncio.run(go("Sys 1", True))["row"], detail["bodies"][0])
+            self.assertEqual(asked, [])                       # its own scan answers it: Spansh not asked
+            out = asyncio.run(go("9", True))
+            self.assertEqual((out["row"], asked, "TimeoutError" in out["spansh_error"]), (None, [1], True))
+            async def twice():
+                return [await go("9", True), await go("9", True)]
+            asyncio.run(twice())
+            self.assertEqual(asked, [1, 1])                   # asked again while it hangs: the same lookup, not a second
+
+    def test_the_voices_own_ask_is_quick(self):
+        """#153: /api/system/<id>?quick=1 does not wait for a hanging Spansh either."""
+        from aiohttp.test_utils import TestClient, TestServer
+        st = self.state()
+        async def hang(id64):
+            await asyncio.sleep(30)
+        async def go():
+            async with TestClient(TestServer(ed_outrider.make_app(st))) as c:
+                r = await asyncio.wait_for(c.get("/api/system/1?quick=1"), 5)
+                return r.status
+        with unittest.mock.patch.object(st, "ensure_records", hang), unittest.mock.patch.object(ed_outrider, "QUICK_WAIT_S", 0.02), \
+                unittest.mock.patch.object(st, "system_detail", lambda i: {"name": "Sys", "bodies": []}):
+            self.assertEqual(asyncio.run(go()), 200)
+
+    def test_piper_is_given_the_letters_sounds(self):
+        """#138: _synth runs code_letters, after the pronounce rules."""
+        sp, said = object.__new__(outrider.tts.Speaker), []
+        sp.SynthesisConfig = None
+        voice = types.SimpleNamespace(config=types.SimpleNamespace(espeak_voice="en-us"), synthesize_wav=lambda text, wf, syn_config: said.append(text))
+        with contextlib.suppress(Exception):   # no audio is written
+            sp._synth(voice, "a black hole at A.", 1.0)
+        self.assertEqual(said, ["a black hole at [[ˈeɪ.]]"])
+
+    def test_a_callsign_is_no_amount(self):
+        """#79: "K7B-T3M" was read "K7 billion-T3 million"."""
+        s = outrider.speech.spoken_text
+        for same in ("Docked at K7B-T3M.", "X9Z-42M it is", "Q1B-99B", "42M-ABC"):
+            self.assertEqual(s(same), same)
+        self.assertEqual(s("2.3M, 45k and 12.6B"), "2.3 million, 45 thousand and 12.6 billion")
+        self.assertIn("resources/speech.json", outrider.speech.SpeechLines(os.path.join(outrider.ROOT, "resources", "speech.json")).info()["path"])
 
 
 if __name__ == "__main__":

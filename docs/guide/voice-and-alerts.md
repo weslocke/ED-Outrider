@@ -713,7 +713,8 @@ cut short, dropped or silent, and why. **copy** puts it on the clipboard.
 - **👎** beside a line means you never hear that wording again, in any browser.
 - **"3 lines banned · review / undo"** above the list lets you take a ban back.
 - **Bans live in** `data/speech_banned.json` (beside your own copy when `speech_file` names one), so editing
-  `speech.json` never loses them.
+  `speech.json` never loses them. If you edit `speech_banned.json` by hand and it can't be read, Settings says so, the bans read
+  before stay, and 👎 is refused until it is mended.
 - The last line of a list can't be banned, so no alert ever goes quiet.
 
 ## 🎙 Ask Outrider by voice
@@ -734,7 +735,7 @@ at start).
 - **next stop** of whichever route you follow: the Highway, Road to Riches, Exomastery, a world, sweep or trade route,
   the one plotted last. Else your next stop, else the route plotted in the game. A route at its last stop says so, or
   gives way to the other one you follow.
-- **what's left here.**
+- **what's left here**, by the same levels as Now's suggested order.
 - **nearest unvisited.**
 - **nearest scoopable star:** the nearest known one from you, and whether it is within one jump. The star you are at
   comes first, when it scoops; most unreported stars can be scooped too.

@@ -529,6 +529,7 @@ SOUNDS_DEFAULT = True
 # Rows in Here stand out when a body's data is worth this much, bonuses left out: cartographic (scan +
 # map, an efficient one; no first-discovery / first-mapped bonus) and exobiology (no first-footfall x5).
 BODY_HIGHLIGHT = 500_000
+QUICK_WAIT_S = 5   # s: the longest a voice answer or a read-only tool waits for Spansh's record of a system or body
 BIO_HIGHLIGHT = 10_000_000
 # Whether Here's Max column counts first-discovery / first-mapped / first-footfall bonuses (Now always does:
 # it is what a sale would pay).
@@ -9700,6 +9701,8 @@ class State:
         self.shots_last = None     # the last conversion: {ok, ts, full, subject, error} (Settings and the card)
         self._sights = (None, [], {})      # (meta sights' checked, entries, by id64): read again when a check stored new ones
         self.reported_seen = None  # the overlay_detail key of the last look that found no life
+        self._speech_error = False   # the lines file's error as last said in the log (False: none looked at yet)
+        self._brief_tasks = {}      # key -> a lookup a voice answer or a tool may have stopped waiting for (brief_wait)
         self.records_version = 0   # bumped by each on-demand Spansh records fetch (ensure_records): in the detail keys
         # id64 -> (when, has a record, its search record {body_count, updated_at, x, y, z} or None): Spansh asked about
         # the game's route hops and the Plotted Route pane's (in memory only)
@@ -10442,14 +10445,14 @@ class State:
             # said by the speaking window in place of its own hush news (the copilot's `hush`), so a time not offered
             # is heard with the three there are, not only captioned
             action = "say"
-        elif cmd == "unhush":
+        elif cmd == "unhush":   # with a hush running its end is announced (onHush), so only a caption; else it is said
+            words, action = ("Voice back on.", "caption") if self.hush_info() else ("The voice is not hushed.", "say")
             self.set_hush("off")
-            words, action = "Voice back on.", "caption"
         elif cmd == "nearest_dock":   # D4: a place further than [highway] voice_plot_ly gets a neutron route plotted there
             words, place = await outrider.ask.nearest_dock(get, text)
             plot = self.voice_plot(place)
             words = f"{words} {plot}" if plot else words
-        elif cmd:   # left_behind filters at the server's thresholds, the bio ones and Codex finds count as the PC page set them
+        elif cmd:   # left_behind and whats_left filter at the server's thresholds, the bio ones and Codex finds count as the PC page set them
             words = await outrider.ask.fixed_answer(cmd, get, text=text,
                                                     limits=(BODY_HIGHLIGHT, *self.bio_levels(), self.codex_counts(),
                                                             self.bio_footfall()))
@@ -15383,6 +15386,18 @@ class State:
                 "value_now": sum(b["value_now"] for b in out), "value_max": sum(b["value_max"] for b in out),
                 "value_max_base": sum(b["value_max_base"] for b in out)}
 
+    async def brief_wait(self, key, start, secs):
+        """What start()'s coroutine returns, or TimeoutError after `secs`: it goes on by itself then (its answer is
+        cached), and the next ask with the same key waits for that one instead of starting another."""
+        task = self._brief_tasks.get(key)
+        if task is None:
+            task = self._brief_tasks[key] = asyncio.ensure_future(start())
+            task.add_done_callback(lambda t: (self._brief_tasks.pop(key, None), t.cancelled() or t.exception()))
+        done, _ = await asyncio.wait({task}, timeout=secs)
+        if not done:
+            raise TimeoutError(f"no answer within {secs} s")
+        return task.result()
+
     async def ensure_records(self, id64):
         """Make sure a system's bodies are known before showing it: a search result or pinned system with
         no cached Spansh dump gets one fetched (and cached) now. Failures leave things as they were."""
@@ -15411,11 +15426,23 @@ class State:
             if self.dump_tries[id64] in (1, DUMP_MAX_TRIES):
                 print(f"body lookup for {name} failed: {type(e).__name__}: {e}", file=sys.stderr)
 
-    async def body_detail(self, id64, body_name):
-        """Everything known about one body: your raw Scan, Spansh's record, and the merged row."""
+    async def _body_dump(self, id64):
+        dump = await self.spansh.lookup(id64)
+        self.dump_cache[id64] = (time.time(), dump)
+        if len(self.dump_cache) > 20:
+            self.dump_cache.clear()
+        return dump
+
+    async def body_detail(self, id64, body_name, quick=False):
+        """Everything known about one body: your raw Scan, Spansh's record, and the merged row. quick (the voice, the
+        tools): Spansh is asked only for a body with no row, and waited for QUICK_WAIT_S at most (a hanging Spansh kept a
+        voice answer up to a minute)."""
         detail = self.system_detail(id64)
         if not detail:
             return None
+        lead = detail["name"].lower() + " "   # the full name given: the rows have the short one
+        if body_name.lower().startswith(lead) and not any(b["name"] == body_name for b in detail["bodies"]):
+            body_name = body_name[len(lead):]
         row = next((b for b in detail["bodies"] if b["name"] == body_name), None)
         # The short name is the full one minus the system prefix, except for named bodies (Earth, a
         # catalogue star in a named system) whose names never carried it: try both forms.
@@ -15428,12 +15455,11 @@ class State:
         cached = self.dump_cache.get(id64)
         if cached and time.time() - cached[0] < 600:
             dump = cached[1]
+        elif quick and row:
+            dump = None
         else:
             try:
-                dump = await self.spansh.lookup(id64)
-                self.dump_cache[id64] = (time.time(), dump)
-                if len(self.dump_cache) > 20:
-                    self.dump_cache.clear()
+                dump = await (self.brief_wait(("dump", id64), lambda: self._body_dump(id64), QUICK_WAIT_S) if quick else self._body_dump(id64))
             except Exception as e:
                 dump, lookup_error = None, f"{type(e).__name__}: {e}"
         if dump:
@@ -19959,7 +19985,11 @@ class State:
         return sp
 
     def speech_notice(self, sp):
-        if not sp["version"]:
+        if sp["error"] != self._speech_error:   # an edit that broke the file while Outrider runs: in the log too, once
+            if sp["error"] and self._speech_error is not False:
+                print(f"spoken alerts: {sp['error']}", file=sys.stderr)
+            self._speech_error = sp["error"]
+        if not sp["version"] or sp["error"]:
             self.notices.set("speech", f"Spoken alerts: {sp['error']}", action="open:log")
         elif sp["problems"]:
             n = len(sp["problems"])
@@ -25476,7 +25506,13 @@ def make_app(state, hosts=None):
             id64 = parse_id64(request.match_info["id64"])
         except ValueError:
             return web.json_response({"error": "bad id"}, status=400)
-        await state.ensure_records(id64)
+        if request.query.get("quick") == "1":   # the voice's and the tools' own ask: never kept waiting by Spansh
+            try:
+                await state.brief_wait(("records", id64), lambda: state.ensure_records(id64), QUICK_WAIT_S)
+            except TimeoutError:
+                pass
+        else:
+            await state.ensure_records(id64)
         d = state.system_detail(id64)
         if not d:
             return web.json_response({"error": "unknown system"}, status=404)
@@ -25508,7 +25544,7 @@ def make_app(state, hosts=None):
             name = request.query["name"][:200]
         except (KeyError, ValueError):
             return web.json_response({"error": "bad request"}, status=400)
-        d = await state.body_detail(id64, name)
+        d = await state.body_detail(id64, name, quick=request.query.get("quick") == "1")
         if not d:
             return web.json_response({"error": "unknown system"}, status=404)
         return web.json_response(d)
@@ -26465,8 +26501,10 @@ def make_app(state, hosts=None):
     async def pronounce_view(_):
         """GET /api/pronounce: how the voice says the words espeak gets wrong: [{word, say, source: "shipped" | "yours",
         shipped?}] (resources/pronounce.json, your data/pronounce.json on top), and `sectors`: the sectors you have
-        visited most as the voice reads them (State.sector_names; procedural sector names are read by rule)."""
+        visited most as the voice reads them (State.sector_names; procedural sector names are read by rule); `error`:
+        why your file cannot be read, or null."""
         return web.json_response({"words": outrider.tts.PRONOUNCE.entries(), "file": "data/pronounce.json",
+                                  "error": outrider.tts.PRONOUNCE.error(),
                                   "sectors": state.sector_names()})
 
     async def pronounce_set_view(request):
@@ -26478,6 +26516,8 @@ def make_app(state, hosts=None):
             return web.json_response({"error": "expected {word, say} (say: a respelling, or null)"}, status=400)
         try:
             ok = outrider.tts.PRONOUNCE.save(body["word"], body["say"])
+        except ValueError as e:   # your file is broken: nothing written over it
+            return web.json_response({"error": str(e)}, status=409)
         except OSError as e:
             return web.json_response({"error": f"could not write data/pronounce.json: {e}"}, status=500)
         if not ok:
