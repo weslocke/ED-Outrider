@@ -815,8 +815,9 @@ upstream project's choices, not rules of the game.
   map, then Status.json `Destination.System` must be the next id64. It shares auto honk's virtual keyboard and lock;
   an auto honk running on the arrival goes first. It checks GuiFocus, the system, a jump and danger before every step
   and while waiting, and on an abort closes the map only if it opened it and the map is still the focus. One try per
-  supercharge, nothing repeats. Its results are plain spoken lines under their own alerts row; only "nothing to target" is a `speech.json` key
-  (`autotarget_nothing`, with each personality's lines).
+  supercharge, nothing repeats. Its results are plain spoken lines under their own alerts row; only "nothing to target"
+  (`autotarget_nothing`) and "already the target" (`autotarget_already`: a run you asked for, never one after a
+  supercharge or a boxel's jump) are `speech.json` keys, with each personality's lines.
   The default sequence is what worked in game on 2026-10-03: the map reopens on the panel it last showed, so the
   search starts with a short CamYawRight (a camera move hands the focus back to the map); the first Enter waits
   1.5 s (the suggestion lists late on a long name); the plot step zooms out instead of turning, since a turn after

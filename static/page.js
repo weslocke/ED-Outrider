@@ -3439,7 +3439,7 @@ const ALERTS = [["discovery", "a fanfare when you target a system nobody has rep
   ["riches", "the bodies worth scanning at each stop, then the next stop", null],
   ["trade", "what to sell and buy at each stop, then the hop's profit", null],
   ["carriertrip", "your carrier is ready for its next leg", null],
-  ["autotarget", "whether a 🎯, Target next or the co-pilot button targeted the system, or found nothing to target", null],
+  ["autotarget", "whether a 🎯, Target next or the co-pilot button targeted the system, or found nothing to do", null],
   ["wrongtarget", "on a route, the game's target is not the route's next stop", "alert"],
   ["docking", "your pad, and why docking was refused when it is not obvious", null],
   ["sell", "docked where you can sell, and what you banked", "cash"],
@@ -12534,11 +12534,11 @@ const oneJump = document.getElementById("oneJump");
 oneJump.checked = store.get("oneJump", false);
 [showVisited, showExplored, oneJump].forEach(c => c.onchange = () => { store.set(c.id, c.checked); render(); });
 // Click a system name (list rows or the current system in the header) to copy it.
-function toast(msg) {
+function toast(msg, ms = 1400) {
   const t = document.getElementById("toast"); t.textContent = msg;
   t.classList.add("show");
   clearTimeout(toastTimer);   // the last toast's would hide this one early
-  toastTimer = setTimeout(() => t.classList.remove("show"), 1400);
+  toastTimer = setTimeout(() => t.classList.remove("show"), ms);
 }
 let toastTimer = 0;
 // whether a drag has just selected text inside el (its click then opens nothing)
@@ -13446,7 +13446,10 @@ function onData() {
         alertOut("highway", m.text.replace(/\.$/, ""), "", {tag: "highway", say: m.text});
       else if (m.kind === "autotarget" && m.what === "nothing")   // the co-pilot button's press with no route system to target
         alertOut("autotarget", "Nothing to target", m.why || "", {tag: "failed", say: () => line("autotarget_nothing", {why: m.why || ""}, m.text)});
-      else if (m.kind === "autotarget" && m.what === "waiting")   // Target next waiting out the game's in-danger flag (a jump, supercruise)
+      else if (m.kind === "autotarget" && m.what === "already") {   // asked for, and the game's target already: no key pressed
+        if (!TABLET) toast(`${m.system} is already the target`, 4000);   // seen with this row's notifications off too (the default)
+        alertOut("autotarget", `${m.system} is already the target`, "nothing to press", {tag: "ok", say: () => line("autotarget_already", {system: m.system}, m.text)});
+      } else if (m.kind === "autotarget" && m.what === "waiting")   // Target next waiting out the game's in-danger flag (a jump, supercruise)
         alertOut("autotarget", "Not targeting due to danger", `trying again when it clears, for up to ${m.secs ?? "?"} s`, {say: m.text});
       else if (m.kind === "autotarget" && m.what === "refused")   // the button's press, a run that could not start
         alertOut("autotarget", m.text.replace(/\.$/, ""), "", {tag: "failed", say: m.text});
@@ -14679,7 +14682,7 @@ const ROW_KEYS = {arrival: ["arrival_undiscovered", "arrival_discovered", "regio
   game: ["game_start", "welcome_back", "game_exit", "session_recap"], jump: ["fsd_charge"], brief: ["arrival_brief", "old_data"],
   fss: ["fss_done", "fss_nothing", "fss_unfinished"], leaving: ["leaving"], fuel: ["fuel_low", "fuel_star", "fuel_target", "fuel_topup"],
   scoop: ["tank_full"], scoopstop: ["scoop_stopped"], supercharge: ["supercharged"], refuelshort: ["fuel_short"], lastscoop: ["fuel_last_scoop"],
-  autotarget: ["autotarget_nothing"], wrongtarget: ["wrong_target"], find: ["find_body", "find_bio", "mapped_before", "sample_clear"],
+  autotarget: ["autotarget_nothing", "autotarget_already"], wrongtarget: ["wrong_target"], find: ["find_body", "find_bio", "mapped_before", "sample_clear"],
   jumponium: ["jumponium"], sampling: ["bio_done_last", "bio_done_enough", "bio_done_more", "bio_tag_near", "left_body"], approach: ["high_g"],
   bodybrief: ["body_brief"], docking: ["docking_granted", "docking_denied"], sell: ["docked_sell", "sold", "undocked_unsold", "unsold_urgent"], saleleft: ["sale_left"], unsold: ["unsold_warn", "unsold_urgent"],
   firstsseen: ["firsts_seen"], hull: ["hull", "heat", "interdicted"], modules: ["life_support_off", "modules_off"], suit: ["suit_low"], carrier: ["carrier_arrived", "carrier_departs"], carrierjump: ["carrier_locked", "carrier_lockdown", "carrier_ready"], upkeep: ["upkeep_low"], codex: ["codex"],

@@ -4823,6 +4823,42 @@
     "Not possible, {name}: {why}. Hell no."
    ]
   },
+  "autotarget_already": {
+   "ivanova": [
+    "{system} is already the target, {name}. I checked, since apparently one of us should.",
+    "Already targeted. {system}. Next request, please, and make it a real one.",
+    "{name}, you have {system} targeted. You had it targeted before you asked.",
+    "It is already {system}. No keys pressed, no miracles required.",
+    "We are already aimed at {system}. Finally, something on this ship is ahead of schedule.",
+    "Target is {system}. It was {system}. It will be {system} until you jump.",
+    "Nothing to do. {system} is already set. I will treasure this moment.",
+    "Already done, {name}. If only everything I was asked for came that way.",
+    "{system} is already locked in. What we need now is a pilot.",
+    "You are asking for {system}. You have {system}. We should all be so lucky.",
+    "The target is already set, {name}. Try the jump drive.",
+    "Still {system}. I do not expect it to change, but thank you for the test.",
+    "{system}, already targeted. That is the easiest order I have had all week.",
+    "{name}, that system is already targeted. I am going back to my coffee.",
+    "Confirmed: {system} was already the target. Naturally."
+   ],
+   "ivanova_profane": [
+    "{system} is already the damn target, {name}.",
+    "Already targeted. {system}. What else do you want, a fucking parade?",
+    "{name}, you had {system} targeted before you bloody asked.",
+    "It's already {system}. I pressed nothing. I did nothing. Shit, I liked it.",
+    "We're already aimed at {system}. Something on this damn ship is ahead of schedule.",
+    "Target is {system}. It was {system}. It'll be {system} until you fucking jump.",
+    "Nothing to do. {system} is set. Hell must have frozen over.",
+    "Already done, {name}. Best goddamn order I've had all week.",
+    "{system} is locked in. Now all we need is a pilot who gives a shit.",
+    "You want {system}, you've got {system}. Christ, that was easy.",
+    "The target's already set, {name}. Try the goddamn jump drive.",
+    "Still {system}. Ask me again and it'll still bloody be {system}.",
+    "{system}, already targeted. I got up from my coffee for this? Hell.",
+    "{name}, that system's already targeted. Look at the damn screen.",
+    "Confirmed: {system} was already the target. Of fucking course it was."
+   ]
+  },
   "wrong_target": {
    "ivanova": [
     "{system}? The next stop is {next}, {name}.",

@@ -8496,6 +8496,11 @@ const releasePayloads = async () => {
       for (const on of [true, false]) { alertSpeak.autotarget = on;
         data.moments = [{seq: lastMomentSeq + 1, ts: new Date().toISOString(), kind: "wrong_target", system: "Else", next: "Neu A", route: "highway", after_run: true}]; onData();
         if (said.length !== n0[0] + (on ? 0 : 1)) throw new Error("wrong_target after a run: " + JSON.stringify([on, said])); }
+      // a target asked for that is set already: a card and the personality's words
+      alertSpeak.autotarget = true; said.length = n0[0]; told.length = n0[1];
+      speechLib.lines.autotarget_already = {business: ["{system}: had it."]};
+      data.moments = [{seq: lastMomentSeq + 1, ts: new Date().toISOString(), kind: "autotarget", what: "already", ok: true, system: "Neu A", text: "Neu A is already the target."}]; onData();
+      o.already = [said.slice(n0[0]), told.slice(n0[1]).map(x => x[1]), document.getElementById("toast").textContent];
       alertSpeak.autotarget = at0; said.length = n0[0]; told.length = n0[1];
       o.told = told; o.said = said;
       o.row = ALERTS.some(a => a[0] === "wrongtarget") && alertCfgBase().wrongtarget === false && alertSpeakBase().wrongtarget === true &&
@@ -8515,8 +8520,10 @@ const releasePayloads = async () => {
       svHover: "finished already, passed over: Done One, Done Two",
       svMore: "finished already, passed over: Done One, Done Two and 10 more",
       head: "Next: Pru Aim XY-Z d1 · ✓ targeted · skipping 2 done · 2 to do there", headOther: false,
+      already: [[["autotarget_already", "Neu A: had it."]], ["Neu A is already the target"], "Neu A is already the target"],
       told: [["wrongtarget", "Targeted Elsewhere, not the next stop", "the next stop is Neu A"]],
-      said: [["wrong_target", "Targeted Elsewhere; next is Neu A."]], row: true};
+      said: [["wrong_target", "Targeted Elsewhere; next is Neu A."]],
+      row: true};
     const good = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && good;
     aimBack();

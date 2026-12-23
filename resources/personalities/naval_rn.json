@@ -4875,6 +4875,42 @@
     "{name}, unable to target. Reason given: {why}."
    ]
   },
+  "autotarget_already": {
+   "naval_rn": [
+    "{system} already targeted, {name}.",
+    "Target already set: {system}. No action taken.",
+    "Be advised, {system} is the current target.",
+    "Report: {system} was already selected.",
+    "{name}, the target is already {system}.",
+    "No change. {system} remains targeted.",
+    "Course already laid in for {system}.",
+    "Request acknowledged. {system} already set.",
+    "Very good. {system} is already the target.",
+    "Target check complete. {system}, as before.",
+    "{system} already selected, {name}. Ready to jump.",
+    "Nothing further required. Target is {system}.",
+    "Confirmed, {name}. {system} is already targeted.",
+    "Target holds at {system}. No keys pressed.",
+    "Advisory: that system is already targeted."
+   ],
+   "naval_rn_profane": [
+    "{system} was targeted already, {name}.",
+    "Target is set: {system}. Not a damn thing to do.",
+    "Be advised, {name}: {system} is targeted already.",
+    "Report: no action. {system} was the target.",
+    "{name}, you have {system} targeted as it is.",
+    "Unchanged. The target is {system}.",
+    "Already laid in, {name}: {system}.",
+    "Acknowledged. {system} was set before you asked.",
+    "Quite right, {name}. {system} is already targeted.",
+    "Target verified: {system}. Same as before.",
+    "{system} stands selected. Ready when you are.",
+    "No damn need, {name}. {system} is the target.",
+    "Confirmed: {system}, already targeted.",
+    "Target still {system}. Nothing pressed.",
+    "That one is already set, {name}. Clear to jump."
+   ]
+  },
   "wrong_target": {
    "naval_rn": [
     "Target is {system}, {name}. The route's next stop is {next}.",

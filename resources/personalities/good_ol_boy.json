@@ -4885,6 +4885,42 @@
     "Sorry, Sir. {why}."
    ]
   },
+  "autotarget_already": {
+   "good_ol_boy": [
+    "Already got {system} lined up, {name}.",
+    "Shoot, {name}, we're already pointed at {system}.",
+    "{system}'s already the target, partner. Easy money.",
+    "Well, that was quick. {system} was already set.",
+    "Ain't nothing to do, buddy. {system}'s already targeted.",
+    "You're a step ahead of me, {name}. {system}'s all set.",
+    "That's like saddling a horse that's already saddled. {system}'s targeted.",
+    "{system}? She's already in the crosshairs.",
+    "Already done, friend. {system}'s sitting right there.",
+    "Heck, {name}, {system} was the target before you hollered.",
+    "Still {system}. She ain't going nowhere.",
+    "Dang, I came running for nothing. {system}'s already set.",
+    "We're good to go, partner. {system}'s already picked out.",
+    "Yep, {system}. Same as a minute ago, {name}.",
+    "You already baited that hook, {name}. {system}. Go fishing."
+   ],
+   "good_ol_boy_profane": [
+    "Hell, {name}, we're already pointed at {system}.",
+    "{system}'s already the damn target, partner.",
+    "Well, shit, that was quick. {system} was already set.",
+    "Ain't a damn thing to do, buddy. {system}'s targeted.",
+    "You're way the hell ahead of me, {name}. {system}'s all set.",
+    "That's like saddling a horse that's already saddled, dumbass. {system}'s targeted.",
+    "{system}? She's already in the damn crosshairs.",
+    "Done already, friend. {system}'s sitting right there, big as shit.",
+    "Damn, {name}, {system} was the target before you even hollered.",
+    "Still {system}. She ain't going nowhere, hell.",
+    "Shit, I put my beer down for this? {system}'s already set.",
+    "We're good, partner. {system}'s picked. Haul ass.",
+    "Yep, still {system}. Same damn one as a minute ago.",
+    "Hook's already baited, {name}. {system}. Go fish, damn it.",
+    "I'd target it again, but {system}'s already targeted, for crying out loud."
+   ]
+  },
   "wrong_target": {
    "good_ol_boy": [
     "Hold your horses, {name}. You got {system} targeted, but the next stop is {next}.",

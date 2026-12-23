@@ -4867,6 +4867,42 @@
     "Well, I never had less to work with. Hell's bells: {why}."
    ]
   },
+  "autotarget_already": {
+   "southern_belle": [
+    "Sugar, {system} is already targeted.",
+    "Bless your heart, {name}, you've already got {system}.",
+    "{system} is all set, honey. It was before you asked.",
+    "Well, aren't you ahead of the game? {system} is already the target.",
+    "No need, darlin'. We're already headed for {system}.",
+    "Sweetie, the table's already laid: {system}.",
+    "Why, {name}, {system} is right there on your screen.",
+    "I went to fetch {system}, and it was already on the porch.",
+    "Already done, sugar. {system}, pretty as you please.",
+    "Honey, {system} is still our target. It hasn't gone anywhere.",
+    "Mercy, that was easy. {system} was already picked.",
+    "You can't ice a cake that's already iced, darlin'. {system} is targeted.",
+    "{name}, that one's already chosen. Lovely taste.",
+    "It's already {system}, sweetie. Whenever you're ready.",
+    "Goodness, nothing for me to do. {system} is set."
+   ],
+   "southern_belle_profane": [
+    "Sugar, {system} is already the damn target.",
+    "Bless your heart, {name}, you've already got {system}. Look at the screen, for heaven's sake.",
+    "{system} is all set, honey. Hell, it was before you asked.",
+    "Well, shit, aren't you ahead of the game? {system} is already targeted.",
+    "No need, darlin'. We're already headed for {system}, damn it.",
+    "Sweetie, the damn table's already laid: {system}.",
+    "Why, {name}, {system} is right there, plain as a pig's ass.",
+    "I went to fetch {system}, and hell, it was already on the porch.",
+    "Done already, sugar. {system}, pretty as you damn well please.",
+    "Honey, it's still {system}. It hasn't gone a damn place.",
+    "Mercy, that was easy as hell. {system} was already picked.",
+    "You can't ice a cake that's already iced, darlin'. {system} is targeted, damn it.",
+    "{name}, that one's already chosen. Damn fine taste.",
+    "It's already {system}, sweetie. Quit fussing and fly the damn ship.",
+    "Shit, honey, there's nothing for me to do. {system} is set."
+   ]
+  },
   "wrong_target": {
    "southern_belle": [
     "Bless your heart, that's {system}. The next stop is {next}.",

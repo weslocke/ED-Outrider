@@ -4833,6 +4833,42 @@
     "Oh, for fuck's sake. {why}."
    ]
   },
+  "autotarget_already": {
+   "scoundrel": [
+    "{system}'s already the mark, {name}.",
+    "Already on it. {system}. I work fast.",
+    "We're already pointed at {system}. That'll be the usual fee.",
+    "{name}, you've already got {system}. Can't steal it twice.",
+    "{system} was locked before you asked. Smooth, right?",
+    "Easiest job I ever did. {system}'s already targeted.",
+    "Relax. {system}'s in the bag.",
+    "Already set, {name}. {system}. Let's go before someone notices.",
+    "Nothing to pick, that lock's open. {system}'s targeted.",
+    "Still {system}. I'd have told you if I'd sold it.",
+    "You want {system}? Check your pockets, you've got it.",
+    "That one's done, {name}. {system}. I'll bill you anyway.",
+    "{system}'s already the target. Time to make an exit.",
+    "Same mark as before: {system}.",
+    "I looked it over, {name}. {system}, already lined up."
+   ],
+   "scoundrel_profane": [
+    "{system}'s already the damn mark, {name}.",
+    "Already on it. {system}. Hell, I'm good.",
+    "We're already pointed at {system}. You're still paying me, you cheap bastard.",
+    "Can't steal the same shit twice, {name}. {system}'s ours.",
+    "{system} was locked before you asked. Smooth as hell.",
+    "Easiest damn job I ever did. {system}'s targeted already.",
+    "Relax, for crying out loud. {system}'s in the bag.",
+    "It's set, {name}. {system}. Let's get the hell out of here.",
+    "That lock's already open, genius. {system}'s targeted.",
+    "Still {system}. If I'd sold the damn thing, you'd know.",
+    "Check your pockets, {name}. You've already got bloody {system}.",
+    "Done before you asked. {system}. I'm billing you, tough shit.",
+    "{system}'s the target. Now move your ass, {name}.",
+    "Same damn mark as before: {system}.",
+    "I looked, {name}. {system}, already lined up. What a waste of my bloody talent."
+   ]
+  },
   "wrong_target": {
    "scoundrel": [
     "{system}? Nope, {name}. We want {next}.",

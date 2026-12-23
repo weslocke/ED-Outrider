@@ -4829,6 +4829,42 @@
     "{name}, that button has nothing to work with. {why}."
    ]
   },
+  "autotarget_already": {
+   "naval_us": [
+    "Target already set: {system}.",
+    "{name}, {system} is already targeted.",
+    "Negative action required. {system} is the current target.",
+    "Be advised: {system} already targeted.",
+    "Target confirmed, {system}. No change.",
+    "{system} already locked, {name}.",
+    "Request acknowledged. Target was already {system}.",
+    "No change to target. {system}.",
+    "Already on target: {system}.",
+    "{system} is set. Standing by to jump.",
+    "Target holds at {system}.",
+    "Check complete. {system} already targeted.",
+    "{name}, that system is already the target.",
+    "Nav shows {system} already selected.",
+    "Target is good. Still {system}, {name}."
+   ],
+   "naval_us_profane": [
+    "Already set: {system}.",
+    "{system} is already targeted, {name}. Not a damn thing to do.",
+    "No action. Target is {system}.",
+    "Be advised, {name}: that's already the target.",
+    "Target good. {system}. Same as before.",
+    "{system}, already locked.",
+    "Acknowledged. Was already {system}.",
+    "Target unchanged, {name}: {system}.",
+    "On target already. {system}.",
+    "{system} set. Clear to jump, {name}.",
+    "Holding on {system}. No keys pressed.",
+    "Check complete, {name}. Still {system}.",
+    "That's a repeat. {system} is already the damn target.",
+    "Nav already has {system}.",
+    "Already there, {name}. {system}. Jump when ready."
+   ]
+  },
   "wrong_target": {
    "naval_us": [
     "Target is {system}. The route's next stop is {next}.",

@@ -4868,6 +4868,42 @@
     "No target. {why}. Plot a route, then we hunt."
    ]
   },
+  "autotarget_already": {
+   "klingon": [
+    "{system} is already our prey, {name}!",
+    "We have {system} in our sights! We had it before you asked!",
+    "The target is already {system}! Now leap!",
+    "Ha! {system} is already marked for the hunt!",
+    "Already targeted! {system} cannot escape us twice!",
+    "{name}, the blade already points at {system}!",
+    "No need! {system} has been chosen, and it trembles!",
+    "I would target {system} again, but once is enough for a warrior!",
+    "{system} is still the target! What are we waiting for?",
+    "The hunt already has its quarry: {system}!",
+    "It is done, {name}! It was done before you spoke! {system}!",
+    "Our course to {system} stands! Give the order to jump!",
+    "Already set! {system}! Even a targ knows when it has the scent!",
+    "You ask for {system}, {name}? You already hold it by the throat!",
+    "{system} is locked! Less aiming, more conquest!"
+   ],
+   "klingon_profane": [
+    "{system} is already our damned prey, {name}!",
+    "By my father's beard, {system} is already targeted! Jump, damn it!",
+    "The blade already points at {system}! Hell, what more do you want?",
+    "Already marked! {system}! Any son of a targ could see it!",
+    "{name}, we had {system} by the throat before you opened your damn mouth!",
+    "Target it twice? {system} is not that bloody dangerous!",
+    "{system} is still the target! To hell with aiming, let us leap!",
+    "It is done! {system}! The button has suffered enough, damn you!",
+    "Ha! {system} was ours already! A damn fine choice!",
+    "The quarry is chosen, {name}! {system}! Now chase the bastard!",
+    "Already set! Stop sharpening the knife and use the damn thing! {system}!",
+    "Hell's gates, {name}, {system} is locked! Go!",
+    "I looked, I found, I did nothing! {system} was already targeted! Bah!",
+    "You want {system}? You have {system}! Crap, that was an easy victory!",
+    "{system} waits, targeted and terrified! Jump, or be damned!"
+   ]
+  },
   "wrong_target": {
    "klingon": [
     "Wrong prey, {name}! You target {system}. Our next stop is {next}!",

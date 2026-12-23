@@ -2514,6 +2514,25 @@
     "Targeting is not possible. {why}."
    ]
   },
+  "autotarget_already": {
+   "vulcan": [
+    "{system} is already the target.",
+    "The target is already set, {name}. No action was necessary.",
+    "{system} was targeted before you asked. I have changed nothing.",
+    "I cannot target {system} more than it is already targeted.",
+    "{name}. {system} remains the target. It has not moved.",
+    "Your request was fulfilled before it was made. {system} is targeted.",
+    "The target is {system}. It was {system} a moment ago as well.",
+    "No keys were pressed. {system} is already selected.",
+    "To repeat a completed task is a human habit. {system} is already the target.",
+    "{system} is already targeted, {name}. You may jump.",
+    "I have verified the target. It is {system}, as before.",
+    "The request is redundant. {system} is the current target.",
+    "{name}, you have already targeted {system}. I assumed you knew.",
+    "Target unchanged. {system}.",
+    "{system} is selected. A second selection would accomplish nothing."
+   ]
+  },
   "wrong_target": {
    "vulcan": [
     "You have targeted {system}. The next stop is {next}.",

@@ -24121,6 +24121,13 @@ class State:
         started a second run that overwrote the first's cancel token)."""
         return any(t and not t.done() for t in (self.autotarget_task, self.autotarget_test_task))
 
+    def autotarget_already(self, tgt):
+        """The system is the game's target now, as the run itself judges it (a one-jump stop: never a plotted route
+        that merely ends there)."""
+        end = None if tgt.get("one_jump") else lambda: self.journals.navroute_end
+        g = outrider.target.guard(self.status_now() or {}, tgt["id64"], end, self.music_now())
+        return bool(g) and g[0] == "already"
+
     def start_autotarget_test(self):
         """The Highway tab's "test now": one run against the nearest system a plain jump away (autotarget_test_target),
         whether or not auto-target is on. (response, HTTP status)."""
@@ -24162,10 +24169,13 @@ class State:
         if not dry and not h.open("target-test"):
             return {"error": h.device_error or h.status}, 400
         wait = self.autotarget_test_countdown if countdown is None else countdown
+        already = self.autotarget_already(tgt)
+        if already and fallback:   # no key to come: the page's answer at once, the game's window left alone
+            wait = 0
         test = {"seq": (self.autotarget_test or {}).get("seq", 0) + 1, "kind": kind, "state": "counting",
                 "system": tgt["name"], "why": None, "in": wait}
         gw = self.game_window
-        if fallback and gw is not None and gw.why_not() is None:   # brought forward at once; the countdown if not
+        if fallback and not already and gw is not None and gw.why_not() is None:   # brought forward at once; the countdown if not
             test.update({"in": 0, "front": True, "fallback": wait or self.autotarget_test_countdown})
         cancel = None
         if kind == "next":   # a cleared or replaced route stops it (cancel_autotarget)
@@ -24212,6 +24222,10 @@ class State:
             self.bump()
         if self._autotarget_stale(tgt, test, cancel):
             return   # switched off or the route changed meanwhile: nothing to say
+        # asked for and the target already: said now, not after waiting out the danger flag or auto honk for no key
+        if test and (self.journals.pos or {}).get("id64") == tgt["here"] and self.autotarget_already(tgt):
+            return self._autotarget_done(tgt, {"ok": False, "code": "already", "phase": 0, "label": "check before starting",
+                                               "dry_run": bool(self.highway_cfg.get("autotarget_dry_run"))}, test)
         # pressed in the first seconds after a jump or entering supercruise: the game's in-danger flag is still on
         # (arrival_danger_until). Said once, then waited out
         until = self.arrival_danger_until()
@@ -24309,6 +24323,11 @@ class State:
         print(f"highway auto-target{' test' if kind == 'test' else ' (target next)' if kind == 'next' else ''}: " + (
             f"targeted {name}" + (" (dry run, nothing pressed)" if res.get("dry_run") else "") if ok else
             f"{name} {why}" if already else f"failed to target {name} at step {res.get('phase')} ({res.get('label')}): {why}"))
+        # already the target: said when you asked for it (nothing else shows why no key was pressed: the author,
+        # 2026-12-23), not after a supercharge or a boxel's jump, where nobody waits for an answer
+        if say and already and test:
+            self.journals.moment("autotarget", iso_ts(time.time()), ok=True, what="already", system=name,
+                                 text=f"{name} is already the target.")
         if say and not already and not res.get("dry_run"):
             wrong = res.get("wrong") if res.get("code") == "wrong" else None   # said by name: you must not jump to it (Q3)
             self._tc_run_said = (res.get("wrong_id"), time.monotonic()) if wrong and not end else None

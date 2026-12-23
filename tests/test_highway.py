@@ -3307,6 +3307,37 @@ class HighwayAutoTarget(unittest.TestCase):
         asyncio.run(go("test"))
         self.assertEqual(seen, [False, True])
 
+    def test_a_target_asked_for_that_is_set_already_is_said(self):
+        """The author, 2026-12-23: a 🎯 on the system targeted already looked as if it did nothing. Said at once (no
+        countdown, no waiting out the arrival's danger flag, no key); ▶ test now too. After a supercharge: not said
+        (test_the_automatic_run...)."""
+        import asyncio
+        self.state.honker, self.state.targeter = self.honker, self.targeter
+        self.j.status_json = self.status
+        hwy_plot_exact(self)
+        self.now = time.time()
+        hwy_jump(self, -5, 101, "Neu A", 50)   # arrived 5 s ago: the danger flag is the arrival's
+        self.here = 101
+        self.status["flags"] |= self.T.FLAG_IN_DANGER
+        self.status["destination"] = {"System": 102, "Name": "Bridge B"}
+
+        async def go(kind):
+            body, status = self.state.start_autotarget_run(kind, aim=("highway", 2))
+            self.assertEqual((status, body.get("in"), body.get("front")), (200, 0, False), body)
+            await asyncio.wait_for(self.state.autotarget_test_task, 2)
+        for kind in ("next", "test"):
+            self.j.moments.clear()
+            asyncio.run(go(kind))
+            said = [(m["what"], m["ok"], m["system"], m["text"]) for m in self.j.moments if m["kind"] == "autotarget"]
+            self.assertEqual(said, [("already", True, "Bridge B", "Bridge B is already the target.")], kind)
+        self.assertEqual([n for n, v in self.game.writes if v], [])
+        self.assertEqual((self.state.autotarget_last["done"], self.state.autotarget_test["state"]), (True, "done"))
+        # a route plotted that ends there is not the target of a one-jump stop
+        self.status["destination"] = {"System": 777, "Name": "Hop"}
+        self.j.navroute_end = 102
+        tgt = {"id64": 102, "name": "Bridge B"}
+        self.assertEqual([self.state.autotarget_already(dict(tgt, one_jump=x)) for x in (True, False)], [False, True])
+
     def test_target_next_waits_out_the_arrivals_danger_flag(self):
         """The game sets in-danger on every jump until some 16-26 s after the arrival (logged in game 2026-10-09):
         Target next pressed then waits for it to clear and runs, where it refused "you are in danger". Interdicted,

@@ -151,6 +151,8 @@ KEYS = {
                      "{carrier}, {system} (where it is now)",
     "autotarget_nothing": "the co-pilot button asked to target the next route system with none to target: {why} (e.g. "
                           "'no route is plotted', 'the route is complete')",
+    "autotarget_already": "you asked for a target (a 🎯, Target next, the co-pilot button, ▶ test now) and the system is the "
+                          "game's target already, so no key was pressed: {system}",
     "wrong_target": "on a route you follow (the Highway, a survey or trade route), the system targeted in game is not its "
                     "next stop (said once per target, not while off the route, nor for a later stop of the route): {system} "
                     "(the system targeted), {next} (the route's next stop)",
@@ -726,6 +728,7 @@ SAMPLES = {
     "bookmarked": {"system": "Drojau LL-O b26-3"},
     "carrier_departs": {"minutes": 4, "carrier": "Out Of The Blue"},
     "autotarget_nothing": {"why": "no route is plotted"},
+    "autotarget_already": {"system": "Smojooe AR-E b25-8"},
     "wrong_target": {"system": "Smojooe AR-E b25-8", "next": "Pru Aim XY-Z d1"},
     "carrier_arrived": {"carrier": "Out Of The Blue", "system": "Smojooe AR-E b25-8"},
     "carrier_locked": {"carrier": "Out Of The Blue", "system": "Smojooe AR-E b25-8"},
@@ -794,7 +797,7 @@ ROW_KEYS = {
     "fss": ("fss_done", "fss_nothing", "fss_unfinished"), "leaving": ("leaving",),
     "fuel": ("fuel_low", "fuel_star", "fuel_target", "fuel_topup"), "scoop": ("tank_full",), "scoopstop": ("scoop_stopped",),
     "supercharge": ("supercharged",), "refuelshort": ("fuel_short",), "lastscoop": ("fuel_last_scoop",),
-    "autotarget": ("autotarget_nothing",), "wrongtarget": ("wrong_target",),
+    "autotarget": ("autotarget_nothing", "autotarget_already"), "wrongtarget": ("wrong_target",),
     "find": ("find_body", "find_bio", "mapped_before", "sample_clear"), "jumponium": ("jumponium",),
     "sampling": ("bio_done_last", "bio_done_enough", "bio_done_more", "bio_tag_near", "left_body"), "approach": ("high_g",),
     "bodybrief": ("body_brief",), "docking": ("docking_granted", "docking_denied"), "sell": ("docked_sell", "sold", "undocked_unsold", "unsold_urgent"), "saleleft": ("sale_left",),

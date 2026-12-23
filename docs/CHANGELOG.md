@@ -2,6 +2,15 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Auto-target says that a system is the target already
+- **Why:** a 🎯, Target next or the co-pilot button on the system targeted already said so in the console only: it looked as
+  if it did nothing (the author).
+- **The change:** a run you asked for answers with a message on the page, a card and a spoken line in its personality (moment `autotarget` what
+  `already`, speech key `autotarget_already`, 15 lines a list, 300 in all). At once: no countdown, no window brought
+  forward, no waiting out the arrival's danger flag (`State.autotarget_already`). Still silent after a supercharge or a
+  boxel's jump, where nobody asked.
+- **Tests:** test_highway (`test_a_target_asked_for_that_is_set_already_is_said`), the smoke block of batch 25.
+
 ## 2026-12-23 · Cancel plot under the route's list
 - **Why:** the only way to drop a route or an EDDB2 flight plan was Clear route, in the plot form that is folded while a
   route is followed (the author's ask).
