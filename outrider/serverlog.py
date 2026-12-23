@@ -12,7 +12,7 @@ Other programs Outrider runs (the players, the clipboard) still write to the ter
 On the terminal only (the log keeps every line as printed), main() gives the Tees a `Console`: each line starts
 with the time (a line with the date first, and again when the day changes), a line's subject ("auto honk:") is
 padded so what follows lines up, and on a real terminal a long line wraps under its text. Under systemd (its
-journal adds its own times: JOURNAL_STREAM is set) the times and the date lines are left out.
+journal adds its own times: JOURNAL_STREAM names the terminal's stream) the times and the date lines are left out.
 
 Secrets never reach the log: `hide(value)` (the [server] and [mcp] passwords, the AI key, the EDSM and Inara keys)
 replaces a value of SECRET_MIN characters or more wherever it appears, in the lines already kept too. The code also

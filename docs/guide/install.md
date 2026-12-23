@@ -76,7 +76,7 @@ what's new.
   The start-up log says so first, with why.
 - **If Outrider stops answering for 20 s,** the starting page says so and points at its terminal and
   `data/outrider.log`. It opens by itself if Outrider comes back.
-- **A database that cannot be opened** is said there and in the terminal, with the command that puts a backup back.
+- **A database that cannot be opened** is said there and in the terminal, with the command that puts a backup back (or, when the file is only locked, not writable or the disk is full, what to check).
 - **The very first start** (no database yet) on the game PC opens the page in your browser by itself. A card at the
   top says what it found: how many journals, from which folder and which months, the systems visited and what speaks.
   `[server] open_browser = false` turns the opening off; it never happens in Docker, under the

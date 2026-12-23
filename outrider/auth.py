@@ -59,7 +59,8 @@ def check_token(secret, password, token, revoked=()):
 
 def password_ok(given, password):
     """Constant-time comparison of a sign-in attempt with the configured password."""
-    return isinstance(given, str) and bool(password) and hmac.compare_digest(given.encode(), password.encode())
+    return isinstance(given, str) and bool(password) and hmac.compare_digest(
+        given.encode("utf-8", "surrogatepass"), password.encode("utf-8", "surrogatepass"))   # JSON can hold a lone surrogate
 
 
 def is_loopback(remote):

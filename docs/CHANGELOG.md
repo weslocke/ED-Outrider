@@ -2,6 +2,26 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 1: security, config and startup
+- **Why:** eleven bugs from the review of the whole code on 2026-12-23 (round 15).
+  - A device that may open Settings could set the backup folder to `static`, which the page serves, and download a
+    backup with every key in it. The same went for the database's place.
+  - Changing only the AI's address, or the MCP bridge's, sent the stored key or password to the new one.
+  - A sign-in with a password no text can hold answered 500 and was not counted as a wrong one.
+  - `[server] radius` saved in Settings did nothing once a radius had been picked on the page.
+  - An import file with a broken header line answered 500, as did the unsold export with no journals.
+  - With `[server] host` set to one address, the MCP bridge found nothing on 127.0.0.1 unless the overlay ran.
+  - `--db=~/...` gave the service and the restore command another database.
+  - A database without the right to write to it was called damaged, with a restore command.
+  - Started without a console (pythonw), Outrider ended at once. A terminal opened from a systemd desktop lost its times.
+- **The change:** `served_folder` refuses `[server] db` and `backup_dir` inside `static/` or `data/fonts/`, in Settings
+  and in the file (then the default is used, with a line saying so), and `/static/` never answers for a backup, a
+  database, a log or a config file. `SECRET_ADDRESSES`: a new address needs its secret
+  typed again in the same save. A saved radius clears the page's older pick. `listen_loopback` runs with or without
+  the overlay. `db_open_words` tells a file Outrider may not use from a damaged one. `to_systemd_journal` compares the
+  stream JOURNAL_STREAM names.
+- **Tests:** test_review15 (Config, Startup).
+
 ## 2026-12-22 · Fable round 14, batch 5: the carrier path, boxels, the overlay on a second monitor, /obs signed out
 - **Why:** six bugs from the Fable sweep of 2026-12-22.
   - A carrier's path put a booked jump that was never sighted after a later sighting elsewhere, so the Galaxy map drew

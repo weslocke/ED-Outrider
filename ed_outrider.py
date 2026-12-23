@@ -1116,7 +1116,22 @@ CONFIG_RANGES = {
 CONFIG_CHECKS = {**{("highway", "autotarget_" + k): _config_plot_steps for k in ("search", "submit", "plot", "target")},
                  ("highway", "autotarget_keys"): _config_target_keys,
                  ("screenshots", "crop"): lambda v: _config_crop(v),
+                 **{("server", k): lambda v: _config_private_path(v) for k in ("db", "backup_dir")},
                  **{k: _config_range(*r) for k, r in CONFIG_RANGES.items()}}
+
+
+# a secret and the address it is sent to: an address changed to another place needs the secret typed again in the same
+# save, or whoever may open Settings could have the stored one sent to a place of their own (review 15 #5)
+SECRET_ADDRESSES = {("assistant", "base_url"): ("api_key", "the API key"), ("mcp", "url"): ("password", "the password")}
+
+
+def url_origin(url):
+    """(scheme, host, port) of an address, for whether two are the same place; None when it has none."""
+    try:
+        u = urllib.parse.urlsplit(str(url or "").strip())
+        return (u.scheme.lower(), u.hostname, u.port or {"http": 80, "https": 443}.get(u.scheme.lower())) if u.hostname else None
+    except ValueError:
+        return None
 
 
 def has_journals(folder):
@@ -1299,6 +1314,36 @@ def screenshots_settings(ss, num, flag):
             "codex_show": flag("screenshots", ss, "codex_show", d["codex_show"])}
 
 
+def served_folder(path):
+    """Whether `path` is, or is inside, a folder the page serves to anyone it answers (static/, the fan fonts). The
+    database, its log or a backup written there could be downloaded, with every key they hold (review 15 #4)."""
+    real = os.path.realpath(path)
+    for root in (os.path.realpath(d) for d in (STATIC_DIR, FONT_DIR)):
+        a, b = os.path.normcase(real), os.path.normcase(root)
+        if a == b or a.startswith(b.rstrip(os.sep) + os.sep):
+            return True
+        # the same folder by another spelling (Windows' \\\\?\\ or a share's name, a disk that ignores case): the file itself
+        up = real
+        while True:
+            try:
+                if os.path.samefile(up, root):
+                    return True
+            except (OSError, ValueError):   # not there yet: its parent
+                pass
+            if os.path.dirname(up) == up:
+                break
+            up = os.path.dirname(up)
+    return False
+
+
+def _config_private_path(v):
+    """A [server] path for files that hold keys: never in a folder the page serves (served_folder)."""
+    v = _config_str(v)
+    if v and served_folder(os.path.join(SCRIPT_DIR, os.path.expanduser(v))):
+        raise ValueError("must not be in a folder the page serves")
+    return v
+
+
 def settings_from(cfg, args, env_journals=None, detected=((), ())):
     """Resolve every setting with the precedence flag > env > config > default/auto-detect."""
     j, sv, df, sp = (_config_section(cfg, s) for s in ("journals", "server", "defaults", "spansh"))
@@ -1379,7 +1424,7 @@ def settings_from(cfg, args, env_journals=None, detected=((), ())):
         # a relative --db is relative to the current folder, like every other path flag; a relative db in the
         # config file is relative to the repository folder (where this script is), so a copied folder keeps working
         "db": (os.path.abspath(os.path.expanduser(args.db)) if args.db
-               else os.path.join(SCRIPT_DIR, os.path.expanduser(num("server", sv, "db", _config_str, None) or DB_PATH))),
+               else os.path.join(SCRIPT_DIR, os.path.expanduser(num("server", sv, "db", _config_private_path, None) or DB_PATH))),
         "unsold_warn": num("defaults", df, "unsold_warn", int, UNSOLD_WARN),
         "unsold_urgent": num("defaults", df, "unsold_urgent", int, UNSOLD_URGENT),
         "bio_min": num("defaults", df, "bio_min", int, BIO_MIN),
@@ -1423,7 +1468,7 @@ def settings_from(cfg, args, env_journals=None, detected=((), ())):
         # your own alert sounds: <name>.wav files replacing sounds.json's (review S16); "" for none
         "sound_dir": os.path.join(SCRIPT_DIR, os.path.expanduser(str(spk["sound_dir"])))
                      if isinstance(spk.get("sound_dir"), str) and spk["sound_dir"].strip() else "",
-        "backup_dir": os.path.join(SCRIPT_DIR, os.path.expanduser(num("server", sv, "backup_dir", _config_str, None) or BACKUP_DIR)),
+        "backup_dir": os.path.join(SCRIPT_DIR, os.path.expanduser(num("server", sv, "backup_dir", _config_private_path, None) or BACKUP_DIR)),
         "backup_keep": max(1, num("server", sv, "backup_keep", int, BACKUP_KEEP)),
         "backup_every_days": max(0.0, num("server", sv, "backup_every_days", float, BACKUP_EVERY_DAYS)),
         # at least 1 (a Semaphore(0) would hang every body fetch, a negative one fails at start), and a map of
@@ -7584,7 +7629,10 @@ def import_items(text, required, what, header):
         delim = ";" if ";" in head and "," not in head else ","
         decimal_comma = delim == ";"
         reader = csv.reader(io.StringIO(text), delimiter=delim)
-        cols = [c.strip().lower() for c in next(reader)]
+        try:
+            cols = [c.strip().lower() for c in next(reader)]
+        except csv.Error as e:   # as for the rows below
+            raise ValueError(f"not a CSV file Outrider can read (line {reader.line_num}: {e})") from None
         missing = [c for c in required if c not in cols]
         if missing:
             raise ValueError(f"no {', '.join(missing)} column (Outrider's CSV export starts {header})")
@@ -10147,6 +10195,14 @@ class State:
                         return {"error": why}, 400
                     notes += more
                 n += 1
+        now = {(s["section"], k["key"]): k["value"] for s in outrider.config_edit.entries(config_text(st), config_choices())
+               for k in s["keys"]}
+        for (sec, key), (secret, words) in SECRET_ADDRESSES.items():
+            to, was = str(changes.get(sec, {}).get(key) or "").strip(), str(now.get((sec, key)) or "").strip()
+            # an address this cannot read may still be one to the program that calls it: another place, too
+            if key in changes.get(sec, {}) and secret not in changes[sec] and now.get((sec, secret)) and to != was and \
+                    (url_origin(to) != url_origin(was) or url_origin(to) is None):
+                return {"error": f"[{sec}] {key}: type {words} again too, since it is sent to the new address"}, 400
         try:
             cfg = outrider.config_edit.tomllib.loads(text)
         except (outrider.config_edit.tomllib.TOMLDecodeError, ValueError) as e:
@@ -10175,6 +10231,9 @@ class State:
             os.replace(tmp, real)
         except OSError as e:
             return {"error": f"cannot write {path}: {e}"}, 500
+        if "radius" in changes.get("server", {}):   # it is the newer pick now: the Where tile's older one no longer wins
+            meta_set(self.db, "radius_choice", None)
+            self.db.commit()
         live = self.config_live(saved, [(sec, key) for sec, keys in changes.items() for key in keys])
         return {"ok": True, "path": path, "changed": n, "backup": real + ".bak" if existed or os.path.exists(real + ".bak") else None,
                 "restart": n > len(live), "live": live, **({"note": "; ".join(notes)} if notes else {})}, 200
@@ -16318,7 +16377,10 @@ class State:
     def _unsold_rows(self):
         args = argparse.Namespace(commander=None, since=None, ignore_deaths=False, bonus_rate=None,
                                   no_odyssey=False, top=0)
-        events = outrider.unsold.read_events(LIVE_DIRS + LEGACY_DIRS, self.journals.files_not_mine())
+        try:
+            events = outrider.unsold.read_events(LIVE_DIRS + LEGACY_DIRS, self.journals.files_not_mine())
+        except FileNotFoundError:   # no journals: an empty table, as every other export
+            return []
         return outrider.unsold.analyse(events, args)["exploration"]["rows"]
 
     def export_rows(self, what):
@@ -24833,10 +24895,40 @@ def listen_info(host, port, addresses=(), container=False, platform=None):
     return dict(out, urls=[f"http://{x}:{port}/tablet" for x in hosts], firewall=platform == "win32")
 
 
+async def listen_loopback(runner, host, port, overlay):
+    """127.0.0.1 as well as `host`, where loopback_too says so. `overlay`: the overlay window runs."""
+    if not loopback_too(host):
+        return
+    try:
+        await web.TCPSite(runner, "127.0.0.1", port).start()
+    except OSError as e:
+        if overlay:
+            outrider.notices.warn("overlay_bind", f"cannot listen on 127.0.0.1:{port} for the in-game overlay window: "
+                                  f"{e.strerror or e}")
+        else:   # only the MCP bridge and this PC's own browser miss it: no card
+            print(f"cannot listen on 127.0.0.1:{port} as well: {e.strerror or e}", file=sys.stderr)
+
+
+# SQLite's result codes for a database that is whole but cannot be used now: no right to it, locked, no space
+DB_ACCESS_CODES = {sqlite3.SQLITE_PERM, sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_READONLY,
+                   sqlite3.SQLITE_FULL, sqlite3.SQLITE_CANTOPEN}
+
+
+def db_open_words(path, e, restore):
+    """What to say when the database cannot be opened (sqlite3.DatabaseError `e`): a file or folder Outrider may not
+    use is not a damaged one, and no backup helps with it (review 15 #66); else how to put a backup back."""
+    head = f"The database {path} cannot be opened ({e}). "
+    if (getattr(e, "sqlite_errorcode", None) or 0) & 0xff in DB_ACCESS_CODES:
+        return head + ("Nothing says it is damaged: check that you may write to the file and its folder, that the disk is "
+                       "not full and that no other program holds it.")
+    return head + (f"A backup can be put back: {restore} "
+                   "(--list-backups lists them; the restore keeps the damaged file beside it).")
+
+
 def loopback_too(host):
-    """Whether Outrider listens on 127.0.0.1 as well as `host`: the overlay window talks to this PC's loopback (where no
-    sign-in is asked), and a [server] host set to one LAN address does not listen there, nor IPv6's own loopback ::1
-    (complete review 2026-10-30: the window was never answered)."""
+    """Whether Outrider listens on 127.0.0.1 as well as `host`: the overlay window and the MCP bridge talk to this PC's
+    loopback (where no sign-in is asked), and a [server] host set to one LAN address does not listen there, nor IPv6's
+    own loopback ::1 (complete review 2026-10-30: the window was never answered; review 15 #149: nor the bridge)."""
     if ":" in str(host or "") and outrider.auth.is_loopback(host):
         return True
     return host not in WILDCARD_HOSTS and host != "localhost" and not outrider.auth.is_loopback(host)
@@ -24874,6 +24966,9 @@ def allowed_hosts(host, port, extra=(), own=own_addresses):
     return out
 
 
+PRIVATE_FILE_RE = re.compile(r"\.(zip|sqlite|toml|log|bak)(?![a-z])", re.IGNORECASE)
+
+
 def request_guard(allowed):
     """Middleware: answer only the expected Host names (`allowed`; None skips that check), and refuse a
     state-changing request sent by another site. A plain cross-origin form POST or sendBeacon needs no
@@ -24904,6 +24999,8 @@ def request_guard(allowed):
             site = request.headers.get("Sec-Fetch-Site")
             if site and site not in ("same-origin", "none"):
                 return web.json_response({"error": "refused: the request came from another web site"}, status=403)
+        if request.path.startswith("/static/") and PRIVATE_FILE_RE.search(request.path):
+            raise web.HTTPNotFound()   # nothing the page needs: a backup or a database an older setting put there
         resp = await handler(request)
         if getattr(resp, "content_type", None) == "text/html":
             # no other site may frame a page (review 2026-10-23 S4-B16: the loopback page, signed in by being this
@@ -26914,7 +27011,7 @@ def service_args(args):
     if getattr(args, "config", None) and os.path.abspath(args.config) != os.path.abspath(CONFIG_PATH):
         out += ["--config", os.path.abspath(args.config)]
     if getattr(args, "db", None):
-        out += ["--db", os.path.abspath(args.db)]
+        out += ["--db", os.path.abspath(os.path.expanduser(args.db))]   # as settings_from reads it
     for flag in ("host", "port", "radius"):
         if getattr(args, flag, None) is not None:
             out += [f"--{flag}", f"{getattr(args, flag):g}" if flag == "radius" else str(getattr(args, flag))]
@@ -27353,7 +27450,7 @@ async def run(args, st):
     radius_flag = args.radius   # --radius on the command line beats a radius chosen on the page
     # what --restore needs besides the zip's name to find this database (S44's command): the --config and --db given
     restore_extra = ([] if os.path.abspath(args.config) == os.path.abspath(CONFIG_PATH) else ["--config", os.path.abspath(args.config)]) \
-        + (["--db", os.path.abspath(args.db)] if args.db else [])
+        + (["--db", os.path.abspath(os.path.expanduser(args.db))] if args.db else [])
     service = service_args(args)   # S70: what the service starts Outrider with, as given now (not the config's values)
     args.host, args.port, args.radius, args.db = st["host"], st["port"], st["radius"], st["db"]
     if outrider.unsold:
@@ -27449,9 +27546,7 @@ async def run(args, st):
     except sqlite3.DatabaseError as e:
         # a damaged database (review 2026-10-23 S4-S2: a traceback, and the starting page went "not reachable"): what to
         # do, in the terminal and on the starting page for a little while, then the exit
-        why = (f"The database {args.db} cannot be opened ({e}). A backup can be put back: "
-               f"{restore_command(None, install_kind(), os.name == 'nt', extra=restore_extra)} "
-               "(--list-backups lists them; the restore keeps the damaged file beside it).")
+        why = db_open_words(args.db, e, restore_command(None, install_kind(), os.name == "nt", extra=restore_extra))
         print(f"cannot start: {why}", file=sys.stderr)
         starting.phase, starting.why = "failed", why
         try:
@@ -27681,12 +27776,7 @@ async def run(args, st):
         await spansh.close()
         await state.upload_session.close()
         raise SystemExit(1)
-    if state.overlay_runner and loopback_too(args.host):
-        try:
-            await web.TCPSite(runner, "127.0.0.1", args.port).start()
-        except OSError as e:
-            outrider.notices.warn("overlay_bind", f"cannot listen on 127.0.0.1:{args.port} for the in-game overlay window: "
-                                  f"{e.strerror or e}")
+    await listen_loopback(runner, args.host, args.port, bool(state.overlay_runner))
     # a wildcard address is not a place a browser can go (and not a name the Host check answers): loopback is (shown)
     print(f"serving on http://{shown}:{args.port}/ (Ctrl-C to stop)")
     # the automatic backup that covers crashes (no Shutdown event, so no quit backup): at start, when due
@@ -27792,8 +27882,19 @@ async def finish_backup(state, wait=None):
         await asyncio.gather(t, return_exceptions=True)
 
 
+def to_systemd_journal(stream, env=None):
+    """Whether `stream` goes to systemd's journal, which adds its own times: JOURNAL_STREAM names it (device:inode).
+    The variable alone says nothing: a terminal opened from a desktop that runs as a systemd unit inherits it."""
+    try:
+        st = os.fstat(stream.fileno())
+    except (AttributeError, OSError, ValueError):   # no stream (pythonw), or one without a file
+        return False
+    return (os.environ if env is None else env).get("JOURNAL_STREAM") == f"{st.st_dev}:{st.st_ino}"
+
+
 def main(argv=None):
-    sys.stdout.reconfigure(line_buffering=True)
+    if sys.stdout is not None:   # None under pythonw on Windows, which has no console
+        sys.stdout.reconfigure(line_buffering=True)
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                 epilog=__doc__.split("\n\n", 1)[1],
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -27834,7 +27935,7 @@ def main(argv=None):
     # Outrider's own log (S5b): the server's lines from here on, for Show log and <db dir>/outrider.log (opened in
     # run()); put back when main() ends, so a test calling it leaves nothing behind. The terminal's lines start with
     # the time, their subjects lined up (outrider.serverlog.Console; no times under systemd, whose journal has its own)
-    console = outrider.serverlog.Console(times=not os.environ.get("JOURNAL_STREAM"))
+    console = outrider.serverlog.Console(times=not to_systemd_journal(sys.stdout))
     restore_streams = outrider.serverlog.install(console=console) if serving else None
     restart = None
     try:

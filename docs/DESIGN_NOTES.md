@@ -1861,7 +1861,8 @@ upstream project's choices, not rules of the game.
   each line as printed (they carry their own times), so a line matched in a test or a guide reads the same there. The
   subject is padded only for a few lower-case words before the first ": " (never a path or an exception's name). Long
   lines wrap only on a real terminal: a pipe (Docker's log, a file) keeps whole lines for grep. Under systemd
-  (JOURNAL_STREAM set) the times go, since the journal adds its own.
+  (JOURNAL_STREAM names the stream itself, not merely set: a desktop's terminal inherits it) the times go, since the
+  journal adds its own.
 - **Chat read aloud stays private and polite** (#17, `Journals.handle_chat`, page.js `takeChat` / `chatPump`): other
   players' words are kept in memory only (Journals.chat, CHAT_KEEP; in the checkpoint so a retried tick never reads
   them twice), never in the database, outrider.log or the voice's cache (api/say and api/say/play take `private`:
