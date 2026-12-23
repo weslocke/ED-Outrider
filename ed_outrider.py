@@ -3473,6 +3473,15 @@ def carrier_place(c, pos, locate, row=None, aboard=False):
             "here": bool(pos and pos.get("id64") is not None and str(pos["id64"]) == str(id64))}
 
 
+def aged(moment, now=None):
+    """A payload's moment ({ts, ...}) with age_s, how long ago ts was by this PC's clock: the page puts it on its own (a
+    tablet's may be off it). None, or one without a readable ts, as it is."""
+    try:
+        return dict(moment, age_s=round(max(0.0, (time.time() if now is None else now) - ts_seconds(moment["ts"])), 1))
+    except (KeyError, TypeError, ValueError):
+        return moment
+
+
 def surface_m(lat1, lon1, lat2, lon2, radius):
     """Great-circle metres between two latitude/longitude points on a body of `radius` m."""
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -10097,7 +10106,7 @@ class State:
             "route_lists": {"choices": self.route_lists(), "key": self.route_list_key()},
             "highway": self.highway_summary(),
             "dry_stretch": self.dry_stretch_summary(),   # S2: the last scoopable star before a stretch the fuel won't cover
-            "docking": self.docking_shown(),   # #3: the pad you were given (#12: where, its diagram), or why a station refused
+            "docking": aged(self.docking_shown()),   # #3: the pad you were given (#12: where, its diagram), or why a station refused
             "survey": self.survey_summary(),   # Road to Riches / Exomastery: the line under the tiles, as the Highway's
             # Plot Route's "← destination" (S9-S33): the system targeted in the game, here so it moves with every target
             "game_target": (lambda g: {"name": g["name"], "id": str(g["id64"])} if g and g.get("name") else None)(self.game_target()),
@@ -10130,7 +10139,7 @@ class State:
             "systems": self.systems_marked(),   # S20: the ✦/✪ judged against your codex as it is now
             "target": dict(with_id(self.current_target()), leaving=self.leaving_summary(pos["id64"]),
                            hop=self.target_hop(self.current_target())) if self.current_target() and pos else with_id(self.current_target()),
-            "arrival": self.arrival,
+            "arrival": aged(self.arrival),
             "scan_version": self.scan_version, "history_version": self.history_version, "left_seq": self.left_seq,
             # the body the suggested order starts from moved (an approach, a drop at a star): Here's key (review round 11 A)
             "body_seq": self.journals.body_last_seq,
@@ -22193,6 +22202,9 @@ class State:
                 self._pins_at.add(pid)   # as a new one: reset where it is, it was reached again at once
                 self.db.execute("UPDATE surface_pins SET reached_ts=NULL WHERE id=?", (pid,))
             elif act == "activate":
+                h = self.surface_here()
+                if h and (h["system"], h["name"]) == (system, bname) and self.pin_reached(h, row):
+                    self._pins_at.add(pid)   # 📍 by the ship you stand at, pinned already: to come back to
                 self.db.execute("UPDATE surface_pins SET reached_ts=NULL WHERE id=?", (pid,))
                 meta_set(self.db, "pin_active", {"system": system, "body": bname, "id": pid})
             elif act == "rename":

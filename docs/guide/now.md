@@ -147,9 +147,10 @@ On a planet, the [surface map](#-the-surface-map) appears and Now makes room for
 - **Next** is the job on this body:
   - the sample run under way: "Bacterium Volu 2/3 · 142 of 500 m from the nearest sample · keep going" or "✓ clear to
     sample";
-  - else the next genus not started, or one whose samples died with your ship ("Bacterium lost ✗ · sample again");
+  - else the next genus not started, or one whose samples died with your ship ("Bacterium lost ✗ · sample again"); one under
+    your per-species minimum is marked *small* and never the job;
   - the pin you fly to;
-  - or "✓ nothing left on this body", with where your ship is.
+  - or "✓ nothing left on this body" ("nothing worth sampling left" when only small ones are), with where your ship is.
 - **Only warnings stay:** the data aboard at your amber level (or a high-g approach's stakes) and low fuel, each on one
   line; a sample run on another body; the wrong suit; another body of this system targeted; and the newest caption.
 - **Leaving the body** brings back Route, Boxel, Here, the streak and the session.

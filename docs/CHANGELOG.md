@@ -2,6 +2,24 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 8: Here, Now, Nearby and the maps
+- **Why:** nineteen bugs from the same review.
+  - **Here:** jumping into a system you were viewing left it "viewing · 0.00 ly away", without its to-do line or the Overview's
+    surface map. A system found by name kept the distance of the moment you looked it up. The body panel lost a half-typed pin
+    at each refresh, and said "PristineResources".
+  - **Now:** a body you skipped, or one someone else had mapped, read "under your threshold". On a body, the next genus could
+    be one under your per-species minimum. A tablet with its clock off the PC's never showed the arrival card. Two quick
+    clicks on a control left Now.
+  - **Surface map:** a far marker's distance and bearing were a flat map's (12° off near a pole), unlike the pin line's beside it.
+    📍 on a site pinned it again each time. "-12,45.67" and "12.34 South" were read as other places.
+  - **Nearby:** Boxel and the route pane asked the server (and Spansh) on every view, in every window; one that failed stayed on
+    "loading…". A bookmark removed stayed in the sweep.
+  - **Maps:** a next stop outside the radius was not called that; retries piled up while Spansh was down; a failed Galaxy update
+    was never tried again. Path "everything" was the last 5,000 jumps, and says so.
+- **The change:** `surfLocal` uses the server's great-circle formulas. The payload's `arrival` and `docking` carry `age_s`
+  (`aged`), timed on the page's own clock. `destVerdict` knows `skipped` and `mapped`. `pinTyped` / `pinRetype` keep the typed pin.
+- **Tests:** page_unit (batch 8), test_review15 (Page).
+
 ## 2026-12-23 · Whole-codebase review, batch 7: the server's figures and lists
 - **Why:** seventeen bugs from the same review.
   - **Search:** "Unscanned bio signals" online left out a system you had only passed through. Each search left a copy of

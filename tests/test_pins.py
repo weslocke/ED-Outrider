@@ -99,13 +99,14 @@ class Pins(unittest.TestCase):
         rows = self.state.pins_summary()["here"]["pins"]
         self.assertEqual([(r["name"], r["reached"], r["active"]) for r in rows], [("Wreck", True, False), ("Beacon", False, True)])
         # tapped: the reached one is active again; in the ship (not on foot, not in the SRV) 200 m is arrived (250 m)
+        self.at(0.0, lon_for(11000), flags=0, flags2=0)     # (tapped where you stand it is one to come back to)
         self.post(action="activate", id=rows[0]["id"])
         self.at(0.0, lon_for(11800), flags=0, flags2=0)
         self.state.pin_watch()
         self.assertEqual(self.said()[4:], [("arrived", "Wreck")])
         # on foot, 200 m is not yet (50 m): said as set instead
-        self.post(action="activate", id=rows[0]["id"])
         self.at(0.0, lon_for(11800), flags=0, flags2=1)
+        self.post(action="activate", id=rows[0]["id"])
         self.state.pin_watch()
         self.assertEqual(self.said()[5:], [("set", "Wreck")])
 

@@ -1529,6 +1529,116 @@ t("The flight log import: the commander picked outlives a redraw, an open list i
       uploadsLetGo(); renderUploads(); return [kept, held, sel() !== was];
     } finally { data = d; [IM.commander, uploadsDrawn] = keep; box.innerHTML = keep[2]; } })()`, ["B", true, true]);
 });
+// ---- review 2026-12-23, batch 8: Here, Now, Nearby and the maps ----
+// a snippet with the page's `data` (and what else it names) put back after it
+const kept = (names, body) => ev(`(() => { const keep = [${names}]; try { ${body} } finally { [${names}] = keep; } })()`);
+t("parsePinCoords: a comma between whole degrees, hemispheres written out (#75)", () => {
+  for (const [s, lat, lon] of [["-12,45.67", -12, 45.67], ["10,20", 10, 20], ["12,5, 45,25", 12.5, 45.25], ["12.34 South, 45.67 West", -12.34, -45.67],
+                               ["South 12.34 West 45.67", -12.34, -45.67], ["45.67° east 12.34° north", 12.34, 45.67], ["12.5,-3.25", 12.5, -3.25],
+                               ["12,5 / 45.25", 12.5, 45.25], ["12.34 S, 45.67 E on 3 a", -12.34, 45.67]])
+    eq(`parsePinCoords(${JSON.stringify(s)})`, {lat, lon});
+});
+t("surfLocal: the server's great-circle distance and bearing (#74)", () => {
+  const go = (lat, lon, la, lo, radius) => { const r = ev(`surfLocal({lat: ${lat}, lon: ${lon}, radius: ${radius}}, ${la}, ${lo})`); return [Math.round(r.dist / 100) / 10, Math.round(r.brg)]; };
+  assert.deepStrictEqual(go(80, 0, 82, 20, 300000), [19.3, 48]);
+  assert.deepStrictEqual(go(45, 179, 50, -173, 300000), [38.5, 44]);
+  const near = ev(`surfLocal({lat: 10, lon: 20, radius: 1e6}, 10.01, 20)`);
+  assert.ok(Math.abs(near.north - 174.5) < .1 && Math.abs(near.east) < 1e-6, JSON.stringify(near));
+});
+t("destVerdict: a body you skipped, one only someone else mapped, are not under your threshold (#73)", () => {
+  const go = (l, skip) => kept("data", `data = {plan_skip: {id64: "7", bodies: ${JSON.stringify(skip)}}};
+    return destVerdict(null, Object.assign({id64: "7"}, ${JSON.stringify(l)}), [], {name: "1 a", type: "Planet"}).v;`);
+  assert.deepStrictEqual([go({bio_pending: [{body: "1 a"}]}, ["1 a"]), go({bio_pending: [{body: "1 a"}]}, []), go({unmapped: [{body: "1 a", mapped_before: true}]}, []),
+    go({unmapped: [{body: "1 a"}]}, []), go({}, ["1 a"])], ["skipped", "under", "mapped", "under", "none"]);
+  assert.match(ev(`destSpoken({name: "1 a", type: "Planet"}, {it: null, v: "skipped"})`), /you skipped it/);
+});
+t("Now's arrival card is timed on this device's clock (#71)", () => {
+  kept("data", `const old = new Date(Date.now() - 300000).toISOString();   // the PC's clock is five minutes behind
+    data = {position: {id: "7"}, arrival: {id64: "7", ts: old, undiscovered: true, age_s: 2}, docking: null}; takeAge(data.arrival);
+    window.__a = nowHeadline(null, {}); data = {position: {id: "7"}, arrival: null, docking: {ts: old, words: "no", age_s: 30}}; takeAge(data.docking); window.__b = nowHeadline(null, {});`);
+  assert.match(ev("__a"), /Undiscovered/); assert.match(ev("__b"), /Docking denied/);
+});
+t("Now on a body: a species under your minimum is not the job (#72)", () => {
+  const go = genera => { kept("data, obData, bioSpeciesMinCfg", `bioSpeciesMinCfg = 2e6; data = {sampling: null, pins: null, surface: null, levels: null};
+    obData = {bodies: [{name: "1 a", bio: ${genera.length}, genera: ${JSON.stringify(genera.map(g => g.genus))}, organics: [], bio_guess: ${JSON.stringify(genera)}}]};
+    window.__n = nowBodyNext({body: "1 a"});`); return ev("__n").replace(/<[^>]+>/g, " ").replace(/\s+/g, " "); };
+  const small = {genus: "Bacterium", best: "Bacterium Cerbrus", species: ["Bacterium Cerbrus"], value: 1.69e6}, big = {genus: "Stratum", best: "Stratum Tectonicas", species: ["Stratum Tectonicas"], value: 19e6};
+  assert.match(go([small, big]), /Stratum 0\/3 .*Tectonicas/);
+  const one = go([small]);
+  assert.match(one, /nothing worth sampling left on this body/); assert.match(one, /small/);
+  assert.match(go([Object.assign({}, small, {codex_new: true}), big]), /Bacterium 0\/3/);
+});
+t("The legend's pin button goes to the pin already there (#77)", () => {
+  const go = pins => kept("data, pinsPost", `const sent = []; pinsPost = b => sent.push([b.action, b.id ?? null]);
+    data = {position: {id: "7", name: "Sys"}, pins: {here: {body: "Sys 1 a", pins: ${JSON.stringify(pins)}}}};
+    const b = document.createElement("button"); b.dataset.pingo = "1.5,2.5"; b.dataset.pinname = "Site U1"; pinLegendClick({target: b, preventDefault() {}}); return JSON.stringify(sent);`);
+  assert.deepStrictEqual([go([{id: 4, lat: 1.50001, lon: 2.5}]), go([{id: 4, lat: 1.6, lon: 2.5}])], ['[["activate",4]]', '[["add",null]]']);
+});
+t("Here: the system you jumped into is no longer \"viewing\" (#87), a found one's distance follows you (#88)", () => {
+  const sys = id => ({id64: id, name: "S" + id, bodies: [], leaving: null, value_now: 0, value_max: 0});
+  const go = (at, v, x = 0) => { kept("data, view, pinnedSystem, hereData, hereKey", `hereKey = "x"; view = "${v}"; data = {position: {id: "${at}", x: ${x}, y: 0, z: 0}, systems: [], bookmarks: [], scan_version: 0};
+    pinnedSystem = "222"; hereData = ${JSON.stringify(sys("222"))}; foundSys["222"] = {id: "222", x: 300, y: 0, z: 0, distance: 300};
+    renderHere(); window.__h = document.getElementById("hereHead").textContent; window.__l = document.getElementById("hereLeaving").textContent;`); return [ev("__h"), ev("__l")]; };
+  assert.match(go("111", "here")[0], /viewing.*300\.00 ly away/); assert.match(go("111", "here", 250)[0], /50\.00 ly away/);
+  const [h, l] = go("222", "near");
+  assert.ok(!/viewing|ly away/.test(h) && /Nothing of yours scanned/.test(l), h + l);
+  assert.match(String(ev("render")), /pinnedSystem === posId\(\)/);
+});
+t("Bookmarks: one removed loses its sweep tick, the button names the ticked (#89)", () => eq(`(() => { const keep = [[...SW.names], SW.bms, data];
+  try { const b = (id, name) => ({id, name, distance: 1, created: "", note: ""}); SW.names.clear(); SW.names.add("One"); SW.names.add("Two"); SW.names.add("Left");
+    data = {systems: [], bookmarks: []};
+    renderBookmarks({1: b("1", "One"), 2: b("2", "Two")}); renderBookmarks({2: b("2", "Two")});
+    return [[...SW.names], document.querySelector(".swbtn").title.split("\\n").slice(1)];
+  } finally { SW.names.clear(); keep[0].forEach(n => SW.names.add(n)); [, SW.bms, data] = keep; drawSweep(); } })()`, [["Two", "Left"], ["Two", "Left"]]));
+later.push(["The body panel drawn again keeps a half-typed pin and the opened list (#90)", async () => {
+  const got = JSON.parse(await ev(`(async () => { const keep = [data, bodyData, selectedBody, selectedSystem, apiJson, hereData], panel = document.getElementById("bodyPanel"), html = panel.innerHTML;
+    try { data = {position: {id: "7"}, systems: [], pins: null}; hereData = null; selectedBody = "1 a"; selectedSystem = "7"; bodyData = null; let bio = 1, draws = 0;
+      const answer = () => ({id64: "7", full_name: "Sys 1 a", name: "1 a", system: "Sys", own: {PlanetClass: "Icy body", ReserveLevel: "PristineResources"}, spansh: null,
+        row: {name: "1 a", type: "Planet", bio, genera: ["Stratum"], organics: [], bio_guess: [], ruled_out: [{genus: "Tussock", why: "too cold"}]}, rings: []});
+      apiJson = async () => answer();
+      await reloadBody(); const i = () => panel.querySelector("input[data-pinin]"), why = () => panel.querySelector("details.ruledout");
+      const o = {reserves: /Reserves\\s*Pristine(?!Res)/.test(panel.textContent)};
+      i().value = "12.3"; why().open = true; const el = i();
+      await reloadBody(); o.same = i() === el;
+      data.codex_types = {"Orion Spur": ["x"]}; await reloadBody(); o.codex = i() !== el;
+      bio = 2; await reloadBody(); o.drawn = i() !== el; o.kept = [i().value, why().open];
+      return JSON.stringify(o);
+    } finally { [data, bodyData, selectedBody, selectedSystem, apiJson, hereData] = keep; panel.innerHTML = html; } })()`));
+  assert.deepStrictEqual(got, {reserves: true, same: true, codex: true, drawn: true, kept: ["12.3", true]});
+}]);
+later.push(["Boxel and the route pane: asked only while Nearby shows (#91), a failed ask is made again (#86)", async () => {
+  const got = JSON.parse(await ev(`(async () => { const keep = [data, view, fetch, boxelKey, boxelNearKey, boxelGridKey, RT.key, boxelData, drawBoxel, drawRouteList], asked = [], o = {};
+    try { store.set("nearMode", "boxel"); store.set("routePane", true); drawBoxel = drawRouteList = () => {}; let up = false;
+      data = {position: {id: "7"}, boxel: {key: "k"}, route_lists: {key: "r", choices: [{id: "game"}]}, bookmarks: [], systems: []};
+      boxelKey = boxelNearKey = boxelGridKey = RT.key = null;
+      fetch = async u => { asked.push(String(u).split("?")[0]); if (!up) throw new Error("down"); return {ok: true, json: async () => ({})}; };
+      const go = async v => { view = v; asked.length = 0; renderBoxelMode(); renderRoutePane(); await new Promise(r => setTimeout(r, 20)); return asked.length; };
+      o.now = await go("now"); o.near = await go("near"); up = true; o.again = await go("near"); o.done = await go("near");
+      return JSON.stringify(o);
+    } finally { store.set("nearMode", "standard"); store.set("routePane", false); [data, view, fetch, boxelKey, boxelNearKey, boxelGridKey, RT.key, boxelData, drawBoxel, drawRouteList] = keep; } })()`));
+  assert.deepStrictEqual(got, {now: 0, near: 4, again: 4, done: 0});
+}]);
+later.push(["The maps: one retry at a time (#101), Galaxy asks again after a failure (#100)", async () => {
+  const got = JSON.parse(await ev(`(async () => { const keep = [data, view, apiJson, setTimeout, clearTimeout, drawMap, gxKey, GX.rows, GX.key, GX.failedAt, M.key, M.data], o = {}, waiting = new Set(); let n = 0;
+    try { data = {position: {id: "7", x: 0, y: 0, z: 0}}; drawMap = () => {}; store.set("mapMode", "nearby");
+      setTimeout = (f, ms) => { if (ms === 30000) { waiting.add(++n); return n; } return keep[3](f, ms); }; clearTimeout = h => { waiting.delete(h); };
+      apiJson = async () => ({points: [], radius: 50, partial: true});
+      for (let i = 0; i < 3; i++) { M.key = null; await loadMap(); }
+      o.retries = waiting.size;
+      let asked = 0; apiJson = async () => { asked++; return {error: "x"}; }; gxKey = () => "k"; GX.rows = []; GX.key = "k"; GX.failedAt = Date.now() - 31000;
+      await loadGalaxy(); await loadGalaxy(); o.galaxy = asked;
+      return JSON.stringify(o);
+    } finally { [data, view, apiJson, setTimeout, clearTimeout, drawMap, gxKey, GX.rows, GX.key, GX.failedAt, M.key, M.data] = keep; } })()`));
+  assert.deepStrictEqual(got, {retries: 1, galaxy: 1});
+}]);
+t("Now: a double click on a control does not leave it (#76); the stacked layout's hint has its id (#136)", () => {
+  eq(`(() => { const keep = [view, viewBeforeNow, render]; let left = 0;
+    try { render = () => { left++; }; const v = document.getElementById("nowView"), out = [];
+      for (const h of ["<button>Auto</button>", "<label>x</label>", "<p>empty</p>"]) { view = "now"; left = 0; const d = document.createElement("div"); d.innerHTML = h; v.appendChild(d);
+        d.firstChild.dispatchEvent(new MouseEvent("dblclick", {bubbles: true})); out.push(left); d.remove(); }
+      return [out, !!document.getElementById("ovHint")];
+    } finally { [view, viewBeforeNow, render] = keep; saveView(); } })()`, [[0, 0, 1], true]);
+});
 (async () => {
   for (const [name, fn] of later) {
     try { await fn(); ok++; console.log("OK |", name); }

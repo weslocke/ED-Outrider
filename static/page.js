@@ -1701,7 +1701,7 @@ function onBodyBits(b, x5 = true) {
     const o = b.organics.find(o => o.genus === g), x = (b.bio_guess || []).find(q => q.genus === g);
     bits.push(o ? `<span class="sp ${o.lost ? "lost" : o.done ? "done" : "part"}">${esc(g)} ${o.lost ? "lost ✗" : `${o.samples}/3${o.done ? " ✓" : ""}`}` +
                   `${o.species ? ` <span class="unk">${esc(shortSpecies(o.species, g))}</span>` : ""}</span>`
-               : `<span class="sp">${esc(g)} 0/3${x && x.best ? ` <span class="unk">likely ${esc(shortSpecies(x.best, g))} ${credits((x.value || 0) * f)}</span>${variantTxt(x)}` : ""}${codexMark(x, obData.region, {colour: !(x && x.best)})}</span>`);
+               : `<span class="sp">${esc(g)} 0/3${x && x.best ? ` <span class="unk">likely ${esc(shortSpecies(x.best, g))} ${credits((x.value || 0) * f)}</span>${speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new, f)}${variantTxt(x)}` : ""}${codexMark(x, obData.region, {colour: !(x && x.best)})}</span>`);
   }
   const unk = bioUnknown(b);
   if (unk) bits.push(`<span class="unk">${unk.label.replace(/ signals?/, m => " bio" + m)}</span>`);
@@ -1874,15 +1874,19 @@ function renderNow() {
   renderSurface();
 }
 // the headline card: one thing at a time, by priority
+// a moment of the payload (an arrival, a docking refusal) on this page's clock, from its age: a tablet's clock may be off
+// the PC's, whose journal wrote ts (as takeChatter's)
+function takeAge(m) { if (m && Number.isFinite(m.age_s)) m.at_local = Date.now() - m.age_s * 1000; }
+const momentAge = m => Date.now() - (m.at_local ?? Date.parse(m.ts));
 function nowHeadline(ob, c) {
   const dk = data.docking, a = data.arrival;
   // #3: docking: the pad in large letters (the author, 2026-10-14) with its map, or why the station refused; gone once docked
   if (dk && dk.pad != null) return `<div class="now-pad" data-slot="pad">PAD ${esc(dk.pad)}<span>${carrierMk(dk.layout)}${esc(dk.station || "")}</span>` +
     (dk.where ? `<span class="now-where">${esc(dk.where)}</span>` : "") + (dk.map ? padMapSvg(dk.map) : "") + `</div>`;
-  if (dk && dk.words && Date.now() - Date.parse(dk.ts) < 60000)
+  if (dk && dk.words && momentAge(dk) < 60000)
     return `<div class="now-card alert" data-slot="denied">🛬 Docking denied${dk.station ? ` at ${esc(dk.station)}` : ""}: ${esc(dk.words)}</div>`;
   // the arrival verdict, for twenty seconds after a jump
-  if (a && a.id64 === posId() && Date.now() - Date.parse(a.ts) < 20000)
+  if (a && a.id64 === posId() && momentAge(a) < 20000)
     return `<div class="now-card ${a.undiscovered ? "yes" : "no"}" data-slot="verdict">${a.undiscovered ? "🏁 Undiscovered — first discovery is yours" : "Already discovered"}</div>`;
   return ob ? nowBodyNext(ob) : nowSystemNext(c);
 }
@@ -1939,6 +1943,7 @@ function nowTargetHtml(c, compact = false) {
   const verdict = v === "skip" ? `<span class="unk skipq">skip?${it.perMin ? ` ${credits(it.perMin)}/min` : ""}</span>`
     : v === "worth" ? `<span class="ok">worth it${it.perMin ? ` · ${credits(it.perMin)}/min` : ""}</span>`
     : v === "under" ? `<span class="unk">under your threshold</span>`
+    : v === "skipped" ? `<span class="unk">you skipped it</span>` : v === "mapped" ? `<span class="unk">mapped by someone before you</span>`
     : v === "scoop" ? `<span class="ok">scoopable star</span>` : v === "noscoop" ? `<span class="unk">not scoopable</span>`
     : `<span class="unk">nothing to do here</span>`;
   // what it is in one part (the mock-up's), then how far, then what it holds with the verdict
@@ -2068,7 +2073,11 @@ function nowBodyNext(ob) {
                         tagText(sm).replace(/^ · /, ""), pinPart])});
   }
   // to do: a genus not started, or one whose samples were lost with the ship (review round 11 G: the game pays it again)
-  const todo = b ? bioGenera(b).filter(g => { const o = (b.organics || []).find(o => o.genus === g); return !o || o.lost; }) : [];
+  // the ones under your per-species minimum are not the job (issue #31), as the legend marks them: left out here
+  const small = g => { const o = (b.organics || []).find(o => o.genus === g), x = (b.bio_guess || []).find(q => q.genus === g), f = bioFactor(b);
+    return o ? speciesIsSmall(o.value, false, f) : !!(x && x.best) && speciesIsSmall(x.value, x.codex_new || x.codex_galaxy_new, f); };
+  const open = b ? bioGenera(b).filter(g => { const o = (b.organics || []).find(o => o.genus === g); return !o || o.lost; }) : [];
+  const todo = open.filter(g => !small(g));
   if (todo.length) {
     const g = todo[0], x = (b.bio_guess || []).find(q => q.genus === g), lost = (b.organics || []).find(o => o.genus === g);
     if (lost) return nowNextCard({what: `${esc(g)} lost ✗`, cls: "one", detail: nowParts([...chips, pinPart]),
@@ -2083,7 +2092,7 @@ function nowBodyNext(ob) {
                                detail: nowParts(chips)});
   if (!b) return nowNextCard({what: `<span class="unk">checking…</span>`, cls: "one"});
   const s = data.surface, ship = s && s.ship && s.ship.lat != null && s.lat != null ? surfLocal(s, s.ship.lat, s.ship.lon) : null;
-  return nowNextCard({what: `<span class="ok">✓ nothing left on this body</span>`, cls: "one clear", detail: nowParts(chips),
+  return nowNextCard({what: `<span class="ok">✓ nothing ${open.length ? "worth sampling " : ""}left on this body</span>`, cls: "one clear", detail: nowParts(chips),
     right: ship ? nowParts([`your ship <b>${surfDist(ship.dist)}</b>`, `${String(Math.round(ship.brg) % 360).padStart(3, "0")}°`]) : ""});
 }
 // with the map up: warnings only (the data aboard at your amber level or the high-g stakes, low fuel, a run elsewhere,
@@ -2232,11 +2241,14 @@ const speciesColours = bio => new Map([...new Set((bio || []).map(b => b.species
 const surfDist = m => m == null ? "" : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
 const surfTons = r => { const ms = Object.entries(r.minerals || {}).sort((a, b) => b[1] - a[1]);
   return {mineral: ms.map(x => x[0]).join(", "), tons: r.tons || 0}; };
-// {east, north, dist, brg} of a point from you
+// {east, north, dist, brg} of a point from you: the great circle's distance and first bearing, as the server's pin line,
+// voice and overlay say them (ed_outrider surface_m, surface_bearing), and the map's place for it along that bearing
 function surfLocal(s, lat, lon) {
-  const k = Math.PI / 180, dLon = ((lon - s.lon + 540) % 360) - 180;
-  const east = dLon * k * Math.cos(s.lat * k) * s.radius, north = (lat - s.lat) * k * s.radius;
-  return {east, north, dist: Math.hypot(east, north), brg: (Math.atan2(east, north) / k + 360) % 360};
+  const k = Math.PI / 180, p1 = s.lat * k, p2 = lat * k, dl = (lon - s.lon) * k;
+  const a = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  const dist = 2 * s.radius * Math.asin(Math.min(1, Math.sqrt(a)));
+  const t = Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl));
+  return {east: dist * Math.sin(t), north: dist * Math.cos(t), dist, brg: (t / k + 360) % 360};
 }
 // Everything the map and legend draw, sized for a square canvas of side S (px): pure, so the tests can check it.
 // the zoom (the author, 2026-11-02): Auto fits the markers near you (below); the slider sets a span of its own, from
@@ -2719,17 +2731,27 @@ for (const id of ["nowMapLegend", "ovMapLegend"]) document.getElementById(id).ad
 // coordinates, also before you reach the body), 📍 Pin here, 📍 on a site or location; Bookmarks lists them all ----
 // typed or pasted coordinates: decimal degrees in any common layout ("-12.34, 45.67", "Lat -12.34 Lon 45.67",
 // "12.34 S, 45.67 E", a degree sign, text around them); the first number is the latitude unless the letters say
-// otherwise; S and W are negative; the letter may come first ("N 12.34 W 45.67"). {lat, lon} or {error}
+// otherwise; S and W are negative; the letter may come first ("N 12.34 W 45.67") or be the word ("12.34 South"). A comma is
+// a decimal one ("12,5 45,25", "12,5 / 45.25") only when two numbers come of it, and, where one has a point, more than two
+// without ("-12,45.67", "10,20" are pairs).
+// {lat, lon} or {error}
 function parsePinCoords(text) {
-  const re = /(?:\b([NSEW])\s*)?([-+−]?\d+(?:\.\d+|,\d+)?)\s*°?\s*([NSEW](?![a-z]))?/gi, nums = [];
-  let m;
-  while (nums.length < 2 && (m = re.exec(String(text || "")))) {
-    let v = Number(m[2].replace(",", ".").replace("−", "-"));
-    if (m[1] && m[3]) re.lastIndex -= m[3].length;   // a letter before this number: the one after it is the next number's
-    const h = (m[1] || m[3] || "").toUpperCase();
-    if (h === "S" || h === "W") v = -Math.abs(v);
-    nums.push({v, h});
-  }
+  const src = String(text || "").replace(/(\d\s*°?\s*)(north|south|east|west)\b/gi, (_, n, w) => n + w[0])
+    .replace(/\b(north|south|east|west)(?=\s*[-+−]?\d)/gi, w => w[0]);
+  const read = comma => {
+    const re = new RegExp(`(?:\\b([NSEW])\\s*)?([-+−]?\\d+(?:\\.\\d+${comma ? "|,\\d+" : ""})?)\\s*°?\\s*([NSEW](?![a-z]))?`, "gi"), out = [];
+    let m;
+    while ((m = re.exec(src))) {
+      let v = Number(m[2].replace(",", ".").replace("−", "-"));
+      if (m[1] && m[3]) re.lastIndex -= m[3].length;   // a letter before this number: the one after it is the next number's
+      const h = (m[1] || m[3] || "").toUpperCase();
+      if (h === "S" || h === "W") v = -Math.abs(v);
+      out.push({v, h});
+    }
+    return out;
+  };
+  const plain = read(false), dec = read(true);
+  const nums = (/\d\.\d/.test(src) ? plain.length > 2 && dec.length === 2 : dec.length >= 2) ? dec : plain;
   if (nums.length < 2) return {error: "give two numbers: the latitude, then the longitude"};
   let [a, b] = nums;
   if ((a.h === "E" || a.h === "W") && (b.h === "N" || b.h === "S")) [a, b] = [b, a];
@@ -2763,20 +2785,24 @@ async function loadPins() {
   try { const r = await apiJson("api/pins"); if (!r.error) PINS.list = r.pins || []; } catch {}
   refreshPinsUi();
 }
+const pinTyped = el => ["input[data-pinin]", "input[data-pinname]"].map(q => { const i = el.querySelector(q); return i && {q, v: i.value, f: document.activeElement === i}; });
+function pinRetype(el, typed) {
+  for (const t of typed) {
+    const i = t && t.v !== undefined && el.querySelector(t.q);
+    if (!i || (!t.v && !t.f)) continue;
+    i.value = t.v;
+    if (t.f) i.focus({preventScroll: true});
+    i.dispatchEvent(new Event("input", {bubbles: true}));   // the "reads as" line follows
+  }
+}
 function refreshPinsUi() {
   for (const id of ["bodyPanel", "sBodyPanel"]) { const sec = document.querySelector(`#${id} [data-sec="pins"] .secbody`);
     if (!sec || !sec.dataset.sys) continue;
     // what you were typing (coordinates, a name) and where, kept through the rewrite (complete review 2026-10-30: it was
     // wiped when Canonn's answer or another device's pin came in)
-    const typed = ["input[data-pinin]", "input[data-pinname]"].map(q => { const i = sec.querySelector(q); return i && {q, v: i.value, f: document.activeElement === i}; });
+    const typed = pinTyped(sec);
     sec.innerHTML = pinsListHtml(sec.dataset.sys, sec.dataset.body);
-    for (const t of typed) {
-      const i = t && t.v !== undefined && sec.querySelector(t.q);
-      if (!i || (!t.v && !t.f)) continue;
-      i.value = t.v;
-      if (t.f) i.focus({preventScroll: true});
-      i.dispatchEvent(new Event("input", {bubbles: true}));   // the "reads as" line follows
-    }
+    pinRetype(sec, typed);
     const lbl = sec.parentNode.querySelector(".lbl"); if (lbl) lbl.textContent = pinsLabel(sec.dataset.sys, sec.dataset.body); }
   drawBmPins();
 }
@@ -2899,6 +2925,9 @@ function pinLegendClick(e) {
   if (go) {
     const [lat, lon] = go.dataset.pingo.split(",").map(Number), pos = data && data.position, body = data && data.pins && data.pins.here && data.pins.here.body;
     if (!pos || !body) { toast("Pin: no body here"); return true; }
+    // pinned there already (within a few metres): that pin is the target again, not a second one beside it
+    const same = (data.pins.here.pins || []).find(p => Math.abs(p.lat - lat) < 1e-4 && Math.abs(p.lon - lon) < 1e-4);
+    if (same) { pinsPost({action: "activate", id: same.id}); return true; }
     pinsPost({action: "add", system: posId(), sysname: pos.name, body,   // the exact id (id64 rounds above 2^53: review M7)
               name: go.dataset.pinname, lat, lon, active: true});
     return true;
@@ -3103,11 +3132,12 @@ async function nowWake() {
 }
 document.addEventListener("visibilitychange", nowWake);
 // What the suggested order makes of the targeted body. One place for Now's heading-to line and the spoken status
-// report, so the two verdicts cannot drift: {it: its plan item or null, v: worth | skip | under | scoop | noscoop | none}
+// report, so the two verdicts cannot drift: {it: its plan item or null, v: worth | skip | under | skipped (by you, on the
+// system map) | mapped (all it lacks is a map someone else made first) | scoop | noscoop | none}
 function destVerdict(hd, l, plan, b) {
   const it = plan.find(x => x.body === b.name) || null;
-  const listed = l && [...(l.bio_pending || []), ...(l.unmapped || [])].some(x => x.body === b.name);
-  const v = it ? (it.skip ? "skip" : "worth") : listed ? "under" : b.type === "Star" ? (b.scoopable ? "scoop" : "noscoop") : "none";
+  const bio = !!l && (l.bio_pending || []).some(x => x.body === b.name), map = l && (l.unmapped || []).find(x => x.body === b.name);
+  const v = it ? (it.skip ? "skip" : "worth") : bio || map ? (planSkipFor(l).includes(b.name) ? "skipped" : !bio && map.mapped_before ? "mapped" : "under") : b.type === "Star" ? (b.scoopable ? "scoop" : "noscoop") : "none";
   return {it, v};
 }
 // leaving Now: ✕ back or a double tap (not on the bar or a caption). A window opened at ?mode=now stays on Now, with
@@ -3118,7 +3148,9 @@ function leaveNow() {
   render();
 }
 document.getElementById("nowBack").onclick = ev => { ev.stopPropagation(); leaveNow(); };
-document.getElementById("nowView").addEventListener("dblclick", ev => { if (!ev.target.closest("#nowBar, .now-cap")) leaveNow(); });
+document.getElementById("nowView").addEventListener("dblclick", ev => {   // two quick clicks on a control are for the control
+  if (!ev.target.closest("#nowBar, .now-cap, button, a, input, select, summary, label, [data-pinact], #nowMapLegend, [data-sysmap]")) leaveNow();
+});
 document.getElementById("nowView").addEventListener("click", ev => {
   const cap = ev.target.closest(".now-cap");
   if (cap) { ev.stopPropagation(); postCopilot(Object.assign({action: "replay", words: cap.dataset.words}, cap.dataset.priv === "1" ? {private: true} : {}), "replay the line"); }
@@ -5082,7 +5114,7 @@ function destSpoken(b, {it, v}) {
     b.atmosphere && b.atmosphere !== "None" && String(b.atmosphere).toLowerCase(),
     n && `${n} bio signal${n === 1 ? "" : "s"}${upTo ? `, up to ${credits(upTo)}` : ""}`,
     it && it.kind === "map" && mapValueSaid(it.u || {increment: it.value}),
-    {worth: "worth it", skip: "maybe skip it", under: "under your threshold", scoop: "scoopable", noscoop: "not scoopable"}[v]];
+    {worth: "worth it", skip: "maybe skip it", under: "under your threshold", skipped: "you skipped it", mapped: "mapped before", scoop: "scoopable", noscoop: "not scoopable"}[v]];
   return `${b.name}: ${bits.filter(Boolean).join(", ")}`;
 }
 // the session recap at quit: "" under three jumps (a quick relog is not a session); zero counts are left out
@@ -5342,6 +5374,9 @@ function sysRowHtml(s, c) {
 // whether Nearby's table (#rows) is on screen: render() builds its rows only then (S24)
 const nearRowsShown = () => view === "near" || view === "overview";
 function render() {
+  // you jumped into the system Here was viewing: it is the one you are in now, with its to-do line and its surface map
+  // (Nearby's pane beside the list stays open: renderHere)
+  if (view !== "near" && pinnedSystem && pinnedSystem === posId()) pinnedSystem = null;
   recordsWanted();   // the lists' 🏆
   if (boxelPinDrawn !== pinnedSystem || boxelRecDrawn !== REC.ver) drawBoxel();   // a pin cleared elsewhere (a tab switch),
   // or records that came while another tab was open (review 2026-10-26): the rows' highlight and 🏆 follow
@@ -5603,10 +5638,13 @@ async function loadRouteList() {   // the newest answer only; a key moved during
   if (RT.loading) return;
   RT.loading = true;
   const k = RT.key, w = store.get("routeWhich", "");
-  try { const r = await fetch("api/route/list" + (w ? `?which=${encodeURIComponent(w)}` : "")); if (r.ok) RT.data = await r.json(); } catch {}
+  let got = null;
+  try { const r = await fetch("api/route/list" + (w ? `?which=${encodeURIComponent(w)}` : "")); if (r.ok) got = await r.json(); } catch {}
+  if (got) RT.data = got;
   RT.loading = false;
   drawRouteList();
   if (RT.key !== k) loadRouteList();
+  else if (!got) RT.key = null;   // a failed one is asked again at the next render, as Here's (the loaders below too)
 }
 function renderRoutePane() {
   const choices = (data.route_lists && data.route_lists.choices) || [];
@@ -5621,7 +5659,7 @@ function renderRoutePane() {
   nw.classList.toggle("routeon", on);
   nw.classList.toggle("routeonly", on && !app);   // a scrolling page: a pane under a long list would be off screen
   nw.style.setProperty("--routeh", (RT.split || routeSplitPct()) + "%");
-  if (!on) return;
+  if (!on || !nearRowsShown()) return;   // as Boxel: nothing asked, or drawn, for a pane nobody sees
   const key = `${data.route_lists.key}|${store.get("routeWhich", "")}`;
   if (key !== RT.key) { RT.key = key; loadRouteList(); }
   drawRouteList();   // the rows' marks follow the payload (target, next stop, pinned) between fetches
@@ -5700,17 +5738,20 @@ async function loadBoxel() {
   if (boxelLoading) return;
   boxelLoading = true;
   const k = boxelKey;
-  try { const r = await fetch("api/boxel"); if (r.ok) boxelData = await r.json(); } catch {}
+  let got = null;
+  try { const r = await fetch("api/boxel"); if (r.ok) got = await r.json(); } catch {}
+  if (got) boxelData = got;
   boxelLoading = false;
   drawBoxel();
   if (boxelKey !== k) loadBoxel();
+  else if (!got) boxelKey = null;
 }
 async function loadBoxelNear() {
-  const g = newRequest("boxelNear");
+  const g = newRequest("boxelNear"), k = boxelNearKey;
   let got = null;
   try { const r = await fetch("api/boxel/nearby"); if (r.ok) got = await r.json(); } catch {}
   if (!isNewest("boxelNear", g)) return;
-  if (got) boxelNear = got;
+  if (got) boxelNear = got; else if (boxelNearKey === k) boxelNearKey = null;
   drawBoxel();
 }
 async function boxelPost(body) {
@@ -5727,7 +5768,7 @@ function renderBoxelMode() {
   document.getElementById("overView").classList.toggle("boxel", on);   // Focus/Lock sits on the Overview's bar there
   document.getElementById("nearPane").hidden = on;
   document.getElementById("boxelPane").hidden = !on;
-  if (!on || !data) return;
+  if (!on || !data || !nearRowsShown()) return;   // on another view: asked for when Nearby or the Overview opens
   const key = data.boxel && data.boxel.key;
   if (key !== boxelKey) { boxelKey = key; loadBoxel(); }
   const nk = `${posId()}|${key}`;   // a jump, or Spansh's answers about the boxels nearby
@@ -5743,11 +5784,11 @@ async function loadBoxelGrid() {
   const q = new URLSearchParams(), mc = store.get("bxGridMc", "");
   if (mc) q.set("mc", mc);
   if (bxGridLayer != null) q.set("layer", bxGridLayer);
-  const g = newRequest("boxelGrid");
+  const g = newRequest("boxelGrid"), k = boxelGridKey;
   let got = null;
   try { const r = await fetch(`api/boxel/sector?${q}`); if (r.ok) got = await r.json(); } catch {}
   if (!isNewest("boxelGrid", g)) return;
-  if (got) boxelGrid = got;
+  if (got) boxelGrid = got; else if (boxelGridKey === k) boxelGridKey = null;
   drawBoxel();
 }
 function bxLetters(bx, by, bz) {
@@ -5942,7 +5983,9 @@ function drawSweep(msg) {
   const n = SW.names.size, sv = data && data.survey, slot = sv && !sv.complete ? ` It replaces your ${surveyOf(sv.kind).what}.` : "";
   document.querySelectorAll(".swbtn").forEach(b => {
     b.hidden = !n; b.disabled = SW.busy; b.textContent = `🧹 Plot a sweep (${n})`;
-    b.title = `a route through the ${n} system${n === 1 ? "" : "s"} ticked, in the order Spansh's tourist router flies them, from where you are.${slot}`;
+    // named: a ticked row may be filtered away, or on another tab
+    b.title = `a route through the ${n} system${n === 1 ? "" : "s"} ticked, in the order Spansh's tourist router flies them, from where you are.${slot}\n` +
+      [...SW.names].slice(0, 20).join("\n") + (n > 20 ? `\nand ${n - 20} more` : "");
   });
   document.querySelectorAll(".swclear").forEach(b => { b.hidden = !n; });
   if (msg !== undefined) document.querySelectorAll(".swmsg").forEach(e => { e.textContent = msg.text || ""; e.className = `swmsg ${msg.cls || ""}`; });
@@ -5976,6 +6019,10 @@ async function plotSweep() {
 }
 function renderBookmarks(bms) {
   const list = Object.values(bms);
+  // a bookmark removed takes its tick with it, unless another list still shows it ticked
+  const now = new Set(list.map(b => b.name)), ticks = [...document.querySelectorAll(".swtick")].filter(c => !c.closest("#bmRows"));
+  for (const n of SW.bms || []) if (!now.has(n) && !ticks.some(c => c.dataset.sweep === n)) SW.names.delete(n);
+  SW.bms = now;
   list.sort(sortWith("bm", sortKey("bm") === "name"
     ? (a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})
     : (a, b) => (a.distance ?? 1e9) - (b.distance ?? 1e9)));
@@ -6302,12 +6349,15 @@ function renderHere() {
     if (selectedBody) closeBody();
     return;
   }
-  const pinned = !!pinnedSystem, row = pinned && data.systems.find(s => s.id === pinnedSystem);
+  // the pane's ✕ while a system was picked into it; "viewing" only while that is not the system you are in
+  const pane = !!pinnedSystem, pinned = pane && pinnedSystem !== posId(), row = pinned && data.systems.find(s => s.id === pinnedSystem);
   // a system opened by name from Search may be far outside the sphere: its distance is the lookup's
   // from you, not from Nearby's centre when Nearby is around another system (review 2026-10-23 S5-B5)
-  const away = row ? lyFromYou(row) : pinned && foundSys[pinnedSystem] ? foundSys[pinnedSystem].distance : null;
+  // (worked out from where you are now: the lookup's own figure is from where you asked)
+  const fs = pinned && !row ? foundSys[pinnedSystem] : null, me = data.position;
+  const away = row ? lyFromYou(row) : !fs ? null : fs.x != null && me && me.x != null ? Math.hypot(me.x - fs.x, me.y - fs.y, me.z - fs.z) : fs.distance;
   document.getElementById("hereView").classList.toggle("noorbits", !hereOrbits());
-  head.innerHTML = (pinned ? `<button type="button" class="unpin" onclick="unpinSystem()" title="back to the system you are in">✕</button><span class="pintag">viewing</span> ` : "") +
+  head.innerHTML = (pane ? `<button type="button" class="unpin" onclick="unpinSystem()" title="${pinned ? "back to the system you are in" : "close"}">✕</button>${pinned ? `<span class="pintag">viewing</span>` : ""} ` : "") +
     // the bookmark star (its dialog also sets the next stop) for a viewed system, which may be in no other list
     (pinned ? bmIcon(pinnedSystem, h.name, bmMap()) + " " : "") +
     `<b>${esc(h.name)}</b>` + (away != null ? ` <span class="unk">· ${away.toFixed(2)} ly away</span>` : "") +
@@ -6914,14 +6964,18 @@ function bodyPopHtml(b, region, sys = null) {   // sys: the body's system id64 s
 }
 
 // ---- body detail panel ----
-let selectedBody = null, selectedSystem = null, bodyData = null;
+let selectedBody = null, selectedSystem = null, bodyData = null, bodySig = "";
 async function reloadBody() {
   const name = selectedBody, sys = selectedSystem, g = newRequest("body");
   let fresh;
   try { fresh = await apiJson(`api/body?system=${sys}&name=${encodeURIComponent(name)}`); } catch (err) { fresh = {error: err.message}; }
   if (!isNewest("body", g)) return;   // an older request answering late (it waited on Spansh) is not the panel's
   if (selectedBody !== name || selectedSystem !== sys) return;
-  bodyData = fresh; renderBody();
+  // the same answer (Here asks again at every scan, and every 4 s while Spansh's details arrive): nothing to redraw,
+  // with Here's region and your codex as they were too (its geology's ✪ and ✦)
+  const sig = JSON.stringify([fresh, hereData && hereData.id64, hereData && hereData.region, data && data.codex_types]);
+  const same = bodyData && !bodyData.error && bodySig === sig;
+  bodyData = fresh; bodySig = sig; if (!same) renderBody();
   if (fresh && !fresh.error && await ringPricesAsk(fresh, sys) && selectedBody === name && selectedSystem === sys) { renderBody(); renderHere(); }
 }
 async function openBody(name) {
@@ -6973,6 +7027,8 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
   let h = `<h3><b>${esc(d.full_name)}</b> <span class="cls">${esc(pick(own.PlanetClass && row.subtype, sp.subType) || row.subtype || own.StarType || "")}</span>` +
     `<button type="button" onclick="copyText(${esc(JSON.stringify(d.full_name))})">copy name</button><button type="button" onclick="${closeJs}">✕</button></h3>`;
   let physSec = "", orbitSec = "", compSec = "", ringSec = "";
+  // the body's reserves (your scan's, else Spansh's), one word: "Pristine"
+  const reserve = String(row.reserve || (d.own && (RESERVE_WORDS[d.own.ReserveLevel] || d.own.ReserveLevel)) || (d.spansh && d.spansh.reserveLevel) || "").replace(/Resources$/, "") || null;
   if (isStar) physSec = sec("star", "Star", kv([
     ["Class", (own.StarType ? `${esc(own.StarType)}${own.Subclass != null ? own.Subclass : ""} ${esc(own.Luminosity || "")}` : `${esc(sp.spectralClass || sp.subType || "")} ${esc(sp.luminosity || "")}`).trim()],
     ["Kind", esc(starWords(own.StarType || (sp.spectralClass || "").replace(/\d+$/, ""), own.Luminosity || sp.luminosity)) || null],
@@ -6996,7 +7052,7 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
     ["Volcanism", esc(pick(own.Volcanism, sp.volcanismType) || "none")],
     ["Landable", (has(own.Landable) ? own.Landable : sp.isLandable) ? "yes" : "no"],
     ["Terraforming", esc(pick(own.TerraformState, sp.terraformingState) || "not terraformable")],
-    ["Reserves", esc(pick(own.ReserveLevel, sp.reserveLevel))],
+    ["Reserves", reserve ? esc(reserve) : null],
   ]));
   orbitSec = sec("orbit", "Orbit and rotation", kv([
     ["Orbits", row.orbit ? `<span title="${esc(orbitTitle(row.orbit))}">${esc(row.orbit.of)} at ${esc(orbitLs(row.orbit.ls))}${row.orbit.near != null ? ` <span class="unk">(${esc(orbitLs(row.orbit.near))} to ${esc(orbitLs(row.orbit.far))})</span>` : ""}</span>` : null],
@@ -7015,9 +7071,8 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
     if (solid) compSec += sec("composition", "Composition", `<dl><dt>Solid</dt><dd>${solid}</dd></dl>`);
     if (mats) compSec += sec("materials", "Materials", mats);
   }
-  // the body's reserves (your scan's, else Spansh's) with the heading: miners hunt pristine rings
-  const reserve = row.reserve || (d.own && RESERVE_WORDS[d.own.ReserveLevel]) || (d.spansh && d.spansh.reserveLevel) || null;
-  if ((d.rings || []).length) ringSec = sec("rings", `Rings${reserve ? ` · ${esc(String(reserve).replace(/Resources$/, ""))} reserves` : ""}`, `<table><thead><tr><th>Ring</th><th>Type</th><th class="num">Mass Mt</th><th class="num">Inner km</th><th class="num">Outer km</th><th class="num">Width km</th><th class="num">Density Mt/km²</th></tr></thead><tbody>` +
+  // its reserves with the heading: miners hunt pristine rings
+  if ((d.rings || []).length) ringSec = sec("rings", `Rings${reserve ? ` · ${esc(reserve)} reserves` : ""}`, `<table><thead><tr><th>Ring</th><th>Type</th><th class="num">Mass Mt</th><th class="num">Inner km</th><th class="num">Outer km</th><th class="num">Width km</th><th class="num">Density Mt/km²</th></tr></thead><tbody>` +
     d.rings.map(r => {
       const hs = Object.entries(r.hotspots || {}).sort((a, b) => a[0].localeCompare(b[0]));
       return `<tr class="ring"><td>${esc(short(r.name))}</td><td>${esc(r.type || "")}</td><td class="num">${r.mass != null ? n(r.mass, 0) : ""}</td><td class="num">${r.inner_km != null ? n(r.inner_km, 0) : ""}</td><td class="num">${r.outer_km != null ? n(r.outer_km, 0) : ""}</td><td class="num">${r.width_km != null ? n(r.width_km, 0) : ""}</td><td class="num">${r.density != null ? n(r.density, 4) : ""}</td></tr>` +
@@ -7075,9 +7130,14 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
     ["Mapped by you", row.mapped ? "yes" : "no"], ["Scan", own.ScanType ? `${esc(own.ScanType)} · ${esc(own.timestamp.replace("T", " ").replace("Z", ""))}` : "not scanned by you"],
   ]));
   h += `<div class="src">Sources: ${d.own ? "your journal Scan" : "no scan of yours"}${d.spansh ? ` · Spansh (updated ${esc((sp.updateTime || "").slice(0, 10))})` : d.spansh_error ? ` · Spansh lookup failed (${esc(d.spansh_error)})` : " · not on Spansh"}</div>`;
+  // the same body drawn again keeps what you were typing, the opened "Why not" list and its screenshots until they are read again
+  const was = panel.querySelector('[data-sec="pins"] .secbody'), again = was && was.dataset.sys === String(d.id64) && was.dataset.body === d.full_name;
+  const typed = again ? pinTyped(panel) : [], whyOpen = again && !!panel.querySelector("details.ruledout[open]"), oldShots = again && panel.querySelector(".shotlist");
   panel.innerHTML = h.replace("</h3>", "</h3>" + bodyArtHtml(d));   // the picture beside the title, the text round it
+  pinRetype(panel, typed);
+  if (whyOpen) { const ro = panel.querySelector("details.ruledout"); if (ro) ro.open = true; }
   drawBodyArt(panel, d);
-  const sl = panel.querySelector(".shotlist"); if (sl) loadShotList(sl);
+  const sl = panel.querySelector(".shotlist"); if (sl) { if (oldShots) sl.innerHTML = oldShots.innerHTML; loadShotList(sl); }
   const ks = panel.querySelector('[data-sec="pins"] .secbody[data-known]'); if (ks) loadKnownSites(ks);
 }
 // a body panel's screenshots: a thumbnail each (its page: the medium copy, else the full one), when, what it shows, and
@@ -9050,6 +9110,7 @@ async function loadMap() {
   const key = `${posId()}|${mSettings.radius}|${mSettings.path}|${mSettings.boost ? 1 : 0}|${mapRouteKey()}`;
   if (key === M.key) return;
   M.key = key; M.loading = true;
+  clearTimeout(M.retry);   // one retry waiting at most, whatever was reopened or ticked meanwhile
   // a request of its own: the map reopened while one was on its way asks again with the same key, and the older one's
   // failure must not speak for the newer (the Fable review of 2026-10-10, #7)
   const g = newRequest("map");
@@ -9060,7 +9121,7 @@ async function loadMap() {
     if (d.error) throw new Error(d.error);
     M.data = d;
     // a failed Spansh lookup (sphere or boost stars) is not cached by the server: ask again in a while
-    if (d.partial) setTimeout(() => { if (M.key === key) { M.key = null; if (view === "map") { loadMap(); drawMap(); } } }, 30000);
+    if (d.partial) M.retry = setTimeout(() => { if (M.key === key) { M.key = null; if (view === "map") { loadMap(); drawMap(); } } }, 30000);
     const nearestN = d.boost && d.boost.points.find(b => b.boost === "N");
     mapStatus(d.error ? esc(d.error) :
       `${d.points.length.toLocaleString()} systems within ${d.radius} ly` + (d.note ? ` · ${esc(d.note)}` : "") +
@@ -9269,11 +9330,12 @@ function drawMap() {
       g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     const inView = new Set(d.points.map(pt => pt.id));
+    const nx = rm.next && rm.next.pt, isNext = pt => !!nx && (pt.id && nx.id ? pt.id === nx.id : pt.name === nx.name);   // its card is below
     for (const {pt, what} of rm.points) {
       if (pt.id) routeOf[pt.id] = routeOf[pt.id] || what;
       const q = proj(...rel(pt)); if (!q.ok || (pt.id && inView.has(pt.id))) continue;
       g.fillStyle = C.good; g.beginPath(); g.arc(q.sx, q.sy, 2, 0, 2 * Math.PI); g.fill();
-      M.proj.push({sx: q.sx, sy: q.sy, pt: {name: pt.name, id: pt.id, x: pt.x, y: pt.y, z: pt.z, onroute: what}});
+      if (!isNext(pt)) M.proj.push({sx: q.sx, sy: q.sy, pt: {name: pt.name, id: pt.id, x: pt.x, y: pt.y, z: pt.z, onroute: what}});
     }
     if (rm.next) {
       const n = rm.next.pt, q = proj(...rel(n));
@@ -9614,7 +9676,7 @@ function gxHave(rows) {
 }
 async function loadGalaxy() {
   const key = gxKey();
-  if (GX.loading || (GX.key === key && GX.rows) || (GX.failedAt && Date.now() - GX.failedAt < 30000 && GX.key === key)) return;
+  if (GX.loading || (GX.key === key && GX.rows && !GX.failedAt) || (GX.failedAt && Date.now() - GX.failedAt < 30000 && GX.key === key)) return;
   GX.loading = true;
   const have = gxHave(GX.rows), last = have ? GX.rows[have - 1].ts : "";
   let d;
@@ -12995,7 +13057,7 @@ function onData() {
   { const cn = bioColoursNote(); if (cn !== bioColoursDrawn) { bioColoursDrawn = cn; drawHereLegend(); } }   // S7's note in Here's legend
   // first payload, the server was restarted, or this window slept (see poll): no sounds for old state
   const firstNews = data.run_id !== runId || woke;
-  onHush(firstNews); takeCopilot(data.copilot, firstNews); takeChatter(data.chatter); takeChat(firstNews); nowStakesTick();
+  onHush(firstNews); takeCopilot(data.copilot, firstNews); takeChatter(data.chatter); takeAge(data.arrival); takeAge(data.docking); takeChat(firstNews); nowStakesTick();
   pinsTick();   // #16
   if (data.ask_seq !== AL.seq) loadAskLog();   // S35: a new question while Questions asked is open
   const cpl = document.getElementById("copilotLine"), btn = data.copilot && data.copilot.button;

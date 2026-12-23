@@ -1108,6 +1108,10 @@ class PinHere(test_pins.Pins):
             self.state.pin_watch()
         self.assertEqual(self.said(), [("near", "My ship"), ("arrived", "My ship")])
         self.assertEqual([w for w, _ in self.said()].count("arrived"), 1)
+        self.post(action="activate", id=self.state.pins_body(1, "Sys B 7")[0]["id"])   # chosen again while there
+        self.state.pin_watch()
+        self.assertEqual(len(self.said()), 2)
+        self.assertEqual(self.state.pins_summary()["here"]["active"]["name"], "My ship")
         # reset while standing there: the same; so is the map's 📍 by the ship beside you
         n = len(self.said())
         self.post(action="add", system="1", sysname="Sys B", body="Sys B 7", name="Ship", lat=0.0, lon=lon(30), active=True)
@@ -1205,6 +1209,18 @@ class ShotsAtTheEnd(test_screenshots.Server):
         self.run_queue()
         [m] = [m for m in self.j.moments if m["kind"] == "codex_picture"]
         self.assertGreater(m["ts"], self.at(30))
+
+
+class Page(unittest.TestCase):
+    """Batch 8 (the page's half: tests/page_unit.js)."""
+
+    def test_a_moments_age(self):
+        """#71: Now's arrival card was timed by the tablet's clock against the PC's."""
+        a = {"ts": "2026-12-23T12:00:00Z", "seq": 3}
+        self.assertEqual(ed_outrider.aged(a, outrider.core.ts_seconds(a["ts"]) + 4.26), dict(a, age_s=4.3))
+        self.assertEqual(ed_outrider.aged(a, 0)["age_s"], 0.0)
+        self.assertIsNone(ed_outrider.aged(None))
+        self.assertNotIn("age_s", a)
 
 
 if __name__ == "__main__":

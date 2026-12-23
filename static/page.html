@@ -63,7 +63,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
         <label><input type="radio" name="ovLayout" value="side" checked> side by side</label>
         <label><input type="radio" name="ovLayout" value="stack"> stacked</label>
         <button id="ovFlip" type="button" title="swap the two panes">⇄ swap sides</button>
-        <div class="hint">drag the divider between the panes to resize</div>
+        <div class="hint" id="ovHint">drag the divider between the panes to resize</div>
       </div>
     </details>
   </div>
@@ -336,7 +336,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <option>200</option><option>250</option></select> ly</label>
     <label>Path <select id="mPath"><option value="0">off</option><option value="25">last 25 jumps</option>
       <option value="100">last 100 jumps</option><option value="500">last 500 jumps</option>
-      <option value="5000">everything</option></select></label>
+      <option value="5000">last 5,000 jumps</option></select></label>
     <label>Colour <select id="mColor"><option value="status">by visit</option>
       <option value="star">by star class</option><option value="work" title="Left behind (at its own radius), lost firsts to rescan, unsold firsts">by work left</option></select></label>
     <label><input type="checkbox" id="mLabels"> labels</label>
