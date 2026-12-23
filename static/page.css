@@ -497,6 +497,9 @@ button.icon.hushbtn.on { border-color: var(--warn); }
 .tile .val b { font-weight: 600; }
 .tile .ln { color: var(--muted); font-size: calc(12px * var(--text-scale)); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .ln b { color: var(--text); font-weight: 500; }
+/* the uploads two by two; one with more to say than fits half the tile (held, refused) gets a line of its own */
+#uploadLine { display: flex; flex-wrap: wrap; column-gap: 8px; }
+#uploadLine > div { flex: 0 0 auto; min-width: calc(50% - 4px); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .tile.warn .val { color: var(--warn); } .tile.urgent .val { color: var(--bad); }
 .tile.urgent .lbl::after { content: " ⚠"; color: var(--bad); }
 #tUnsold, #tFuel { cursor: help; }

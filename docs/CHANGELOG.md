@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · The Data tile's uploads in two columns
+- **Why:** with EDDB2 the tile had four upload lines and was the tallest (the author's ask).
+- **The change:** `#uploadLine` puts them two by two; one with more to say than fits half the tile (refused, held) takes a
+  line of its own. What waits reads "1,234 ⏳2" in place of "1,234 sent · 2 waiting", so the tile keeps its height at a jump.
+- **Tests:** the smoke block `uploads_in_the_data_tile`; the layout looked at in a browser at 1280, 1600 and 1920 px.
+  The smoke block `eddb2_settings` holds the payloads (one between two clicks failed it once).
+
 ## 2026-12-23 · Whole-codebase review, batch 11: EDDB2
 - **Why:** twelve bugs and nine wrong or missing doc lines on this branch.
   - A plan stopped on the site cancelled the route you were plotting; one loading while Spansh was slow replaced a route of

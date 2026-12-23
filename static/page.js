@@ -16116,15 +16116,16 @@ function uploadLineHtml(u) {
   const parts = UPLOAD_SERVICES.map(s => {
     const x = u[s] || {}, [name] = UPLOAD_NAMES[s];
     if (!x.on && !x.sent_24h && !x.queued && !x.dry_24h) return "";
-    const bits = [`${(x.sent_24h || 0).toLocaleString("en-US")} sent`];
-    if (x.queued) bits.push(`${x.queued.toLocaleString("en-US")} waiting`);
+    // what waits comes and goes at every jump: it stands in for the word "sent", so the tile keeps its height
+    const n = (x.sent_24h || 0).toLocaleString("en-US"), q = x.queued && x.queued.toLocaleString("en-US");
+    const bits = [q ? `<span title="${n} sent, ${q} waiting">${n} ⏳${q}</span>` : `${n} sent`];
     if (x.dropped_24h) bits.push(`<span class="warnc">${x.dropped_24h.toLocaleString("en-US")} refused</span>`);
     if (x.dry_24h) bits.push(`${x.dry_24h.toLocaleString("en-US")} dry run`);
     const mode = s === "eddn" && x.test ? " (test)" : x.dry_run ? " (dry run)" : s === "inara" && x.dev ? " (development)" : "";
     const state = x.held ? ` <span class="bad" title="${esc(x.held)}">held</span>` : !x.on ? ` <span class="unk">off</span>` : "";
     return `<div title="uploads in the last 24 hours (Settings → Uploads has the detail)"><b>${name}</b>${mode} ${bits.join(" · ")}${state}</div>`;
   }).filter(Boolean);
-  return parts.join("");   // a line per service: the numbers can get long
+  return parts.join("");   // two side by side (#uploadLine): one too long for half the tile takes a line of its own
 }
 // Settings -> Uploads' Recent list (S16): each service's last rounds from the server (uploads.Recent; times are epoch
 // seconds, never ticking text), newest first: "12:04 sent 37 (11:58–12:04)", "11:58 ✗ unreachable: <the raw error> ·

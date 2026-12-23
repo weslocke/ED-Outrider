@@ -7541,6 +7541,7 @@ const releasePayloads = async () => {
   // or why Outrider stepped back, the plan offered), each control posting its own change, the plan's heading in Plot Route
   eddb2_settings: { if (skip("eddb2_settings")) break eddb2_settings;
     const w = dom.window, before = errors.length;
+    holdPayloads();   // a payload between two clicks put the server's own uploads back in the box
     const got = await w.eval(`(async () => {
       const x = {available: true, on: true, wanted: true, key_set: true, hint: "eddb…cdef (26 characters)",
                  options: {location: true, ship: true, route: true, name: false, eddn: false, copy: true, plans: true},
@@ -7598,6 +7599,7 @@ const releasePayloads = async () => {
       r.bare = /Next: Sys B/.test(bare.textContent) && /Next: Beta Hub, Sys B/.test(head.textContent) && !/Spansh/.test(TRADE_HEAD);
       r.head = /EDDB2 flight plan from Alpha Port/.test(head.textContent) && /EDDB2's prices/.test(head.textContent) && /planned on EDDB2/.test(head.textContent);
       return r; })()`);
+    await releasePayloads();
     const want = {block: true, opts: "location+ ship+ route+ name- eddn- copy+ plans+", eddnNote: true, ids: ["0123456789abcdef", "made at the first report"],
                   live: true, offer: true, stepped: true, other: true, idSaved: ["fedcba9876543210", "fedcba9876543210"],
                   sent: ['api/uploads/eddb2 {"options":{"name":true}}', 'api/uploads/eddb2 {"commander":"Alt","cmdr_id":"FEDCBA9876543210"}',
@@ -7616,8 +7618,8 @@ const releasePayloads = async () => {
               uploadLineHtml({eddn: {on: false}, edsm: {on: false}}), uploadLineHtml(null),
               t(uploadLineHtml({eddn: {on: false, sent_24h: 3}, edsm: {on: true, held: "203 EDSM refused the commander name or API key"}})),
               t(uploadLineHtml({eddn: {}, edsm: {}, inara: {on: true, sent_24h: 7, queued: 3, dev: true}}))]; })()`);
-    const want = ["EDDN (test) 1,234 sent · 2 waiting · 1 refused | EDSM (dry run) 59 sent · 18 dry run", "", "",
-                  "EDDN 3 sent off | EDSM 0 sent held", "Inara (development) 7 sent · 3 waiting"];   // a line (div) per service
+    const want = ["EDDN (test) 1,234 ⏳2 · 1 refused | EDSM (dry run) 59 sent · 18 dry run", "", "",
+                  "EDDN 3 sent off | EDSM 0 sent held", "Inara (development) 7 ⏳3"];   // a div per service
     const goodL = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && goodL;
     console.log(goodL ? "OK" : "FAIL", "| uploads in the Data tile |", goodL ? "per service, test/dry-run marks, nothing when unused" : JSON.stringify(got), errors.slice(before));

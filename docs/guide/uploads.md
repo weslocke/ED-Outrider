@@ -186,8 +186,8 @@ twice: EDDN has no way to tell. So:
 
 ## Status
 
-The header's Data tile shows, live, a line per upload in use: what it sent, has waiting and had refused in the last
-day. Settings → Uploads shows the same per service, with why nothing can be sent now (held by another uploader, a key
+The header's Data tile shows, live, each upload in use, two side by side: what it sent in the last day, what is
+waiting (⏳) and what was refused. Settings → Uploads shows the same per service, with why nothing can be sent now (held by another uploader, a key
 EDSM or Inara refused, the beta or Legacy game) and the last message (a refusal, "saved"). Under each service:
 
 - **Recent**: its last sends, newest first. Sends in a row are one line ("12:04 sent 37 (11:58–12:04)"). A failure
