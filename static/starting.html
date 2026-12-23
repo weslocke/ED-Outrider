@@ -52,11 +52,12 @@ let reloadPage = () => location.reload();   // the smoke test replaces it
 // no answer for this long: Outrider has most likely stopped (a damaged database, a full disk, a port taken): said, and
 // the page keeps asking, so a slow start that answers again carries on (review 2026-10-23 S5-S1)
 const QUIET_MS = 20000;
-let lastAnswer = Date.now();
+let lastAnswer = Date.now(), failed = false;   // failed: Outrider said it could not start, and what to do
 function draw(s) {
   $("text").textContent = s.text || "Starting…";
   const pct = typeof s.pct === "number" ? s.pct : null;
-  $("bar").classList.toggle("busy", pct === null);
+  failed = s.phase === "failed";
+  $("bar").classList.toggle("busy", pct === null && !failed);
   $("bar").firstElementChild.style.width = pct === null ? "" : `${pct}%`;
   $("why").textContent = s.why || "";
   $("logBtn").hidden = s.since === null || s.since === undefined;   // details (and the log) only for a signed-in device
@@ -69,12 +70,13 @@ async function tick() {
       const s = await r.json();
       if (s.phase === "ready") { reloadPage(); return; }
       lastAnswer = Date.now();
-      $("readyHint").textContent = "The page opens by itself when Outrider is ready.";
       draw(s);
+      $("readyHint").textContent = failed ? "Do the above, then start Outrider again: this page opens by itself once it runs."
+        : "The page opens by itself when Outrider is ready.";
     }
   } catch {}   // between the two apps for a moment, or Outrider stopped: ask again
   const quiet = Date.now() - lastAnswer;
-  if (quiet > QUIET_MS) {
+  if (quiet > QUIET_MS && !failed) {   // after a failed start its words stay: they say what to do
     $("bar").classList.remove("busy");
     $("text").textContent = `Outrider has not answered for ${Math.round(quiet / 1000)} s`;
     $("readyHint").textContent = "It may have stopped: its terminal (or data/outrider.log beside the database) says why. " +

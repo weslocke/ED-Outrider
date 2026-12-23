@@ -86,6 +86,26 @@ def _int(args, key, default, lo, hi):
     return max(lo, min(hi, v))
 
 
+SPHERE_INCOMPLETE = re.compile(r"(starting|asking|Spansh unavailable|No internet connection|refresh failed)")   # page.js's twin
+
+
+def _incomplete(p):
+    """Why Nearby's list may lack systems now (its status), in words, or None: no "none within N ly" is claimed then."""
+    status = str(p.get("status") or "")
+    if not SPHERE_INCOMPLETE.match(status):
+        return None
+    return "the list of systems around you is still loading" if status.startswith(("starting", "asking")) \
+        else "Spansh could not be reached, so the systems around you are not all known"
+
+
+async def system_here(get):
+    """The system the commander is in as the page's Here has it (its `leaving`: what is left to do), or {"error"}."""
+    s = await get("/api/status")
+    if not s.get("id64"):
+        return {"error": "no position yet (no jump in the journals)"}
+    return await get(f"/api/system/{s['id64']}", {"quick": "1"})   # quick: a hanging Spansh is not waited for
+
+
 # ---- the tools ----
 
 @tool("current_status", "Where the commander is now: system, region, fuel and jumps left, jump range, the target, "
@@ -112,11 +132,11 @@ def _body_brief(b):
 @tool("this_system", "The system the commander is in: what is left to do (honk, bodies to find, biology to sample, "
       "planets worth mapping) and its bodies, most valuable first, with value, gravity, landability, signals and status.")
 async def this_system(get, args, rows):
-    s = await get("/api/status")
-    if not s.get("id64"):
-        return {"error": "no position yet (no jump in the journals)"}
-    d = await get(f"/api/system/{s['id64']}")
+    d = await system_here(get)
+    if d.get("error"):
+        return d
     l = d.get("leaving") or {}
+    lost = l.get("rescan") or {}
     bodies = sorted((b for b in d.get("bodies") or [] if b.get("type") != "Barycentre"),
                     key=lambda b: -(b.get("value_max") or 0))
     todo = {"honked": l.get("honked"), "bodies_known": l.get("scanned"), "body_count": l.get("body_count"),
@@ -125,6 +145,8 @@ async def this_system(get, args, rows):
             # the detailed list (unmapped_valuable is short labels like "A 2 (ELW T)": .get on them crashed the tool)
             "worth_mapping": [{"body": x.get("body"), "type": x.get("subtype"), "adds": x.get("increment")}
                               for x in l.get("unmapped") or [] if isinstance(x, dict) and x.get("special")]}
+    if lost.get("bodies"):   # first discoveries whose scans died with a ship: worth doing again in the FSS
+        todo["rescan_lost_scans"] = {"bodies": [b.get("name") for b in lost["bodies"]], "value": lost.get("value")}
     return {"system": d.get("name"), "region": (d.get("region") or {}).get("name") if isinstance(d.get("region"), dict) else d.get("region"),
             "value_now": d.get("value_now"), "value_max": d.get("value_max"), "to_do": todo,
             **capped((_body_brief(b) for b in bodies), rows, "bodies")}
@@ -148,6 +170,8 @@ def _from_you(p):
     if pos.get("x") is None:
         return [], a.get("name")
     here = (pos["x"], pos["y"], pos["z"])
+    if a.get("y") is not None and a.get("z") is not None and math.dist((a["x"], a["y"], a["z"]), here) < 0.01:
+        return xs, None   # locked on the system you are in: around you
     return [dict(x, distance=round(math.dist(x["xyz"], here), 2)) for x in xs if x.get("xyz")], a.get("name")
 
 
@@ -180,11 +204,14 @@ async def nearest_unvisited(get, args, rows):
                                          "to find the nearest unvisited system."}
     xs = sorted((x for x in xs if x.get("id") != here and not x.get("visited") and x.get("source") != "route"),
                 key=lambda x: x.get("distance") or 0)
-    cut = p.get("sphere_cut")
-    if not xs or (cut is not None and xs[0].get("distance", 0) > cut):
+    cut, gap = p.get("sphere_cut"), _incomplete(p)
+    if gap and not xs:
+        return {"nearest": None, "note": f"{gap[:1].upper()}{gap[1:]}: ask again in a moment."}
+    if not xs or (not gap and cut is not None and xs[0].get("distance", 0) > cut):
         within = cut if cut is not None else p.get("radius")
         return {"nearest": None, "within_ly": within, "note": f"no known unvisited system within {within} ly"}
-    return {"nearest": _sys_brief(xs[0]), "next_ones": [_sys_brief(x) for x in xs[1:min(len(xs), 1 + max(0, min(rows, 5) - 1))]]}
+    return {"nearest": _sys_brief(xs[0]), **({"note": f"{gap[:1].upper()}{gap[1:]}: a nearer one may be missing."} if gap else {}),
+            "next_ones": [_sys_brief(x) for x in xs[1:min(len(xs), 1 + max(0, min(rows, 5) - 1))]]}
 
 
 @tool("nearest_scoopable", "The nearest known system whose main star can be scooped for fuel (KGBFOAM), from the "
@@ -202,6 +229,12 @@ async def nearest_scoopable(get, args, rows):
     jr = s.get("jump_range_now") or s.get("jump_range")   # with the fuel and cargo aboard (review 8: not the best case)
     # the page's Nearby set around another system: its stars, measured from the commander; nearer ones may be missing
     where = {"note": f"Nearby is set around {around}, not around you: a nearer scoopable star may be missing"} if around else {}
+    gap = _incomplete(p)
+    if gap and around:   # both said: nothing nearer is known, and the list itself is unfinished
+        where["incomplete"] = True
+    elif gap:
+        where = {"note": f"{gap[:1].upper()}{gap[1:]}: " + ("a nearer scoopable star may be missing" if xs else "ask again in a moment"),
+                 "incomplete": True}
     if at:
         where["here"] = {"name": at.get("name"), "main_star": at.get("main_class") or at.get("main_star")}
     if not xs:
@@ -278,7 +311,7 @@ async def body_detail(get, args, rows):
             name = name[len(sysname) + 1:]
     if not re.fullmatch(r"\d{1,20}", str(sid)) or not name:
         return {"error": "give the body's name (and a numeric system_id64 for another system)"}
-    d = await get("/api/body", {"system": sid, "name": name})
+    d = await get("/api/body", {"system": sid, "name": name, "quick": "1"})
     if d.get("error"):
         return {"error": d["error"]}
     if not (d.get("row") or d.get("own") or d.get("spansh")):   # the name matched nothing: say so, not an empty body
@@ -299,10 +332,13 @@ async def unsold_data(get, args, rows):
     p = await get("/api/nearby")
     f = await get("/api/firsts")
     u = p.get("unsold") or {}
+    # not worked out yet (Outrider just started) or failed: unknown, not nothing
+    note = "The unsold estimate is not worked out yet: ask again in a moment." if p.get("unsold") is None else \
+        "The unsold estimate failed: the page's Unsold tile says why." if u.get("error") else None
     c, b = u.get("carto") or {}, u.get("bio") or {}
     firsts = f.get("firsts") or []
     unsold = sorted((x for x in firsts if x.get("state") == "unsold"), key=lambda x: -(x.get("value") or 0))
-    return {"total": u.get("total"),
+    return {**({"note": note} if note else {}), "total": u.get("total"),
             "cartographic": {"estimated_payout": c.get("estimated_payout"), "systems": c.get("systems"), "bodies": c.get("bodies"),
                              "first_discoveries": c.get("first_discoveries"), "mapped": c.get("mapped")},
             "exobiology": {"estimated_value": b.get("estimated_value"), "samples": b.get("samples")},
@@ -457,6 +493,16 @@ async def materials(get, args, rows):
 def listing():
     """The tools as an AI client sees them: [{name, description, inputSchema}]."""
     return [{"name": t["name"], "description": t["description"], "inputSchema": t["schema"]} for t in TOOLS.values()]
+
+
+async def here_now(get):
+    """system_here for the voice's fixed answers, with a tool's errors."""
+    try:
+        return await system_here(guarded(get))
+    except Unavailable:
+        return {"error": NOT_RUNNING}
+    except Refused as e:
+        return {"error": str(e)}
 
 
 async def call(name, args, get, rows=DEFAULT_ROWS):

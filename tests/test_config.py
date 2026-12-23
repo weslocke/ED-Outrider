@@ -1109,8 +1109,9 @@ class ToolingSafety(unittest.TestCase):
 
             async def no_server(args, st):
                 print("server would start")
+            # as under systemd, whose journal has its own times: the lines as printed, whatever shell runs this
             with unittest.mock.patch.object(ed_outrider, "run", no_server), contextlib.redirect_stdout(out), \
-                    contextlib.redirect_stderr(out):
+                    contextlib.redirect_stderr(out), unittest.mock.patch.object(ed_outrider, "to_systemd_journal", lambda s: True):
                 ed_outrider.main(argv[:-1])
             out.flush()
             lines = out.buffer.getvalue().decode("utf-8").splitlines()

@@ -2,6 +2,191 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 10: docs and a picture
+- **Why:** ten false statements from the same review.
+- **The change:** the README's Linux step enters the folder it cloned. The guides no longer say that a planet mapped is spoken
+  by default, or that a small surface map is always on the other tabs; Dark's own heading font is listed; the checklist
+  picture's cyan is explained, and the Overview picture's text says what it shows. DESIGN_NOTES no longer says that the honk
+  value is left out or that body positions cannot be known. AGENT_GUIDE names five more short line lists. boxel.png was
+  retaken: it called an ordinary boxel a hand-made sector.
+
+## 2026-12-23 · Whole-codebase review, batch 9: the other tabs, Settings and the tablet
+- **Why:** sixteen bugs from the same review.
+  - **Left behind:** with a per-species minimum, a body with a run under way lost that run's worth (the voice's answer too).
+  - **Bio/Geo:** a region with no phenomena reported read "·  complete". An open species kept its old dots after a sample or a sale.
+  - **History, Bio's runs and the Log:** "everything" stopped at ten years, so the first journals and EDSM's older sessions
+    were missing.
+  - **CMDR:** Earnings read all your history again at every bounty and limpet (0.7 s each at 40,000 jumps, and Outrider waits
+    for it). Profile's credits to the next rank stood still after a data sale. The Hotspots table never took its short form.
+  - **Settings:** an import that dropped a level left the overlay, the voice and tablets on the old one. The restore command
+    stayed on the second-newest zip after a new backup. Server settings left open kept the old commander.
+  - **Tablet:** a link in Plot Route opened the PC's whole Settings.
+  - **Start-up:** "could not start" had a running bar and "opens by itself" under it.
+  - **Words:** how often your firsts are checked, honked systems left alone, the update steps of a Docker git checkout. A toast
+    could be hidden by the one before it.
+- **The change:** `since_days` and `EVERYTHING_DAYS`. The payload's `earnings_version` (`EARNINGS_EVENTS`): the tons refined in
+  Earnings follow at the next sale, jump or Refresh.
+- **Tests:** page_unit (batch 9), test_review15 (OtherTabs), page_smoke (the starting page).
+
+## 2026-12-23 · Whole-codebase review, batch 8: Here, Now, Nearby and the maps
+- **Why:** nineteen bugs from the same review.
+  - **Here:** jumping into a system you were viewing left it "viewing · 0.00 ly away", without its to-do line or the Overview's
+    surface map. A system found by name kept the distance of the moment you looked it up. The body panel lost a half-typed pin
+    at each refresh, and said "PristineResources".
+  - **Now:** a body you skipped, or one someone else had mapped, read "under your threshold". On a body, the next genus could
+    be one under your per-species minimum. A tablet with its clock off the PC's never showed the arrival card. Two quick
+    clicks on a control left Now.
+  - **Surface map:** a far marker's distance and bearing were a flat map's (12° off near a pole), unlike the pin line's beside it.
+    📍 on a site pinned it again each time. "-12,45.67" and "12.34 South" were read as other places.
+  - **Nearby:** Boxel and the route pane asked the server (and Spansh) on every view, in every window; one that failed stayed on
+    "loading…". A bookmark removed stayed in the sweep.
+  - **Maps:** a next stop outside the radius was not called that; retries piled up while Spansh was down; a failed Galaxy update
+    was never tried again. Path "everything" was the last 5,000 jumps, and says so.
+- **The change:** `surfLocal` uses the server's great-circle formulas. The payload's `arrival` and `docking` carry `age_s`
+  (`aged`), timed on the page's own clock. `destVerdict` knows `skipped` and `mapped`. `pinTyped` / `pinRetype` keep the typed pin.
+- **Tests:** page_unit (batch 8), test_review15 (Page).
+
+## 2026-12-23 · Whole-codebase review, batch 7: the server's figures and lists
+- **Why:** seventeen bugs from the same review.
+  - **Search:** "Unscanned bio signals" online left out a system you had only passed through. Each search left a copy of
+    your codex in memory.
+  - **On a surface:** with a rig distance of 200 m or less, the warning came once and never again. A mining location locked
+    while already landed got its marker at your ship. "Pin here" was "arrived" at once and never guided you back.
+  - **Nearby around a chosen centre:** the overlay's Now lost what this system is worth, the header its bookmark star, and
+    🔍 nearby its visited marks. "Giving up until you move" was not true there.
+  - **Money:** History made one trip of sales at several docks within an hour. "Sell lookup" and "Sell all" charged your
+    mined tons at the bought ones' price. The mining strip said "hold full" with a ton free.
+  - **Screenshots:** stopping Outrider during a conversion lost the shot's record. A phenomenon's picture filed over five
+    minutes after it was taken was never announced.
+  - **Small:** "unsold 0.0M cr" on OBS below 50,000 cr; Brain Trees by their full names in the checklist; `outrider.unsold` printed
+    a carrier's price with fractions, and its help said a ×5 can't be known.
+- **The change:** `local_records` takes the search's own records. `note_location` remembers what was targeted at touchdown.
+  `State._pins_at`. `ledger` merges sales at one stop only (`same_stop`). `cargo.profit_of`. `finish_shot` waits for the
+  shot being converted, as `finish_backup` does.
+- **Tests:** test_review15 (Figures, Leash, PinHere, Around, NearlyFull, ShotsAtTheEnd), test_values, test_state.
+
+## 2026-12-23 · Whole-codebase review, batch 6: the EDSM and Inara uploads
+- **Why:** nine bugs from the same review.
+  - **Fill gaps in EDSM's flight log** left out what Outrider itself had dropped unsent (played with no key saved for that
+    commander), and said there was nothing to send: the very gap it is for.
+  - **A key for the one playing:** with `[journals] commander` set and another commander playing, their uploads waited for a key,
+    and Settings had no row to type it in.
+  - **The flight log import** took one commander's log only, and one that found nothing left no control at all. The commander
+    picked went back to the first one when the box was redrawn. One lost connection of a kind Outrider did not know (Windows'
+    "semaphore timeout") stopped an import of hours.
+  - **Inara** was told an Apex shuttle is your ship, and a login on foot named the suit. Two commanders in one journal folder:
+    the second one without Odyssey got the first one's ship locker. Its key check read a warning (other names match too) as
+    a refusal.
+  - **iPad:** with the keyboard still up, Check and Preview showed no answer.
+- **The change:** `edsm_backfill_preview` skips only what reached EDSM or still waits. `State.keyless_commanders`.
+  `edsm_import`'s `imported` list. `not_a_ship` moved to `outrider/core.py`, used by `inara.track` too. `health.classify` names
+  every aiohttp connection failure; `readclient.transient` also passes a secure connection cut short.
+- **Tests:** test_review15 (Uploads, BackfillGaps, ImportEach), page_unit, page_smoke.
+
+## 2026-12-23 · Whole-codebase review, batch 5: the voice and the spoken answers
+- **Why:** thirty bugs from the same review.
+  - **How words are said:** a system code's A was read "uh" ("Byoomao uh uh ay"); a carrier's callsign K7B-T3M was "K7
+    billion-T3 million"; "1 bodies"; a small moon's gravity "0 g".
+  - **Your files:** a typo in `data/pronounce.json` or `data/speech_banned.json` dropped every word or ban without a word,
+    and the next save wrote over the file. One made in speech.json while Outrider runs cleared the banner.
+  - **"What's left here"** left out lost scans to redo, and judged biology and mapping by other rules than the page. It
+    and "this body" waited for Spansh for up to a minute.
+  - **"Nearest ...":** "none within 25 light years" was said while the list was still loading; Nearby locked on your own
+    system counted as elsewhere; "station or carrier" looked at stations only; "nearest station" named your own carrier.
+  - "Unsold" said "nothing" before the first estimate. "Unhush" with no hush running was not answered aloud. The
+    `body_detail` tool gave an empty record for a full name with a system id.
+  - **Alerts:** the jumponium line sent with the FSD charge was always cut off. A jump that left the tank low at a star you
+    cannot scoop gave two fuel alerts. A commander's first codex entry was never announced. A mining recap named no price
+    on a second trip to the same system. A long chatter dialogue lost its last line. "The map stayed open" was said for any
+    panel. "Back in contact" was sent while Piper was still loading, so it was never heard.
+  - **Settings:** speaker boxes showed person #0 for a voice with another one kept; a crew member's ▶ and "Audition: by
+    crew" said danger lines it never says; "Audition: crew lines" ran at the voice lab's speed. A leftover "Play on this
+    PC" on a server away from the game PC hid the "allow audio" pill.
+- **The change:** `tts.code_letters` runs after `pronounce.apply`. `ask.whats_left` uses `overlay.plan_items` with the page's
+  levels. The tools send `quick=1` to `/api/body` and `/api/system`, which wait for Spansh `QUICK_WAIT_S` at most.
+  `Table.error()` and `SpeechLines.bans_error` say what is wrong with a file, and nothing is written over it.
+- **Tests:** test_review15 (Voice), page_unit, page_smoke.
+
+## 2026-12-23 · Whole-codebase review, batch 4: the overlay, keys, auto-target, Windows, the launchers
+- **Why:** fourteen bugs from the same review.
+  - On a second monitor with a scaled desktop, the overlay's panels were drawn on the first one. Without `xwininfo`, a
+    game on the monitor at 0,0 was taken to be on the primary one beside it.
+  - "Switch the overlay off and on to try again" did nothing when done within two seconds.
+  - Auto-target took the target from before the run for a wrong one it had picked: a paste that came out empty was not
+    typed, and the old target was named as wrong. After a real wrong target, the route's own check said it again.
+  - The Auto-target box said ✓ for US Dvorak and for "us,de". `python3 -m outrider.target --show` ended in a traceback on
+    a bad `autotarget_*` value. A key bound to a letter that a German or French keyboard has elsewhere was not mentioned.
+  - The ship panel said "illegalcargo", the control rail "you are not in the foot now".
+  - On Windows, the Startup entry was written in UTF-8, which cmd.exe does not read (a folder with an accented letter was
+    not found), and a Pictures folder moved by OneDrive was not found.
+  - The launchers' `--help` printed the overlay step's help first. The clipboard hint was silent on GNOME with only
+    `wl-copy`, which takes the focus from the game.
+- **The change:** a Qt screen's origin is native pixels everywhere; `OverlayRunner.forget`; `_dest0` in the Targeter;
+  `keyboard_layout` names variants; `checked_config`; `honk.layout_note` (a warning only: which key such a keyboard's
+  .binds file means is not confirmed); `unsold.known_folder`; `service.cmd_bytes`.
+- **Tests:** test_review15 (Desktop), test_highway, test_server_mode. Not tried on a scaled second monitor, on Windows, or
+  with another keyboard layout.
+
+## 2026-12-23 · Whole-codebase review, batch 3: Plot Route and carrier trips
+- **Why:** twelve bugs from the same review.
+  - "Plot route" on another tab, and "Plot here" in the Nearest finder, sent Plot Route's form as it was last filled:
+    another ship's, without the cargo aboard, or empty when the tab was never opened.
+  - The trade form's Station, Capital and Hold were filled once per page load, and the Carrier plotter's depot, hold and
+    cargo in use once: hours later they were still the first ones.
+  - "← destination" offered the system targeted when the tab was opened.
+  - A survey plot you stopped ended in "Could not plot the route: cancelled." The carrier's 🛣 plotted a route that stayed
+    hidden behind a Road to Riches route.
+  - A carrier trip's line said "jumping" for five minutes, and one plotted during a cooldown had no cooldown and never
+    said it was over. Re-plotted from typed figures, the trip was planned for an empty carrier.
+  - Back at the start of a loop of over a hundred stops, its list and the Map showed only stops already flown.
+  - A body on a very eccentric orbit (0.8 or more) could be placed far from where it is, in the suggested order.
+- **The change:** one rule for the plot forms: a field you typed in stays, any other follows the journal
+  (`followJournal`), and a plot from another tab waits for the figures as they are now (`plotWhenFresh`). The payload has
+  `game_target`. `kepler` mirrors a negative mean anomaly.
+- **Tests:** test_review15 (Routes), page_unit.
+
+## 2026-12-23 · Whole-codebase review, batch 2: reading the journals
+- **Why:** sixteen bugs from the same review.
+  - A body first scanned before the game wrote `WasFootfalled` never got its first footfall bonus, however often it was
+    scanned again.
+  - A journal re-read counted the trades of an earlier visit towards a trade route's stop at the same station.
+  - With a mining stint open, every older stint (a legacy folder read later) was thrown away.
+  - A Loadout written in outfitting left the live jump range short by the Guardian booster's light years.
+  - Changing the commander filter kept the other commander's dock. With the game just started (only a Fileheader
+    written), the other commander's NavRoute.json and Cargo.json were taken as yours.
+  - Riding a shuttle back to the station your ship stands at left you "not docked". A shuttle's or another commander's
+    fuel and cargo were taken for your ship's.
+  - The SRV left on foot was forgotten once you had been in your ship. A login on foot in the plain flight suit named a
+    ship "Flight Suit". One system sold on its own was not the last sale. An outpost's or a carrier's pad used up the
+    first "with the green lights". The oldest journals' EngineerCraft took no materials.
+  - The Log: a recalled ship's landing said "?, ?", a codex entry at a stellar phenomenon was shown as the phenomenon, and
+    a search with an accented letter missed its capital.
+- **The change:** `own_firsts` takes `WasFootfalled` from the first scan that says it. `trade_progress` guards on the
+  stop's arrival and the last line counted. `mining_stints.open` = 2 is an older folder's stint. The live Loadout goes
+  through `fleet_figures`. `forget_last_played`, `docked_ship` and `vehicle_parked` are new. PARSER_VERSION 78: every
+  journal is read once more at the first start.
+- **Tests:** test_review15 (Reading).
+
+## 2026-12-23 · Whole-codebase review, batch 1: security, config and startup
+- **Why:** eleven bugs from the review of the whole code on 2026-12-23 (round 15).
+  - A device that may open Settings could set the backup folder to `static`, which the page serves, and download a
+    backup with every key in it. The same went for the database's place.
+  - Changing only the AI's address, or the MCP bridge's, sent the stored key or password to the new one.
+  - A sign-in with a password no text can hold answered 500 and was not counted as a wrong one.
+  - `[server] radius` saved in Settings did nothing once a radius had been picked on the page.
+  - An import file with a broken header line answered 500, as did the unsold export with no journals.
+  - With `[server] host` set to one address, the MCP bridge found nothing on 127.0.0.1 unless the overlay ran.
+  - `--db=~/...` gave the service and the restore command another database.
+  - A database without the right to write to it was called damaged, with a restore command.
+  - Started without a console (pythonw), Outrider ended at once. A terminal opened from a systemd desktop lost its times.
+- **The change:** `served_folder` refuses `[server] db` and `backup_dir` inside `static/` or `data/fonts/`, in Settings
+  and in the file (then the default is used, with a line saying so), and `/static/` never answers for a backup, a
+  database, a log or a config file. `SECRET_ADDRESSES`: a new address needs its secret
+  typed again in the same save. A saved radius clears the page's older pick. `listen_loopback` runs with or without
+  the overlay. `db_open_words` tells a file Outrider may not use from a damaged one. `to_systemd_journal` compares the
+  stream JOURNAL_STREAM names.
+- **Tests:** test_review15 (Config, Startup).
+
 ## 2026-12-22 · EDDB2: a Fable review against its API, plugin and site
 - **Why:** nine agents read the integration against the API spec 1.2.0, EDDB2's EDMC plugin 1.3.1 and the site's pages.
   - Settings said Location sends "the system, and the station while docked"; the whole journal line goes.

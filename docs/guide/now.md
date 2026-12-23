@@ -147,9 +147,10 @@ On a planet, the [surface map](#-the-surface-map) appears and Now makes room for
 - **Next** is the job on this body:
   - the sample run under way: "Bacterium Volu 2/3 · 142 of 500 m from the nearest sample · keep going" or "✓ clear to
     sample";
-  - else the next genus not started, or one whose samples died with your ship ("Bacterium lost ✗ · sample again");
+  - else the next genus not started, or one whose samples died with your ship ("Bacterium lost ✗ · sample again"); one under
+    your per-species minimum is marked *small* and never the job;
   - the pin you fly to;
-  - or "✓ nothing left on this body", with where your ship is.
+  - or "✓ nothing left on this body" ("nothing worth sampling left" when only small ones are), with where your ship is.
 - **Only warnings stay:** the data aboard at your amber level (or a high-g approach's stakes) and low fuel, each on one
   line; a sample run on another body; the wrong suit; another body of this system targeted; and the newest caption.
 - **Leaving the body** brings back Route, Boxel, Here, the streak and the session.
@@ -228,7 +229,7 @@ plants, rigs, pins and sites around you, turning with you.
 - **In the Overview:** the same map, in the lower half of its system pane. A body panel you open takes its place until
   you close it. The body you are on is brought to the top of the list above it, and the firsts and the checklist under
   the system's name give it their room.
-- **On the other tabs:** a small one.
+- **On the other tabs:** a small one in the on-body strip, only if you tick it ([the map's settings](#the-maps-settings)).
 
 ### Your trail
 
@@ -357,7 +358,8 @@ to [Canonn](https://canonn.science) with a position.
 - **The Navigator** says it when it is set ("Wreck set. 340 kilometres, bearing 120."), at 10 km, 1 km and 100 m, and on
   arrival, then the next pin's way. The status report starts with it.
 - **Arrival** is within 50 m on foot or in the SRV, 250 m in the ship, counted through the air: flying over a pin high
-  up is no arrival.
+  up is no arrival. A pin made (or ↺) where you stand is one to come back to: it counts once you have been over 250 m
+  away.
 - **Reached pins** are dimmed, with ↺ to undo.
 
 ### Finding them again
@@ -399,7 +401,7 @@ In the Rhino on a planet:
 ### Automatic and not automatic
 
 - **Automatic:** collections (the tons go to the rig under you, or an unmarked site, and are said once you stop: "Rig
-  3: 12 tons of Water."), your ship's landing spot, mining locations you targeted from the ship, and rigs lost at
+  3: 12 tons of Water."), your ship's landing spot, the mining location targeted as you land, and rigs lost at
   5 km, on leaving the body, or with the Rhino destroyed, a death or a relog.
 - **Not automatic:** placing and picking up rigs, and what a deposit holds.
 - **Saved sites:** a rig that collected anything is kept as a saved site for your next visit and listed under

@@ -1556,6 +1556,26 @@ class WrongTarget(unittest.TestCase):
         self.aim(997, "Third")
         self.assertFalse(self.state.wrong_target_watch())
 
+    def test_a_run_that_said_the_wrong_system_says_it_once(self):
+        """Review 2026-12-23 #58: auto-target said "Targeted the wrong system: X", and the route's own check said it again."""
+        self.plot_exact()
+        run = lambda x: self.state._autotarget_done({"name": "Neu A", "id64": 101}, {"ok": False, "phase": 7, "label": "verify",
+            "why": "targeted the wrong system: Elsewhere", "code": "wrong", "wrong": "Elsewhere", "wrong_id": x})
+        with unittest.mock.patch("builtins.print"):
+            run(999)
+        after = lambda: [m.get("after_run", False) for m in self.state.journals.moments if m["kind"] == "wrong_target"][-1]
+        self.aim(999, "Elsewhere")
+        self.assertTrue(self.state.wrong_target_watch())
+        self.assertTrue(after())                                 # the page leaves the words to auto-target's line
+        self.aim(998, "Other")
+        self.assertTrue(self.state.wrong_target_watch())         # another one, by hand: said
+        self.assertFalse(after())
+        with unittest.mock.patch("builtins.print"):
+            run(997)
+        self.aim(997, "Hop 997", route=[100, 997, 996])          # the run names the plot's first hop, the check its end
+        self.assertTrue(self.state.wrong_target_watch())
+        self.assertTrue(after())
+
     def test_survey_route_and_overlay(self):
         """A survey route has the same check against its next stop (past the systems you finished, S12), and the
         overlay's Target panel shows the followed route's check."""
@@ -2464,6 +2484,17 @@ class HighwayAutoTarget(unittest.TestCase):
         self.assertEqual((r["ok"], r["why"]), (False, "no system was targeted"))
         self.assertNotIn("pasted nothing: typed it", r["log"])
         self.assertTrue(r["log"][-1].startswith("seen: Status.json GuiFocus 0, Destination none"), r["log"])
+
+    def test_a_paste_that_found_nothing_with_an_old_target(self):
+        """Review 2026-12-23 #169: the target from before the run was taken for the wrong system this run had picked, so
+        a paste that came out empty was not typed, and the old target was said as wrong."""
+        self.fake_time()
+        self.targeter.configure({"entry": "paste"})
+        self.targeter.copy = lambda t: self.copied.append(t) or True      # never reaches the game
+        self.status["destination"] = {"System": 999, "Name": "Old Target"}
+        r = self.run_target()
+        self.assertTrue(r["ok"], r)
+        self.assertIn("pasted nothing: typed it", r["log"])
 
     def test_focus_takes_only_this_runs_music(self):
         """Review 2026-10-23 C6: focus() overrides Status.json's GuiFocus only with Music newer than the run's first key

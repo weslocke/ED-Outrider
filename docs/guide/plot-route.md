@@ -403,7 +403,7 @@ co-pilot button's tap.
 - **Yours to change,** each with **↺ default** to put Outrider's own back: **into the search field**, **submit the
   search** and **plot the route**, with the timings and whether the name is typed or pasted.
 - **Typed or pasted:** a line under the choice says whether each can work on this PC. Typing presses US key
-  positions, so another keyboard layout should paste; on GNOME only `xclip` leaves the game focused.
+  positions, so another keyboard layout (US Dvorak too) should paste; on GNOME only `xclip` leaves the game focused.
   - A pasted name that finds nothing is typed once more: the clipboard can come out empty.
   - Pasting the name (also how it enters a name a US keyboard layout can't type) needs the clipboard: `xclip` (used
     first, where there is an X display) or `wl-copy` on Linux.

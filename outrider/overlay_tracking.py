@@ -9,6 +9,8 @@ overlay window runs through XWayland, as Modern Overlay does on GNOME) and the W
 compositor trackers left out; the trackers take an injectable `run` (subprocess.run) so tests need no X server; the
 tracker factory reads no EDMC environment variables; `native_rect_to_qt` is Modern Overlay's
 _convert_native_rect_to_qt_standard without its logging, and `title_bar_offset` its _apply_title_bar_offset likewise.
+Changed on 2026-12-23: `native_rect_to_qt` takes a screen's origin as native (it multiplied it by the ratio), and without
+xwininfo wmctrl's place is kept while its centre is on a monitor.
 Changed on 2026-10-12 for auto-target (outrider/game_window.py): the trackers and `create_tracker` take a `match`
 (which titles count as the game's: auto-target wants the game's own title exactly, never a browser tab about it), the
 X11 tracker a `min_interval` (0: every poll asks afresh) and `create_tracker` the `run` it hands to it.
@@ -181,7 +183,11 @@ def _centre_on_a_monitor(state: WindowState, monitors: List[MonitorSnapshot]) ->
 
 
 def _augment_state_with_monitors(state: WindowState, monitors: List[MonitorSnapshot], logger: logging.Logger, *,
-                                 absolute_geometry: Optional[Tuple[int, int, int, int]] = None) -> WindowState:
+                                 absolute_geometry: Optional[Tuple[int, int, int, int]] = None,
+                                 natives: Optional[List[MonitorSnapshot]] = None) -> WindowState:
+    """The state with its place on the desktop. absolute_geometry: xwininfo's rectangle; without one, wmctrl's place is
+    kept while its centre is on a monitor (`natives`: in native pixels, default `monitors`), and only one off them all is
+    taken as counted from a monitor's corner (a game on the monitor at 0,0 was moved to a primary one beside it)."""
     width, height = state.width, state.height
     abs_x: Optional[int] = None
     abs_y: Optional[int] = None
@@ -194,7 +200,9 @@ def _augment_state_with_monitors(state: WindowState, monitors: List[MonitorSnaps
     monitor_info = None
     if abs_x is not None and abs_y is not None and monitors:
         monitor_info = _find_monitor_for_rect(monitors, abs_x, abs_y, width, height, relative=False)
-    if monitor_info is None and monitors:
+    if absolute_geometry is None and _centre_on_a_monitor(state, natives or monitors):
+        abs_x, abs_y = state.x, state.y
+    elif monitor_info is None and monitors:
         monitor_info = _find_monitor_for_rect(monitors, state.x, state.y, state.width, state.height, relative=True)
     if monitor_info is not None:
         _name, offset_x, offset_y, _mon_w, _mon_h = monitor_info
@@ -316,17 +324,18 @@ class X11Tracker:
         monitors = _invoke_monitor_provider(self._monitor_provider, self._logger)
         geometry = self._absolute_geometry(target_state.identifier) if monitors else None
         self.choice = describe_choice(target_state.identifier, matches, geometry)
+        natives = monitors
+        if monitors and geometry is None and self._native_monitor_provider:
+            natives = _invoke_monitor_provider(self._native_monitor_provider, self._logger)
         if monitors and geometry is None and self.choice != f"game window {target_state.identifier}":
             self.choice += ", xwininfo not installed" if self._xwininfo_missing else ", no rectangle from xwininfo"
-            natives = (_invoke_monitor_provider(self._native_monitor_provider, self._logger)
-                       if self._native_monitor_provider else monitors)
             if self._xwininfo_missing and not self._xwininfo_warned and not _centre_on_a_monitor(target_state, natives):
                 self._xwininfo_warned = True
                 self._logger.warning("Elite's window is on none of the screens by wmctrl's place for it, and xwininfo, "
                                      "which corrects that, is not installed: install it (x11-utils on Debian and "
                                      "Ubuntu, xorg-xwininfo on Arch and CachyOS, xwininfo on Fedora) and restart "
                                      "Outrider")
-        state = _augment_state_with_monitors(target_state, monitors, self._logger, absolute_geometry=geometry)
+        state = _augment_state_with_monitors(target_state, monitors, self._logger, absolute_geometry=geometry, natives=natives)
         if hidden or covered:
             state.is_visible = state.is_visible and not hidden
             state.covered = covered
@@ -651,13 +660,10 @@ def native_rect_to_qt(rect: Geometry, screen_info: Optional[ScreenInfo]) -> Geom
         scale_x = 1.0 / device_ratio
     if math.isclose(scale_y, 1.0, abs_tol=1e-4):
         scale_y = 1.0 / device_ratio
-    native_origin_x, native_origin_y = native[0], native[1]
-    if math.isclose(native_origin_x, logical[0], abs_tol=1e-4):
-        native_origin_x = logical[0] * device_ratio
-    if math.isclose(native_origin_y, logical[1], abs_tol=1e-4):
-        native_origin_y = logical[1] * device_ratio
-    qt_x = logical[0] + (x - native_origin_x) * scale_x
-    qt_y = logical[1] + (y - native_origin_y) * scale_y
+    # Outrider's own, not Modern Overlay's: a screen's origin is native in Qt too, only its size is divided by the ratio,
+    # so the origin is never multiplied (the panels were drawn on the first monitor for a game on a scaled second one)
+    qt_x = logical[0] + (x - native[0]) * scale_x
+    qt_y = logical[1] + (y - native[1]) * scale_y
     return (int(round(qt_x)), int(round(qt_y)), max(1, int(round(width * scale_x))), max(1, int(round(height * scale_y))))
 
 

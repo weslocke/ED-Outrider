@@ -133,6 +133,20 @@ def cmd_text(bat, args=()):
     return "\r\n".join(lines)
 
 
+def cmd_bytes(text, oem="oem"):
+    """The .cmd's bytes: cmd.exe reads a batch file in the console's (OEM) code page, so a folder under C:\\Users\\Jörg
+    written as UTF-8 was not found at the login. What that code page cannot write (`oem`: Python's name for it, Windows
+    only) is UTF-8 with cmd told so in its first line."""
+    try:
+        return text.encode("ascii")
+    except UnicodeEncodeError:
+        pass
+    try:
+        return text.encode(oem)
+    except (UnicodeEncodeError, LookupError):
+        return text.replace("@echo off\r\n", "@echo off\r\nchcp 65001 >nul\r\n", 1).encode("utf-8")
+
+
 def _run(cmd):
     """systemctl --user ...: (ok, words). Never raises."""
     try:
@@ -190,14 +204,14 @@ def install(root, args=(), how=None, why=None, graphical=True, env=None, bash=No
     before = None   # a unit there already (a re-install): put back if this one cannot be enabled (bug check #25)
     try:
         if os.path.isfile(path):
-            with open(path, encoding="utf-8", newline="") as f:
+            with open(path, "rb") as f:
                 before = f.read()
     except OSError:
         before = None
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="") as f:
-            f.write(text)
+        with open(path, "wb") as f:
+            f.write(cmd_bytes(text) if how == "startup" else text.encode("utf-8"))
     except OSError as e:
         raise ServiceError(f"cannot write {path}: {e.strerror or e}") from None
     out = [f"wrote {path}"]
@@ -213,7 +227,7 @@ def install(root, args=(), how=None, why=None, graphical=True, env=None, bash=No
                 if before is None:
                     os.remove(path)
                 else:
-                    with open(path, "w", encoding="utf-8", newline="") as f:
+                    with open(path, "wb") as f:
                         f.write(before)
             except OSError:
                 pass

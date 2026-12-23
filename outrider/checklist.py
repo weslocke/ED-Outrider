@@ -297,8 +297,9 @@ def short_name(species):
     name, genus = species["name"], species.get("genus") or ""
     if genus and name.lower().startswith(genus.lower() + " "):
         return name[len(genus) + 1:]
-    if genus and name.lower().endswith(" " + genus.lower()):
-        return name[: -len(genus) - 1]
+    for g in (genus, genus.rstrip("s")) if genus else ():   # "Roseum Brain Tree" of the DSS's "Brain Trees"
+        if name.lower().endswith(" " + g.lower()):
+            return name[: -len(g) - 1]
     return name
 
 

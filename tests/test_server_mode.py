@@ -226,6 +226,14 @@ class Packaging(unittest.TestCase):
         self.assertIn("sudo pacman -S xclip", hint(x11, ["pacman"]))
         self.assertIn("the xclip package with your distribution's package manager", hint(x11))   # no known manager
         self.assertEqual(hint(wayland, ["wl-copy", "apt-get"]), "")
+        # GNOME: wl-copy takes the keyboard focus from the game (review 2026-12-23 #191)
+        gnome = dict(wayland, XDG_CURRENT_DESKTOP="ubuntu:GNOME")
+        out = hint(gnome, ["wl-copy", "apt-get"])
+        self.assertIn("sudo apt install xclip\n", out)
+        self.assertIn("takes the keyboard focus from the game", out)
+        self.assertNotIn("nothing is copied", out)
+        self.assertEqual(hint(gnome, ["wl-copy", "xclip"]), "")
+        self.assertEqual(hint({"WAYLAND_DISPLAY": "wayland-0", "XDG_CURRENT_DESKTOP": "GNOME"}, ["wl-copy"]), "")   # no X display: xclip is no use
         self.assertEqual(hint(wayland, ["xclip", "apt-get"]), "")          # Outrider falls back to xclip via XWayland
         self.assertEqual(hint(x11, ["xclip"]), "")
         self.assertIn("install xclip", hint(x11, ["wl-copy", "apt-get"]))  # wl-copy is no use without Wayland

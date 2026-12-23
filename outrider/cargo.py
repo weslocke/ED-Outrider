@@ -912,9 +912,15 @@ def _when(v):
     return None
 
 
-def market_rows(results, name, mode, tons, holding=(), avg=None, laden=None, now=None, pad=None):
+def profit_of(price, avg, sold, free=0):
+    """What a sale of `sold` tons makes over what they cost (avg a ton), `free` of the line's tons having cost nothing
+    (mined, collected): those go first, as _ship_remove counts them. None with no price paid."""
+    return round(price * sold - avg * max(0, sold - free)) if avg else None
+
+
+def market_rows(results, name, mode, tons, holding=(), avg=None, laden=None, now=None, pad=None, free=0):
     """Spansh's stations as the lookup's rows. holding: [(name, tons)] of what you carry (the station's other buys
-    from it, when selling); avg: what you paid per ton (the profit); laden: your range now (a jump count)."""
+    from it, when selling); avg: what you paid per ton (the profit), on all but `free` tons; laden: your range now (a jump count)."""
     now = time.time() if now is None else now
     rows = []
     for r in results or []:
@@ -943,7 +949,7 @@ def market_rows(results, name, mode, tons, holding=(), avg=None, laden=None, now
                      "type": r.get("type"), "carrier": r.get("type") == CARRIER_TYPE,
                      "pad": LARGE if r.get("has_large_pad") or r.get("large_pads") else MEDIUM if r.get("medium_pads") else SMALL,
                      "price": price, "qty": qty, "value": price * tons,
-                     "profit": round((price - avg) * tons) if mode == "sell" and avg else None,
+                     "profit": profit_of(price, avg, tons, free) if mode == "sell" else None,
                      "age_s": round(now - updated) if updated else None, "services": services,
                      "uc": "Universal Cartographics" in services, "vista": "Vista Genomics" in services,
                      "also": also[:5], "x": r.get("system_x"), "y": r.get("system_y"), "z": r.get("system_z")})
@@ -957,7 +963,7 @@ HOLD_CARRIER_FRESH_S = 7 * 86400   # "Sell all": another carrier's market older 
 def hold_rows(results_lists, lines, laden=None, now=None, own_names=(), sort="pays", pad=None):
     """"Sell all" (the review's #15): the stations in several of Spansh's answers (each the best buyers of one of your
     lines: market_query with demand from 1), each once (by market id), priced for your whole hold from the market each
-    result carries: every line it buys, min(your tons, its demand) at its price. lines: [(name, tons, avg or None)].
+    result carries: every line it buys, min(your tons, its demand) at its price. lines: [(name, tons, avg or None, tons that cost nothing)].
     A station that buys none is left out, so are your own carrier (own_names) and another carrier whose market is older
     than HOLD_CARRIER_FRESH_S. Rows: pays (and profit for the lines you paid for), takes {lines, of, tons, of_tons},
     buys [{name, tons, of, price, demand, value, short}], misses (the lines it does not buy); most paid first (then
@@ -974,7 +980,7 @@ def hold_rows(results_lists, lines, laden=None, now=None, own_names=(), sort="pa
             seen.add(key)
             market = {m.get("commodity"): m for m in r.get("market") or [] if isinstance(m, dict)}
             buys, misses = [], []
-            for name, tons, avg in lines:
+            for name, tons, avg, *free in lines:
                 m = market.get(name)
                 price, demand = (m or {}).get("sell_price") or 0, (m or {}).get("demand") or 0
                 if price <= 0 or demand <= 0:
@@ -982,7 +988,7 @@ def hold_rows(results_lists, lines, laden=None, now=None, own_names=(), sort="pa
                     continue
                 take = min(tons, demand)
                 buys.append({"name": name, "tons": take, "of": tons, "price": price, "demand": demand, "value": price * take,
-                             "short": demand < tons, "profit": round((price - avg) * take) if avg else None})
+                             "short": demand < tons, "profit": profit_of(price, avg, take, *free)})
             if not buys:
                 continue
             carrier = r.get("type") == CARRIER_TYPE
@@ -1000,7 +1006,7 @@ def hold_rows(results_lists, lines, laden=None, now=None, own_names=(), sort="pa
                          "pad": LARGE if r.get("has_large_pad") or r.get("large_pads") else MEDIUM if r.get("medium_pads") else SMALL,
                          "pays": sum(b["value"] for b in buys), "profit": sum(profits) if profits else None,
                          "takes": {"lines": len(buys), "of": len(lines), "tons": sum(b["tons"] for b in buys),
-                                   "of_tons": sum(t for _, t, _ in lines)},
+                                   "of_tons": sum(x[1] for x in lines)},
                          "buys": sorted(buys, key=lambda b: -b["value"]), "misses": misses, "age_s": age,
                          "services": services, "uc": "Universal Cartographics" in services, "vista": "Vista Genomics" in services,
                          "x": r.get("system_x"), "y": r.get("system_y"), "z": r.get("system_z")})

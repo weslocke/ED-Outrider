@@ -152,6 +152,9 @@ presses that control's keyboard binding on the PC once. It is on the game PC onl
   - Hardpoints, landing gear and cargo scoop show N/A in supercruise, where they can't be used. The game even reports
     hardpoints deployed there after a jump.
   - A control with no keyboard binding says "bind a key": give it a second, keyboard binding in Elite's controls.
+  - Outrider presses keys by their place on a US keyboard. On a German or French one, a control bound to a letter that
+    is elsewhere (Y and Z; A, Q, W, Z and M) may press the wrong one: if it does nothing, bind another key. The control's hover on
+    the PC and the steps under Settings → Auto-target name such a binding.
 - **Only into the game:** the rail presses keys only while the game runs and its window is the one in front ("click
   into the game" otherwise).
   - On Linux that check needs `wmctrl` and `xprop` (`sudo apt install wmctrl x11-utils`). Without them a tap is
@@ -187,7 +190,7 @@ Any browser at `/tablet` works too, without the wake word and Ask, and with ever
 - **Icons:** Dark's icons and the icons on the Ship page's lights (every theme) are Lucide's (ISC licence, in
   `static/icons/`).
 - **A heading font of your own** goes in your git-ignored `data/` folder and is never shared:
-  `data/fonts/<theme>-display.ttf`: `lcars-display.ttf`, `elite-display.ttf` (a Eurostile-style face),
+  `data/fonts/<theme>-display.ttf`: `dark-display.ttf`, `lcars-display.ttf`, `elite-display.ttf` (a Eurostile-style face),
   `babylon5-display.ttf`, `narn-display.ttf`, `minbari-display.ttf`, `centauri-display.ttf`, `vorlon-display.ttf`,
   `shadow-display.ttf`, `sith-display.ttf` or `alliance-display.ttf`.
 

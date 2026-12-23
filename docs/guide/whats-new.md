@@ -1241,7 +1241,7 @@ In Bio/Geo → Exo-Biology, a genus gets a green **✓** once you have found eve
 in that region.
 
 <p align="center">
-  <img src="../images/checklist.png" alt="The Exo-Biology checklist with several genera complete, each with a green check beside its name" width="900">
+  <img src="../images/checklist.png" alt="The Exo-Biology checklist with several genera complete, each with a check beside its name" width="900">
 </p>
 
 ### 📡 Uploads

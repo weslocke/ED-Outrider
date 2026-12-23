@@ -177,6 +177,24 @@ def action_label(action):
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(action)).replace("_", " ")
 
 
+# the letters another keyboard layout has elsewhere than a US one, by the .binds file's <KeyboardLayout> (its language):
+# keys are pressed by their US place, so one bound to such a letter may press its neighbour. Said, not translated: whether
+# the file names a key by its letter or its place is not confirmed on such a keyboard (review 2026-12-23 #170)
+QWERTZ, AZERTY = frozenset("YZ"), frozenset("AQWZM")
+LAYOUT_MOVED = {**dict.fromkeys(("de", "cs", "sk", "hu", "sl", "hr", "bs", "sr-latn"), QWERTZ), "fr": AZERTY, "nl-be": AZERTY,
+                "de-ch": QWERTZ, "fr-ch": QWERTZ, "fr-ca": frozenset()}
+
+
+def layout_note(root, keys):
+    """"; on a de-DE keyboard Z may be another key" when one of `keys` (evdev names) is a letter that layout moves: inside
+    the binding's brackets, as other words follow it ("for 0.55 s")."""
+    lay = (root.findtext("KeyboardLayout") or "").strip()
+    parts = lay.lower().split("-")   # "sr-Latn-RS": the whole tag, then its shorter forms
+    moved = next((LAYOUT_MOVED[x] for x in ("-".join(parts[:n]) for n in range(len(parts), 0, -1)) if x in LAYOUT_MOVED), frozenset())
+    hit = [k[4:] for k in keys if k[4:] in moved]
+    return f"; on a {lay} keyboard {' and '.join(hit)} may be another key: if it does nothing, bind one no layout moves" if hit else ""
+
+
 def _action_binding(root, action, preset, hint):
     """`action`'s keyboard binding in a parsed .binds root: (keys with modifiers first, text) or (None, why not)."""
     node = root.find(action)
@@ -193,7 +211,7 @@ def _action_binding(root, action, preset, hint):
         key = elite_key(b.get("Key"))
         mods = [elite_key(m.get("Key")) for m in modifiers]
         if key and all(mods):
-            return mods + [key], f"{' + '.join(key_label(k) for k in mods + [key])} ({slot.lower()} binding of {name} in {preset or 'your preset'})"
+            return mods + [key], f"{' + '.join(key_label(k) for k in mods + [key])} ({slot.lower()} binding of {name} in {preset or 'your preset'}{layout_note(root, mods + [key])})"
     # what it IS bound to (a HOTAS button): a virtual keyboard cannot press it, since the game takes a joystick
     # button only from that joystick, so the words say where it is now and what to add
     other = next(((f"{b.get('Key').replace('_', ' ')} on {b.get('Device')}", b.get("Device")) for slot in ("Primary", "Secondary")

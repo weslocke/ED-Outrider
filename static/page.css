@@ -909,8 +909,6 @@ td.name .nearaim { display: inline-block; width: 2.1em; } td.name .nearaim .hwya
 #hwyAuto input[type=number] { width: 4.5em; background: var(--panel); color: var(--text); border: 1px solid var(--line);
   border-radius: 6px; padding: 3px 6px; font: inherit; }
 #hwyAuto .hint { color: var(--muted); font-size: calc(12px * var(--text-scale)); margin: 4px 0; }
-#hwyAutoSteps { margin: 4px 0; padding-left: 1.2em; font-size: calc(12px * var(--text-scale)); list-style: none; }
-#hwyAutoStepsBox > summary { cursor: pointer; font-size: calc(12px * var(--text-scale)); color: var(--muted); }
 #hwyForm .srow { gap: 8px 16px; margin: 6px 0; }
 #hwyForm input[type=text], #hwyForm input[type=number], #hwyForm select { background: var(--panel); color: var(--text);
   border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: inherit; max-width: 100%; }

@@ -281,7 +281,8 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
 
 **Discovery flags**
 - `WasDiscovered`, `WasMapped` and `WasFootfalled` are kept from your *first* scan of a body: after you sell,
-  a rescan says "discovered". Older journals lack `WasFootfalled`; treat it as unknown, not false.
+  a rescan says "discovered". Older journals lack `WasFootfalled`; treat it as unknown, not false,
+  until a later scan of the body says false (a later true may be you, so it stays unknown).
 
 **Spansh and EDSM**
 - Spansh stamps bodies uploaded through EDDN with the journal's own event time. Your own upload therefore looks

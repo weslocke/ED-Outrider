@@ -151,6 +151,7 @@ def fleet_figures(ev):
     booster_mod = next((m for m in mods if "guardianfsdbooster" in (m.get("Item") or "").lower()), None)
     booster = re.search(r"size(\d)", (booster_mod or {}).get("Item", "").lower())
     boost = GUARDIAN_BOOST.get(int(booster.group(1)), 0) if booster else 0
+    off = bool(booster_mod) and booster_mod.get("On") is False
     cap = ev.get("FuelCapacity") or {}
     power = fsd_power({"fsd": item, "fsd_size": int(size.group(1)) if size else None})
     max_fuel = eng.get("MaxFuelPerJump") or (stock[1] if stock else None)
@@ -161,16 +162,18 @@ def fleet_figures(ev):
     if r0 and unladen and max_fuel and mult and power and r0 > boost:
         drive = (max_fuel / mult) ** (1 / power)   # the range at the optimal mass is opt / mass × this
         fits = lambda b: abs((opt / (unladen + max_fuel) * drive + b) / r0 - 1) <= FSD_RANGE_TOLERANCE
+        if off:   # switched off: no booster, its light years off a MaxJumpRange that still counts them
+            if opt and boost and fits(boost) and not fits(0):
+                r0 = round(r0 - boost, 3)
+            boost = 0
         if opt and boost and not fits(boost) and fits(0):
-            # MaxJumpRange left the booster out: it was powered off, or the Loadout was written in outfitting. The
-            # drive's own figures are right, so keep them. Off: the ship as the game has it, no booster; on: the
-            # booster's light years on top of the Loadout's range
-            if booster_mod.get("On") is False:
-                boost = 0
-            else:
-                r0 = round(r0 + boost, 3)
+            # MaxJumpRange left the booster out though it is on: the Loadout was written in outfitting. The drive's own
+            # figures are right, so keep them, with the booster's light years on top of the Loadout's range
+            r0 = round(r0 + boost, 3)
         elif not opt or not fits(boost):
             opt, source = round((r0 - boost) * (unladen + max_fuel) / drive, 2), "range"
+    elif off:
+        boost = 0   # a drive no table knows: the module's own word
     out = {"fsd": item, "fsd_size": int(size.group(1)) if size else None, "unladen": unladen, "max_range": r0,
            "fuel_main": cap.get("Main"), "fuel_reserve": cap.get("Reserve"), "cargo_capacity": ev.get("CargoCapacity"),
            "booster_ly": boost, "fuel_power": power, "fuel_multiplier": mult, "optimal_mass": opt, "optimal_source": source,

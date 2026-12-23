@@ -18,6 +18,7 @@ import json
 import os
 
 from . import materials, uploads
+from .core import not_a_ship
 
 URL = "https://inara.cz/inapi/v1/"
 SOFTWARE = "ED Outrider"   # appName: exactly as Inara whitelisted it
@@ -53,7 +54,7 @@ def _state(session):
     if t is None:
         t = session.track["inara"] = {"ship": {}, "taxi": None, "suppress_dock": False, "undocked": False,
                                       "starting": False, "credits": None, "loan": None, "line": {},
-                                      "materials": materials.new_state(), "cargo": None, "locker": None}
+                                      "materials": materials.new_state(), "cargo": None, "locker": None, "cmdr": None}
     return t
 
 
@@ -62,6 +63,12 @@ def track(session, ev):
     t = _state(session)
     name = ev.get("event")
     line = t["line"] = {}
+    # another commander's inventories are not theirs: a new game (its own login lines follow), or another name in the
+    # same file (Commander, before the Materials line). A login without Odyssey writes no ShipLocker of its own
+    who = ev.get("Name") if name == "Commander" else ev.get("Commander") if name == "LoadGame" else None
+    if (name == "Fileheader" and not uploads.continued(ev)) or (who and t["cmdr"] and who != t["cmdr"]):
+        t.update(materials=materials.new_state(), cargo=None, locker=None)
+    t["cmdr"] = who or t["cmdr"]
     # the inventories, as the game last said them: materials folded (the Materials tab's fold), the ship's hold and the
     # ship locker as their latest event (its contents may be in Cargo.json / ShipLocker.json: read when sent)
     materials.apply(t["materials"], ev)
@@ -74,11 +81,12 @@ def track(session, ev):
     elif name == "LoadGame":
         # a new session: the start-up lines follow (ranks, inventory, the ship...) and end with the ship's Cargo
         t.update(starting=True, suppress_dock=False, undocked=False, credits=ev.get("Credits"), loan=ev.get("Loan"),
-                 taxi=None, ship=_ship(ev.get("Ship"), ev.get("ShipID"), ev.get("ShipName"), ev.get("ShipIdent")))
+                 taxi=None, ship={} if not_a_ship(ev.get("Ship"))   # on foot, in the SRV or a shuttle: no ship claimed
+                 else _ship(ev.get("Ship"), ev.get("ShipID"), ev.get("ShipName"), ev.get("ShipIdent")))
     elif name == "Cargo" and ev.get("Vessel", "Ship") == "Ship" and t["starting"]:
         t["starting"] = False
         line["release"] = True   # the start-up's lines go together, now
-    elif name == "Loadout":
+    elif name == "Loadout" and not not_a_ship(ev.get("Ship")):   # a shuttle's Loadout: your ship is still yours
         t["ship"] = _ship(ev.get("Ship"), ev.get("ShipID"), ev.get("ShipName"), ev.get("ShipIdent"))
     elif name == "ShipyardSwap":
         t["ship"] = _ship(ev.get("ShipType"), ev.get("ShipID"))
@@ -320,7 +328,7 @@ def _module(m):
 def _ship_now(ev, session, t, sent):
     """The ship flown (Loadout: at login, after outfitting, a swap): its properties, marked current, and its loadout;
     each only when it changed since this commander's profile last got it (Loadout is written often)."""
-    if ev.get("event") != "Loadout" or ev.get("ShipID") is None:
+    if ev.get("event") != "Loadout" or ev.get("ShipID") is None or not_a_ship(ev.get("Ship")):
         return []
     cmdr, sid = session.cmdr, ev["ShipID"]
     name = (ev.get("ShipName") or "").strip() or None   # the game writes " " for no name

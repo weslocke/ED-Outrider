@@ -34,6 +34,8 @@ green gas giants and exploring a boxel system by system.
 - the colours you have found out of those it comes in (**3 / 12**). Anemones, brain trees and the like are their own
   one colour.
 
+These are most themes' colours. The Elite theme, in the picture below, draws sold, logged and the ✓ all in cyan.
+
 ### A species' colours and map
 
 Click a species to drop its colours down under it, each with what gives it ("Teal: M stars", or a material on the

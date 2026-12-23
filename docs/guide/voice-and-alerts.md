@@ -18,7 +18,7 @@ Alerts panel can show alerts over the game too, for a few seconds each.
   unfinished, each species completed, tank full, a high-gravity approach with a lot aboard, the Neutron Highway's next
   stop, auto-target's result, the jump line, auto honk's result, your carrier's jump stages (locked in, lockdown,
   cooldown over), and the Rhino's rigs (the co-pilot button's
-  confirmations, what a rig collected, rigs still marked out when you dock the Rhino). Also a planet mapped, surface
+  confirmations, what a rig collected, rigs still marked out when you dock the Rhino). Also surface
   pins and the mining alerts (rings to mine, limpets and the hold, the prospector call-out and the stint's best rock;
   their switches are in Settings → Mining).
 - **Notified:** discovery streaks (ten known systems in a row, or five undiscovered) are part of the arrival alert,
@@ -26,7 +26,8 @@ Alerts panel can show alerts over the game too, for a few seconds each.
 - **Not spoken until ticked:** scooping stopped early, supercharge and the body brief on approach. They repeat what the
   game or another alert already said.
 - **Off until ticked:** **jumponium** (see [What it says](#-what-it-says)), **Upload on hold** and **Carrier upkeep
-  low** (their cards come either way).
+  low** (their cards come either way), and a **planet mapped** (Settings → Voice → What the voice says → **Say when a
+  planet is mapped**).
 
 ### Jumps and arrivals
 
@@ -713,7 +714,8 @@ cut short, dropped or silent, and why. **copy** puts it on the clipboard.
 - **👎** beside a line means you never hear that wording again, in any browser.
 - **"3 lines banned · review / undo"** above the list lets you take a ban back.
 - **Bans live in** `data/speech_banned.json` (beside your own copy when `speech_file` names one), so editing
-  `speech.json` never loses them.
+  `speech.json` never loses them. If you edit `speech_banned.json` by hand and it can't be read, Settings says so, the bans read
+  before stay, and 👎 is refused until it is mended.
 - The last line of a list can't be banned, so no alert ever goes quiet.
 
 ## 🎙 Ask Outrider by voice
@@ -734,7 +736,7 @@ at start).
 - **next stop** of whichever route you follow: the Highway, Road to Riches, Exomastery, a world, sweep or trade route,
   the one plotted last. Else your next stop, else the route plotted in the game. A route at its last stop says so, or
   gives way to the other one you follow.
-- **what's left here.**
+- **what's left here**, by the same levels as Now's suggested order.
 - **nearest unvisited.**
 - **nearest scoopable star:** the nearest known one from you, and whether it is within one jump. The star you are at
   comes first, when it scoops; most unreported stars can be scooped too.

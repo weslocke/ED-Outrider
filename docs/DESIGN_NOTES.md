@@ -83,8 +83,8 @@ upstream project's choices, not rules of the game.
   past Elite falling back on the fan wiki's ~320M a step (uncertain; no Frontier figure, searched again 2026-12-12).
   What you sold since the login is taken off, as the game's percentage is the login's. Trade and the others show their
   percentage only (trade progress moved with Market_Profits still). EngineerProgress' Rank is the highest grade an engineer crafts for you (real journals: no
-  craft above it). A tab is asked for again when a journal line it reads is handled (`commander_version`), not on
-  a timer. The blueprint table is a copy of community data (EDCD's coriolis-data at a pinned commit, recorded in the
+  craft above it). A tab is asked for again when a journal line it reads is handled (`commander_version`; Earnings
+  `earnings_version`, its refined tons following at the next sale, jump or Refresh), not on a timer. The blueprint table is a copy of community data (EDCD's coriolis-data at a pinned commit, recorded in the
   file's `_readme` and `source`; the data is Frontier's, under its terms), not the game's own: a recipe Frontier changes
   is wrong until the table is rebuilt. One row per kind of module and blueprint, its engineers that kind's (a pulse
   laser's Overcharged is offered by other engineers than a cannon's); the material names are matched to the journal's
@@ -251,7 +251,8 @@ upstream project's choices, not rules of the game.
   into a ring (`SupercruiseExit` or a login's `Location` with `BodyType: PlanetaryRing`) to leaving it: `MINING_CLOSE`
   is SupercruiseEntry, FSDJump, CarrierJump, Docked and Died, **not a logout or LoadGame**: the login's Location says
   whether you are still in the ring (miners relog to respawn the rocks). Back in the same ring after more than
-  `MINING_RELOG_GAP_S` (15 min) is a new stint that keeps the hotspot. `mining_stints` is journal-derived;
+  `MINING_RELOG_GAP_S` (15 min) is a new stint that keeps the hotspot. A stint older than the open one (a legacy folder
+  read late) is its own, `open` = 2 until its folder is read (`close_old_stints`). `mining_stints` is journal-derived;
   `mining_hotspot_drops` (the hotspot a live drop was aimed at, from Status.json's Destination, which no journal line
   names) is live-only and joined by (system, ring, the stint's start). A stint from a legacy folder read late has no
   ship (not today's). A mining ship is a refinery, a prospector controller or a mining / universal multi-limpet
@@ -277,7 +278,7 @@ upstream project's choices, not rules of the game.
     arrival or the last recap there (one ring per system in all of the author's 23 stays), `MINING_RECAP_MIN_T` (20 t)
     at least; a death sets the mark, so what it ended is never recapped; a ship with no mining kit says nothing. Under
     the `ring` row. The one "best price" follow-up is asked only docked (a jump has left the system the distances
-    would be from), never when Hold full named where to sell in that system (`holdSellSaid`), and dropped if the answer
+    would be from), never when Hold full named where to sell on that visit (`holdSellSaid`), and dropped if the answer
     takes over 15 s or comes after you left.
   - **S4's wrong suit** is a different thing from D2b (dropped by the author: an Artemis-only gate on the overlay's
     radar, which hid a tool from everyone not wearing that suit). This hides nothing: one line under `sampling`, once a
@@ -1376,8 +1377,8 @@ upstream project's choices, not rules of the game.
   those: Nearby's and Search's visited marks, the target's verdict, Find and `locate`, the route's hops, the boxel lists
   and the sector grid, the Map, History's sessions (`edsmlog.sessions`, marked `edsm`, every journal count 0; the
   all-time row stays the journals'). Never firsts, sales, discoveries, the codex or your scans (EDSM's firstDiscover is
-  not kept), never `visit_count`, the left-behind list or the boxel code stats (your scans' figures). One-off: a done
-  import refuses another until Remove them; a stopped one goes on from its cursor (meta `edsm_import`). Paced at one
+  not kept), never `visit_count`, the left-behind list or the boxel code stats (your scans' figures). Each
+  commander's log once (`imported` in meta `edsm_import`; Remove them forgets them all); a stopped one goes on from its cursor (meta `edsm_import`). Paced at one
   read every 10 s (`IMPORT_GAP_S`; EDSM limits its API per hour) besides the 2 s gate; a slow-down answer waits
   `IMPORT_RATE_WAIT_S`. A failure that passes (a timeout, no connection or DNS, an HTTP 5xx, EDSM's own msgnum 5xx:
   `readclient.transient`, `try_later`) is asked again for the same week after each of `readclient.RETRY_WAITS_S` (30 s,
@@ -1426,7 +1427,8 @@ upstream project's choices, not rules of the game.
   populated system paid it, 208 of 208 elsewhere (`project/done/value-checks/RESULTS-2026-10-08.md`). A system's
   Population comes from its FSDJump / Location / CarrierJump (`system_population`); `own_firsts.bio_x5` holds the
   verdict per body, so every x5 reads one flag. Pioneer's other value rules were checked the same way and left
-  out where the sales did not support them (full-map bonus, honk value, terraformable ranges).
+  out where the sales did not support them (full-map bonus, terraformable ranges; the honk value too, put back on
+  2026-12-20: "The cartographic estimate is the community's whole formula").
 - **A Vista Genomics visit is one x5 check** (sales under 5 minutes apart): the runs aboard before its first sale
   against everything it sold; each sale stores what it adds, so the ledger's sum is the visit's check whatever order
   the entries came in (review F21).
@@ -1861,7 +1863,8 @@ upstream project's choices, not rules of the game.
   each line as printed (they carry their own times), so a line matched in a test or a guide reads the same there. The
   subject is padded only for a few lower-case words before the first ": " (never a path or an exception's name). Long
   lines wrap only on a real terminal: a pipe (Docker's log, a file) keeps whole lines for grep. Under systemd
-  (JOURNAL_STREAM set) the times go, since the journal adds its own.
+  (JOURNAL_STREAM names the stream itself, not merely set: a desktop's terminal inherits it) the times go, since the
+  journal adds its own.
 - **Chat read aloud stays private and polite** (#17, `Journals.handle_chat`, page.js `takeChat` / `chatPump`): other
   players' words are kept in memory only (Journals.chat, CHAT_KEEP; in the checkpoint so a retried tick never reads
   them twice), never in the database, outrider.log or the voice's cache (api/say and api/say/play take `private`:
@@ -1903,6 +1906,8 @@ upstream project's choices, not rules of the game.
   guidance changes (State.pin_watch: a distance step and a 10° turn), so it moves from orbit, above the map's 1,000 m.
   In the ship arrival is counted through the air (the ground distance with Status.json's altitude): flying over a pin
   high up never reaches it (complete review 2026-10-30: "arrived" at 30 km, and the next pin took over).
+  A pin made or reset where you are waits until you have been over 250 m away (`_pins_at`; in memory only, so a restart
+  of Outrider right there says "arrived").
 - **Pins at Guardian and Thargoid pickups** (2026-11-07, project PLAN-system-order-2026-11-06 part 2; the author: on by
   default, cargo pickups count too, silent). A site on the surface writes no line of its own, only the pickups do, so a
   live pickup on a body (`Journals.note_pickup_pin`) is the site. The choices:
@@ -2047,8 +2052,8 @@ upstream project's choices, not rules of the game.
 - **What a body orbits is its orbit's size, not today's distance** (2026-10-26, Hiner399's ask): Here's "↳ 15 ls · B",
   the card's and panel's "orbits B at 15 ls" and the schematic's "2,026 ls / 2.6 ls" (`sdistHtml`) are the semi-major
   axis from the Scan (or Spansh), with the closest and farthest points from the eccentricity of your own scans. Bodies'
-  current positions are not in the journals (the real body-to-body distances were found infeasible on 2026-10-25), and for "how tight is this moonlet's orbit" the
-  orbit's size is the right number. Shown only where it adds something: not for the arrival star's planets or the
+  current positions are worked out since 2026-11-07 (`outrider/orbits.py`, "Where the bodies are"), but for "how tight
+  is this moonlet's orbit" the orbit's size is the right number. Shown only where it adds something: not for the arrival star's planets or the
   barycentre the arrival star is in, whose distance from arrival says it.
 - **Five more curiosities, each counted first** (2026-10-25): a shepherd moon (it orbits inside its planet's rings), a
   tiny world (under 300 km in radius), a tiny star (under a twentieth of the Sun's radius; white dwarfs, neutron stars

@@ -2839,6 +2839,8 @@ const releasePayloads = async () => {
           {kind: "carrier", name: "[IGAU] Paradox Destiny", callsign: "K3K-L1N", system: "Prai Hypoo TX-B d4", ly: 6826.5, jumps: 90, ls: null,
            services: ["UC", "Vista"], pads: "L M", warn: [], source: "DSSA", dssa: true, until: "September 1, 2032", age_s: 250000}]};
       };`);
+    const v0 = w.eval("view");
+    d.querySelector('[data-view="hwy"]').click(); await sleep(60);   // the button is Plot Route's
     d.getElementById("hwyNearest").click(); await sleep(60);
     const got = {};
     const dlg = d.getElementById("nearDlg");
@@ -2853,11 +2855,14 @@ const releasePayloads = async () => {
     if (nn.display !== "flex" || nn.gap !== "8px") throw new Error(`Nearest: Must have labels not spaced: ${nn.display} ${nn.gap}`);
     const uc = dlg.querySelector('[data-nneed="UC"]'); uc.checked = true; uc.dispatchEvent(new w.Event("change", {bubbles: true})); await sleep(60);
     got.stored = w.localStorage.getItem("nearest");
-    d.querySelector('#nearRows [data-nplot="Smojooe CX-A c27-15"]').click(); await sleep(80);
+    d.querySelector('#nearRows [data-nplot="Smojooe CX-A c27-15"]').click();
+    // at once, or when Plot Route's data has come (plotWhenFresh)
+    for (let i = 0; i < 60 && !w.eval('__nAsked.some(u => u.startsWith("api/highway/plot"))'); i++) await sleep(50);
     got.to = d.getElementById("hwyTo").value;
     got.closed = !dlg.open;
     got.asked = w.eval("__nAsked.slice()");
     w.eval("apiJson = __nReal; localStorage.removeItem('nearest')");
+    if (v0 !== "hwy") d.querySelector(`[data-view="${v0}"]`).click();
     d.getElementById("hwyTo").value = "";
     const bad = [];
     // in your carrier's system, not docked at it (the fixture's row has no `aboard`): "here" (complete review 2026-10-30)
@@ -3459,6 +3464,15 @@ const releasePayloads = async () => {
     got.underOn = run(`lastUnderJumps = false; data.fuel = ${fuel(60, 3)}`);
     got.underOnce = run(`data.fuel = ${fuel(60, 3)}`);
     got.underArrival = run(`lastUnderJumps = true; data.position = Object.assign({}, data.position, {id64: 5008, id: "5008"}); data.here_star = "DA"; data.fuel = ${fuel(45, 3)}`);
+    // crossing it by that very jump: the arrival line only, not "Fuel low" after it (review 2026-12-23 #112)
+    got.underBoth = run(`lastUnderJumps = false; lastLowFlag = false; data.position = Object.assign({}, data.position, {id64: 5009, id: "5009"});
+      data.here_star = "DA"; data.fuel = ${fuel(45, 3)}`).map(c => c[1]);
+    // a commander's first codex entry of all is announced (#115); another commander's old one is not
+    const codex = ts => { const n = []; w.alertOut = kind => (n.push(kind), true);
+      w.eval(`window.__cr = data.codex_recent; lastCodexTs = undefined; data.codex_recent = [{ts: "${ts}", name: "Class K Star"}]; onData(); data.codex_recent = __cr; lastCodexTs = (__cr || [])[0] && __cr[0].ts`);
+      return n.includes("codex"); };
+    got.codexFirst = [codex(new Date().toISOString()), codex("2020-01-01T00:00:00Z")];
+    if (JSON.stringify([got.underBoth, got.codexFirst]) !== JSON.stringify([["fuel_star"], [true, false]])) bad.push("underBoth", "codexFirst");
     w.localStorage.removeItem("fuelJumps");
     w.alertOut = realAlert;
     // the fuel tile (the local scoopable share, amber under two gaps; the in-system star when low) and the target's cost
@@ -8210,9 +8224,9 @@ const releasePayloads = async () => {
       const md = M.data; M.data = {center: {x: 0, y: 0, z: 0}};
       o.plot = /data-plotto="Far Away"/.test(mapPopHtml({name: "Far Away", id: "5", x: 1, y: 1, z: 1}, true));
       M.data = md;
-      const was = H.data; H.data = {game_target: {name: "Colonia", id: "3238296097059"}}; drawHwyDest();
+      const was = data.game_target; data.game_target = {name: "Colonia", id: "3238296097059"}; drawHwyDest();
       o.dest = !hEl("hwyDest").hidden; hEl("hwyDest").click(); o.to = hEl("hwyTo").value;
-      H.data = was; drawHwyDest(); hEl("hwyTo").value = "";
+      data.game_target = was; drawHwyDest(); hEl("hwyTo").value = "";
       return JSON.stringify(o); })()`));
     const want = {eta: ["10 min", "1 h 40", "1 hour 40", "1 hour"],
                   other: "plotted for your Old Krait; you fly the New Conda: its fuel stops and warnings don't apply ↻ Re-plot from here",
@@ -8466,6 +8480,12 @@ const releasePayloads = async () => {
       speechOn = true; isSpeaker = true; alertSpeak.wrongtarget = true;
       data.moments = [{seq: lastMomentSeq + 1, ts: new Date().toISOString(), kind: "wrong_target", system: "Elsewhere", next: "Neu A", route: "highway"}];
       onData();
+      // the same after an auto-target run that has said it: a card, no words again; said when its own row does not speak
+      const at0 = alertSpeak.autotarget, n0 = [said.length, told.length];
+      for (const on of [true, false]) { alertSpeak.autotarget = on;
+        data.moments = [{seq: lastMomentSeq + 1, ts: new Date().toISOString(), kind: "wrong_target", system: "Else", next: "Neu A", route: "highway", after_run: true}]; onData();
+        if (said.length !== n0[0] + (on ? 0 : 1)) throw new Error("wrong_target after a run: " + JSON.stringify([on, said])); }
+      alertSpeak.autotarget = at0; said.length = n0[0]; told.length = n0[1];
       o.told = told; o.said = said;
       o.row = ALERTS.some(a => a[0] === "wrongtarget") && alertCfgBase().wrongtarget === false && alertSpeakBase().wrongtarget === true &&
         !!ALERT_SHORT.wrongtarget && !!ALERT_NAMES.wrongtarget && SPEECH_SYS_BOUND.has("wrongtarget") &&
@@ -9135,6 +9155,7 @@ const releasePayloads = async () => {
       const box = document.getElementById("uploadsBox");
       o.buttons = [...box.querySelectorAll("[data-kcheck]")].map(b => b.dataset.kcheck + ":" + b.textContent);
       box.querySelector(".edsmacc .edsmKey").value = "0123456789abcdef0123456789abcdef01234567";
+      box.querySelector(".edsmacc .edsmKey").focus();   // Safari leaves the focus there: the answer was never drawn (#124)
       box.querySelector('.edsmacc [data-kcheck="edsm"]').click();
       o.busy = box.querySelector(".edsmacc .keycheck").textContent;
       box.querySelector('.inaraacc [data-kcheck="inara"]').click();
@@ -9375,6 +9396,13 @@ const releasePayloads = async () => {
     sw.__down = false;
     await until(() => /opens by itself when Outrider is ready/.test(text("readyHint")), 3000);
     got.quiet.push(/opens by itself when Outrider is ready/.test(text("readyHint")));
+    // it could not start (a damaged database): no running bar, no promise, and its words stay once it is gone (#65)
+    answers[0] = {status: 200, body: {phase: "failed", text: "ED Outrider could not start", why: "restore a backup", pct: null, since: 1}};
+    await until(() => /start Outrider again/.test(text("readyHint")), 3000);
+    got.failed = [text("text"), sw.eval(`document.getElementById("bar").classList.contains("busy")`)];
+    sw.__down = true; sw.eval("lastAnswer = Date.now() - 25000"); await sleep(1300);
+    got.failed.push(text("text"), /start Outrider again/.test(text("readyHint")));
+    sw.__down = false;
     sw.__ready = true;
     await until(() => sw.eval(`window.__reloaded || 0`), 3000);
     got.reloaded = sw.eval(`window.__reloaded || 0`);   // once: a ready answer ends the ticks
@@ -9384,7 +9412,7 @@ const releasePayloads = async () => {
                   removeAsked: [1, ["install"]], otherDevice: [false, true],
                   copied: [["cd /o && ./launch_outrider.sh --uninstall-service", "the command"]], refused: "Not here: not on macOS yet",
                   starting: ["starting · 41%", false, "Restarting… Reading your journals: March 2024, 41%"], back: [null, false], slowSystemd: true,
-                  page: ["Reading your journals: March 2024, 41%", "41%", false, 0], quiet: [true, true, true], reloaded: 1};
+                  page: ["Reading your journals: March 2024, 41%", "41%", false, 0], quiet: [true, true, true], failed: ["ED Outrider could not start", false, "ED Outrider could not start", true], reloaded: 1};
     const good = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && good;
     console.log(good ? "OK" : "FAIL", "| service and starting S70 S9 |", good ? "Start with this computer (install, remove asks, another device, refused); 503 starting is starting; the starting page reloads when ready" : JSON.stringify({got, want}), errors.slice(before));
@@ -9527,7 +9555,7 @@ const releasePayloads = async () => {
     Object.assign(got, JSON.parse(w.eval(`(() => {
       const box = document.getElementById("uploadsBox"), q = s => box.querySelector(s);
       const o = {running: [...box.querySelectorAll(".imlog .hint")].map(h => h.textContent).find(t => t.startsWith("Importing")) || "", importGone: !q('[data-imact="start"]')};
-      data.uploads.edsm.import = {progress: {state: "done", commander: "Sample Pilot", weeks: 210, weeks_done: 210, entries: 1290, finished: 0},
+      data.uploads.edsm.import = {progress: {state: "done", commander: "Sample Pilot", weeks: 210, weeks_done: 210, imported: ["Sample Pilot"], entries: 1290, finished: 0},
         counted: {visits: 1288, systems: 1100, first: "2016-03-02T10:00:00Z", last: "2019-11-30T22:00:00Z"}, stored: 1290, gap_s: 10};
       uploadsDrawn = ""; renderUploads();
       o.after = q(".imafter").textContent; o.noImport = !q('[data-imact="start"]');
@@ -9556,7 +9584,7 @@ const releasePayloads = async () => {
     const want = {offered: "Import your EDSM flight log from before your journals", running: "Importing: week 2 of 210, 340 entries so far (CMDR Sample Pilot) Stop",
                   importGone: true, after: "1,288 visits from EDSM, 2016-03-02 to 2019-11-30 (1,100 systems) · Remove them", noImport: true,
                   afterRemove: [true, true], hist: [true, "12", "", true], pop: true,
-                  posted: [["start", "Sample Pilot"], ["remove", "Sample Pilot"]], asks: ["Forget every visit imported fr"]};
+                  posted: [["start", "Sample Pilot"], ["remove", ""]], asks: ["Forget every visit imported fr"]};
     const good = Object.keys(want).every(k => JSON.stringify(got[k]) === JSON.stringify(want[k])) && errors.length === before;
     allOk = allOk && good;
     console.log(good ? "OK" : "FAIL", "| EDSM flight log import |", good ? "Import, its week and Stop, the visits from EDSM and Remove them, History's from EDSM, the Map's hover" : JSON.stringify(got), errors.slice(before));
@@ -11654,7 +11682,7 @@ const releasePayloads = async () => {
       d.getElementById("fcToMe").click();
       d.getElementById("fcViaBtn").click();
       d.getElementById("fcVia").value = "Jaques";
-      d.getElementById("fcFuel").value = "500";
+      d.getElementById("fcFuel").value = "500"; d.getElementById("fcFuel").dispatchEvent(new w.Event("input", {bubbles: true}));
       d.getElementById("hwyForm").dispatchEvent(new w.Event("submit", {bubbles: true, cancelable: true}));
       await sleep(30);
       got.submit = posts.splice(0);
@@ -11662,7 +11690,7 @@ const releasePayloads = async () => {
       w.fetch = realFetch;
       w.eval(`const k = window.__ft; Object.assign(data, {carrier: k.carrier, carrier_trip: k.trip, position: k.pos}); speak = k.speak;
         [speechOn, isSpeaker] = k.flags; hushState = k.hush; carrierReadySaid = k.said; captions.length = 0; captions.push(...k.caps);
-        ["fcFuel", "fcHold", "fcUsed", "fcVia", "hwyTo"].forEach(id => { document.getElementById(id).value = ""; });
+        ["fcFuel", "fcHold", "fcUsed", "fcVia", "hwyTo"].forEach(id => { const e = document.getElementById(id); e.value = ""; e.dataset.typed = ""; });
         const r = hForm.querySelector('[name=hwyPlotter][value="' + k.plotter + '"]'); r.checked = true; r.dispatchEvent(new Event("change", {bubbles: true}));
         renderCarrier(); delete window.__ft; delete window.__spoken;`);
       await releasePayloads();

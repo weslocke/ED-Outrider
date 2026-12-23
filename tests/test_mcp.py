@@ -148,7 +148,7 @@ class Registry(unittest.TestCase):
         self.assertEqual((nu["nearest"]["name"], nu["nearest"]["distance_ly"], nu["next_ones"][0]["name"]), ("Near New", 7.0, "Far Rich"))
         calls = []
         bd = asyncio.run(tools.call("body_detail", {"name": "Start A 1"}, fake_get(calls)))
-        self.assertIn(("/api/body", {"system": SYS, "name": "A 1"}), calls)   # the system's name taken off
+        self.assertIn(("/api/body", {"system": SYS, "name": "A 1", "quick": "1"}), calls)   # the system's name taken off
         self.assertEqual((bd["bio_predicted"][0]["likeliest"], bd["gravity_g"], bd["mining_odds"]["top"][0]["name"]),
                          ("Bacterium Volu", 0.12, "Platinum"))
         self.assertIn("error", run("body_detail", {"name": "A 1", "system_id64": "12; drop"}))

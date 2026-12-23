@@ -561,8 +561,8 @@ function carrierStageBit(s, aboard) {
 }
 // the stages said (the "carrierjump" row), each once and only near its moment (a page opened later says nothing):
 // locked in (within its first minute), lockdown (only aboard: away, the departure warning has said it), the cooldown
-// over (within 2 minutes; not for an assumed jump: the game was not running; not for your carrier on a trip: the trip's
-// own line says it). {tag: [{title, body, say}]}, both carriers' in one alert per tag
+// over (within 2 minutes; not for an assumed jump: the game was not running; not for your carrier on a trip that knows
+// when: the trip's own line says it). {tag: [{title, body, say}]}, both carriers' in one alert per tag
 const carrierStageSaid = new Set();
 function carrierStageDue(now = Date.now()) {
   const due = {};
@@ -583,7 +583,7 @@ function carrierStageDue(now = Date.now()) {
           () => line("carrier_lockdown", {carrier: name, system: s.system}, `${name} is in lockdown. Departure for ${s.system} in about three minutes.`));
     const j = !c.planned && c.jumped && c.jumped.departure ? c.jumped : null;
     const late = j ? (now - Date.parse(j.departure)) / 1000 - FC_COOLDOWN_S : NaN;
-    if (late >= 0 && late < 120 && !c.assumed && !(onTrip && !sq)) {
+    if (late >= 0 && late < 120 && !c.assumed && !(onTrip && !sq && t.ready_at)) {
       const where = c.system || j.system;
       add("carrier_ready", `${c.carrier_id || c.id}|${j.departure}|ready`, `${name} is ready to jump`, `its cooldown is over, at ${where}`,
           () => line("carrier_ready", {carrier: name, system: where}, `${name} has finished its cooldown and can jump again.`));
@@ -637,6 +637,7 @@ async function plotExactTo(to) {
   catch (err) { r = {error: err.message}; }
   if (r.error) { toast(`No route plotted: ${r.error}`); return false; }
   toast(`⏳ Plotting an exact route to ${to}`);
+  store.set("hwyShow", "hwy"); H.watch = true;   // the route just asked for is the one shown, as Plot Route's own form has it
   await loadHwy(true);   // starts Plot Route's poll while it runs
   return true;
 }
@@ -853,7 +854,9 @@ function carrierTripLineHtml(t, pl, c) {
   if (st) {
     const cd = `<b class="cd">${mmss(Math.max(0, st.left))}</b>`;
     when = st.stage === "booked" ? ` · departs ${cd}` : st.stage === "locked" ? ` · <span title="${esc(FC_STAGE_TITLE.locked)}">locked in</span> · departs ${cd}`
-      : st.stage === "lockdown" ? ` · <span title="${esc(FC_STAGE_TITLE.lockdown)}">lockdown</span> · departs ${cd}` : " · jumping";
+      : st.stage === "lockdown" ? ` · <span title="${esc(FC_STAGE_TITLE.lockdown)}">lockdown</span> · departs ${cd}`
+      : st.stage === "cooldown" ? ` · <span title="${esc(FC_STAGE_TITLE.cooldown)}">cooldown</span> ${cd}`
+      : st.stage === "unconfirmed" ? ` · <span title="${esc(FC_STAGE_TITLE.unconfirmed)}">jumped?</span>` : " · jumping";
   } else if (t.ready_at) {
     const left = t.ready_at - Date.now() / 1000;
     when = left > 0 ? ` · <span title="the cooldown after a jump (busy systems can take longer)">cooldown <span class="cd">${mmss(left)}</span></span>`
@@ -1698,7 +1701,7 @@ function onBodyBits(b, x5 = true) {
     const o = b.organics.find(o => o.genus === g), x = (b.bio_guess || []).find(q => q.genus === g);
     bits.push(o ? `<span class="sp ${o.lost ? "lost" : o.done ? "done" : "part"}">${esc(g)} ${o.lost ? "lost ✗" : `${o.samples}/3${o.done ? " ✓" : ""}`}` +
                   `${o.species ? ` <span class="unk">${esc(shortSpecies(o.species, g))}</span>` : ""}</span>`
-               : `<span class="sp">${esc(g)} 0/3${x && x.best ? ` <span class="unk">likely ${esc(shortSpecies(x.best, g))} ${credits((x.value || 0) * f)}</span>${variantTxt(x)}` : ""}${codexMark(x, obData.region, {colour: !(x && x.best)})}</span>`);
+               : `<span class="sp">${esc(g)} 0/3${x && x.best ? ` <span class="unk">likely ${esc(shortSpecies(x.best, g))} ${credits((x.value || 0) * f)}</span>${speciesSmallHtml(x.value, x.codex_new || x.codex_galaxy_new, f)}${variantTxt(x)}` : ""}${codexMark(x, obData.region, {colour: !(x && x.best)})}</span>`);
   }
   const unk = bioUnknown(b);
   if (unk) bits.push(`<span class="unk">${unk.label.replace(/ signals?/, m => " bio" + m)}</span>`);
@@ -1871,15 +1874,19 @@ function renderNow() {
   renderSurface();
 }
 // the headline card: one thing at a time, by priority
+// a moment of the payload (an arrival, a docking refusal) on this page's clock, from its age: a tablet's clock may be off
+// the PC's, whose journal wrote ts (as takeChatter's)
+function takeAge(m) { if (m && Number.isFinite(m.age_s)) m.at_local = Date.now() - m.age_s * 1000; }
+const momentAge = m => Date.now() - (m.at_local ?? Date.parse(m.ts));
 function nowHeadline(ob, c) {
   const dk = data.docking, a = data.arrival;
   // #3: docking: the pad in large letters (the author, 2026-10-14) with its map, or why the station refused; gone once docked
   if (dk && dk.pad != null) return `<div class="now-pad" data-slot="pad">PAD ${esc(dk.pad)}<span>${carrierMk(dk.layout)}${esc(dk.station || "")}</span>` +
     (dk.where ? `<span class="now-where">${esc(dk.where)}</span>` : "") + (dk.map ? padMapSvg(dk.map) : "") + `</div>`;
-  if (dk && dk.words && Date.now() - Date.parse(dk.ts) < 60000)
+  if (dk && dk.words && momentAge(dk) < 60000)
     return `<div class="now-card alert" data-slot="denied">🛬 Docking denied${dk.station ? ` at ${esc(dk.station)}` : ""}: ${esc(dk.words)}</div>`;
   // the arrival verdict, for twenty seconds after a jump
-  if (a && a.id64 === posId() && Date.now() - Date.parse(a.ts) < 20000)
+  if (a && a.id64 === posId() && momentAge(a) < 20000)
     return `<div class="now-card ${a.undiscovered ? "yes" : "no"}" data-slot="verdict">${a.undiscovered ? "🏁 Undiscovered — first discovery is yours" : "Already discovered"}</div>`;
   return ob ? nowBodyNext(ob) : nowSystemNext(c);
 }
@@ -1895,7 +1902,8 @@ function nowThen(plan, i, l) {
 }
 function nowSystemNext(c) {
   const {hd, l, w, plan, here} = c, a = pinActive();
-  const found = here && here.value_now ? `<span title="the unsold estimate gained in this system">${credits(here.value_now)} cr found here</span>` : "";
+  const gained = here ? here.value_now : hd && hd.value_now;   // no Nearby row while its centre is elsewhere
+  const found = gained ? `<span title="the unsold estimate gained in this system">${credits(gained)} cr found here</span>` : "";
   // #16: guided to a pin on a body from orbit
   if (a) return nowNextCard({what: `📍 <b>${esc(a.name)}</b>`, right: nowParts([`<b>${esc(surfDist(a.dist))}</b>`, esc(pinTurnWords(a))]), cls: "pin",
                              then: nowParts([found])});
@@ -1935,6 +1943,7 @@ function nowTargetHtml(c, compact = false) {
   const verdict = v === "skip" ? `<span class="unk skipq">skip?${it.perMin ? ` ${credits(it.perMin)}/min` : ""}</span>`
     : v === "worth" ? `<span class="ok">worth it${it.perMin ? ` · ${credits(it.perMin)}/min` : ""}</span>`
     : v === "under" ? `<span class="unk">under your threshold</span>`
+    : v === "skipped" ? `<span class="unk">you skipped it</span>` : v === "mapped" ? `<span class="unk">mapped by someone before you</span>`
     : v === "scoop" ? `<span class="ok">scoopable star</span>` : v === "noscoop" ? `<span class="unk">not scoopable</span>`
     : `<span class="unk">nothing to do here</span>`;
   // what it is in one part (the mock-up's), then how far, then what it holds with the verdict
@@ -2064,7 +2073,11 @@ function nowBodyNext(ob) {
                         tagText(sm).replace(/^ · /, ""), pinPart])});
   }
   // to do: a genus not started, or one whose samples were lost with the ship (review round 11 G: the game pays it again)
-  const todo = b ? bioGenera(b).filter(g => { const o = (b.organics || []).find(o => o.genus === g); return !o || o.lost; }) : [];
+  // the ones under your per-species minimum are not the job (issue #31), as the legend marks them: left out here
+  const small = g => { const o = (b.organics || []).find(o => o.genus === g), x = (b.bio_guess || []).find(q => q.genus === g), f = bioFactor(b);
+    return o ? speciesIsSmall(o.value, false, f) : !!(x && x.best) && speciesIsSmall(x.value, x.codex_new || x.codex_galaxy_new, f); };
+  const open = b ? bioGenera(b).filter(g => { const o = (b.organics || []).find(o => o.genus === g); return !o || o.lost; }) : [];
+  const todo = open.filter(g => !small(g));
   if (todo.length) {
     const g = todo[0], x = (b.bio_guess || []).find(q => q.genus === g), lost = (b.organics || []).find(o => o.genus === g);
     if (lost) return nowNextCard({what: `${esc(g)} lost ✗`, cls: "one", detail: nowParts([...chips, pinPart]),
@@ -2079,7 +2092,7 @@ function nowBodyNext(ob) {
                                detail: nowParts(chips)});
   if (!b) return nowNextCard({what: `<span class="unk">checking…</span>`, cls: "one"});
   const s = data.surface, ship = s && s.ship && s.ship.lat != null && s.lat != null ? surfLocal(s, s.ship.lat, s.ship.lon) : null;
-  return nowNextCard({what: `<span class="ok">✓ nothing left on this body</span>`, cls: "one clear", detail: nowParts(chips),
+  return nowNextCard({what: `<span class="ok">✓ nothing ${open.length ? "worth sampling " : ""}left on this body</span>`, cls: "one clear", detail: nowParts(chips),
     right: ship ? nowParts([`your ship <b>${surfDist(ship.dist)}</b>`, `${String(Math.round(ship.brg) % 360).padStart(3, "0")}°`]) : ""});
 }
 // with the map up: warnings only (the data aboard at your amber level or the high-g stakes, low fuel, a run elsewhere,
@@ -2228,11 +2241,14 @@ const speciesColours = bio => new Map([...new Set((bio || []).map(b => b.species
 const surfDist = m => m == null ? "" : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
 const surfTons = r => { const ms = Object.entries(r.minerals || {}).sort((a, b) => b[1] - a[1]);
   return {mineral: ms.map(x => x[0]).join(", "), tons: r.tons || 0}; };
-// {east, north, dist, brg} of a point from you
+// {east, north, dist, brg} of a point from you: the great circle's distance and first bearing, as the server's pin line,
+// voice and overlay say them (ed_outrider surface_m, surface_bearing), and the map's place for it along that bearing
 function surfLocal(s, lat, lon) {
-  const k = Math.PI / 180, dLon = ((lon - s.lon + 540) % 360) - 180;
-  const east = dLon * k * Math.cos(s.lat * k) * s.radius, north = (lat - s.lat) * k * s.radius;
-  return {east, north, dist: Math.hypot(east, north), brg: (Math.atan2(east, north) / k + 360) % 360};
+  const k = Math.PI / 180, p1 = s.lat * k, p2 = lat * k, dl = (lon - s.lon) * k;
+  const a = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  const dist = 2 * s.radius * Math.asin(Math.min(1, Math.sqrt(a)));
+  const t = Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl));
+  return {east: dist * Math.sin(t), north: dist * Math.cos(t), dist, brg: (t / k + 360) % 360};
 }
 // Everything the map and legend draw, sized for a square canvas of side S (px): pure, so the tests can check it.
 // the zoom (the author, 2026-11-02): Auto fits the markers near you (below); the slider sets a span of its own, from
@@ -2715,17 +2731,27 @@ for (const id of ["nowMapLegend", "ovMapLegend"]) document.getElementById(id).ad
 // coordinates, also before you reach the body), 📍 Pin here, 📍 on a site or location; Bookmarks lists them all ----
 // typed or pasted coordinates: decimal degrees in any common layout ("-12.34, 45.67", "Lat -12.34 Lon 45.67",
 // "12.34 S, 45.67 E", a degree sign, text around them); the first number is the latitude unless the letters say
-// otherwise; S and W are negative; the letter may come first ("N 12.34 W 45.67"). {lat, lon} or {error}
+// otherwise; S and W are negative; the letter may come first ("N 12.34 W 45.67") or be the word ("12.34 South"). A comma is
+// a decimal one ("12,5 45,25", "12,5 / 45.25") only when two numbers come of it, and, where one has a point, more than two
+// without ("-12,45.67", "10,20" are pairs).
+// {lat, lon} or {error}
 function parsePinCoords(text) {
-  const re = /(?:\b([NSEW])\s*)?([-+−]?\d+(?:\.\d+|,\d+)?)\s*°?\s*([NSEW](?![a-z]))?/gi, nums = [];
-  let m;
-  while (nums.length < 2 && (m = re.exec(String(text || "")))) {
-    let v = Number(m[2].replace(",", ".").replace("−", "-"));
-    if (m[1] && m[3]) re.lastIndex -= m[3].length;   // a letter before this number: the one after it is the next number's
-    const h = (m[1] || m[3] || "").toUpperCase();
-    if (h === "S" || h === "W") v = -Math.abs(v);
-    nums.push({v, h});
-  }
+  const src = String(text || "").replace(/(\d\s*°?\s*)(north|south|east|west)\b/gi, (_, n, w) => n + w[0])
+    .replace(/\b(north|south|east|west)(?=\s*[-+−]?\d)/gi, w => w[0]);
+  const read = comma => {
+    const re = new RegExp(`(?:\\b([NSEW])\\s*)?([-+−]?\\d+(?:\\.\\d+${comma ? "|,\\d+" : ""})?)\\s*°?\\s*([NSEW](?![a-z]))?`, "gi"), out = [];
+    let m;
+    while ((m = re.exec(src))) {
+      let v = Number(m[2].replace(",", ".").replace("−", "-"));
+      if (m[1] && m[3]) re.lastIndex -= m[3].length;   // a letter before this number: the one after it is the next number's
+      const h = (m[1] || m[3] || "").toUpperCase();
+      if (h === "S" || h === "W") v = -Math.abs(v);
+      out.push({v, h});
+    }
+    return out;
+  };
+  const plain = read(false), dec = read(true);
+  const nums = (/\d\.\d/.test(src) ? plain.length > 2 && dec.length === 2 : dec.length >= 2) ? dec : plain;
   if (nums.length < 2) return {error: "give two numbers: the latitude, then the longitude"};
   let [a, b] = nums;
   if ((a.h === "E" || a.h === "W") && (b.h === "N" || b.h === "S")) [a, b] = [b, a];
@@ -2759,20 +2785,24 @@ async function loadPins() {
   try { const r = await apiJson("api/pins"); if (!r.error) PINS.list = r.pins || []; } catch {}
   refreshPinsUi();
 }
+const pinTyped = el => ["input[data-pinin]", "input[data-pinname]"].map(q => { const i = el.querySelector(q); return i && {q, v: i.value, f: document.activeElement === i}; });
+function pinRetype(el, typed) {
+  for (const t of typed) {
+    const i = t && t.v !== undefined && el.querySelector(t.q);
+    if (!i || (!t.v && !t.f)) continue;
+    i.value = t.v;
+    if (t.f) i.focus({preventScroll: true});
+    i.dispatchEvent(new Event("input", {bubbles: true}));   // the "reads as" line follows
+  }
+}
 function refreshPinsUi() {
   for (const id of ["bodyPanel", "sBodyPanel"]) { const sec = document.querySelector(`#${id} [data-sec="pins"] .secbody`);
     if (!sec || !sec.dataset.sys) continue;
     // what you were typing (coordinates, a name) and where, kept through the rewrite (complete review 2026-10-30: it was
     // wiped when Canonn's answer or another device's pin came in)
-    const typed = ["input[data-pinin]", "input[data-pinname]"].map(q => { const i = sec.querySelector(q); return i && {q, v: i.value, f: document.activeElement === i}; });
+    const typed = pinTyped(sec);
     sec.innerHTML = pinsListHtml(sec.dataset.sys, sec.dataset.body);
-    for (const t of typed) {
-      const i = t && t.v !== undefined && sec.querySelector(t.q);
-      if (!i || (!t.v && !t.f)) continue;
-      i.value = t.v;
-      if (t.f) i.focus({preventScroll: true});
-      i.dispatchEvent(new Event("input", {bubbles: true}));   // the "reads as" line follows
-    }
+    pinRetype(sec, typed);
     const lbl = sec.parentNode.querySelector(".lbl"); if (lbl) lbl.textContent = pinsLabel(sec.dataset.sys, sec.dataset.body); }
   drawBmPins();
 }
@@ -2895,6 +2925,9 @@ function pinLegendClick(e) {
   if (go) {
     const [lat, lon] = go.dataset.pingo.split(",").map(Number), pos = data && data.position, body = data && data.pins && data.pins.here && data.pins.here.body;
     if (!pos || !body) { toast("Pin: no body here"); return true; }
+    // pinned there already (within a few metres): that pin is the target again, not a second one beside it
+    const same = (data.pins.here.pins || []).find(p => Math.abs(p.lat - lat) < 1e-4 && Math.abs(p.lon - lon) < 1e-4);
+    if (same) { pinsPost({action: "activate", id: same.id}); return true; }
     pinsPost({action: "add", system: posId(), sysname: pos.name, body,   // the exact id (id64 rounds above 2^53: review M7)
               name: go.dataset.pinname, lat, lon, active: true});
     return true;
@@ -3099,11 +3132,12 @@ async function nowWake() {
 }
 document.addEventListener("visibilitychange", nowWake);
 // What the suggested order makes of the targeted body. One place for Now's heading-to line and the spoken status
-// report, so the two verdicts cannot drift: {it: its plan item or null, v: worth | skip | under | scoop | noscoop | none}
+// report, so the two verdicts cannot drift: {it: its plan item or null, v: worth | skip | under | skipped (by you, on the
+// system map) | mapped (all it lacks is a map someone else made first) | scoop | noscoop | none}
 function destVerdict(hd, l, plan, b) {
   const it = plan.find(x => x.body === b.name) || null;
-  const listed = l && [...(l.bio_pending || []), ...(l.unmapped || [])].some(x => x.body === b.name);
-  const v = it ? (it.skip ? "skip" : "worth") : listed ? "under" : b.type === "Star" ? (b.scoopable ? "scoop" : "noscoop") : "none";
+  const bio = !!l && (l.bio_pending || []).some(x => x.body === b.name), map = l && (l.unmapped || []).find(x => x.body === b.name);
+  const v = it ? (it.skip ? "skip" : "worth") : bio || map ? (planSkipFor(l).includes(b.name) ? "skipped" : !bio && map.mapped_before ? "mapped" : "under") : b.type === "Star" ? (b.scoopable ? "scoop" : "noscoop") : "none";
   return {it, v};
 }
 // leaving Now: ✕ back or a double tap (not on the bar or a caption). A window opened at ?mode=now stays on Now, with
@@ -3114,7 +3148,9 @@ function leaveNow() {
   render();
 }
 document.getElementById("nowBack").onclick = ev => { ev.stopPropagation(); leaveNow(); };
-document.getElementById("nowView").addEventListener("dblclick", ev => { if (!ev.target.closest("#nowBar, .now-cap")) leaveNow(); });
+document.getElementById("nowView").addEventListener("dblclick", ev => {   // two quick clicks on a control are for the control
+  if (!ev.target.closest("#nowBar, .now-cap, button, a, input, select, summary, label, [data-pinact], #nowMapLegend, [data-sysmap]")) leaveNow();
+});
 document.getElementById("nowView").addEventListener("click", ev => {
   const cap = ev.target.closest(".now-cap");
   if (cap) { ev.stopPropagation(); postCopilot(Object.assign({action: "replay", words: cap.dataset.words}, cap.dataset.priv === "1" ? {private: true} : {}), "replay the line"); }
@@ -3294,7 +3330,7 @@ const VIEW_PANE = {overview: "nearPane", near: "nearPane", here: "hereMain", bio
 // with each level's forms in turn; going back to a longer form needs COMPACT_SLACK px to spare, so a scrollbar that
 // comes and goes with the row heights cannot make it flap.
 const FIT_TABLES = ["nearTable", "routeTable", "hereTable", "firstsTable", "leftTable", "bioTable", "codexTable", "histTable", "tripTable",
-                    "topTable", "logTable", "sTable", "bmTable", "hwyTable", "cmMissions", "cmCombat", "cmMining",
+                    "topTable", "logTable", "sTable", "bmTable", "hwyTable", "cmMissions", "cmCombat", "cmMining", "cmHotspots",
                     "cmEarnSales", "cmEarnStations", "cmEarnSpecies", "cmEarnShips", "cmEarnOre", "cmEarnOreAt", "cmEarnOreBest",
                     "cmEarnStars", "cmEarnBodies", "cmEarnFound", "cmEarnEst"];
 // boxes whose FIT_TABLES are drawn later, replaced whole at each draw (the CMDR tab's): watched, so a new table is fitted
@@ -3609,7 +3645,8 @@ const piperSpeaks = t => !!(t && t.engine === "piper") && speechEngine() !== "br
 // the lines, but the PC running Outrider plays them and the alert sounds through its own player, so no click on
 // the page is needed. Whatever the server cannot play (no Piper voice, no player, another line playing, no
 // connection), this browser plays itself.
-const serverPlay = () => store.get("speakOnServer", false) === true;
+// (a tick from before Outrider moved off the game PC does not count: its box is hidden there)
+const serverPlay = () => store.get("speakOnServer", false) === true && !(data && data.game_pc === false);
 // ---- hush: the voice quiet for 10 or 30 minutes, or until the next jump (the ▾ beside 🗣, or the co-pilot button's
 // hold). The state is the server's (POST api/hush, back in the payload), so the button, a tablet and every window see
 // the same one, and the window that is speaking does the silencing. Danger lines (priority 0) and lines you ask for
@@ -3743,7 +3780,8 @@ const speechPrio = (kind, tag) => DANGER.has(tag) || kind === "hull" || kind ===
   : kind === "chatter" || kind === "chat" ? 4   // space chatter (#15) and other players' chat (#17): after everything else
   : ["find", "signals", "codex", "phenomena", "ggg", "rare_star", "surface_site", "signal_poi", "bodybrief", "supercharge", "jumponium", "ring"].includes(kind) ? 3 : 2;
 // the queue without what went stale by `now` with the ship at `pos`
-const speechExpire = (items, now, pos) => items.filter(it => now - it.notBefore <= SPEECH_MAX_AGE
+const speechMaxAge = it => it.maxAge || SPEECH_MAX_AGE;
+const speechExpire = (items, now, pos) => items.filter(it => now - it.notBefore <= speechMaxAge(it)
   && (it.sys == null || it.sys === pos) && (!it.still || it.still()));
 // the index of the next line: the most urgent, then the oldest
 const speechPick = items => items.reduce((b, it, i) => b < 0 || it.prio < items[b].prio || (it.prio === items[b].prio && it.at < items[b].at) ? i : b, -1);
@@ -3759,10 +3797,11 @@ const spokenNumber = m => String(Math.round(Number(m) * 10) / 10);
 // so a carrier id ("K7F-3XZ") and a hand-named system ("Jaques") are left alone. outrider.speech.spoken_text has the twin.
 const PROC_NAME = /\b([A-Z])([A-Z])-([A-Z]) ([a-h])(\d+)(?:-(\d+))?\b/g;
 const procSpoken = (_, a, b, c, mass, n, m) => `${a} ${b} ${c}, ${mass} ${n}${m ? " " + m : ""}`;
+// 2.3M, 45k, 12.6B said in words, never in a fleet carrier's callsign (K7B-T3M was "K7 billion-T3 million")
+const AMOUNT = /(?<![A-Za-z\d.])(?<![A-Z\d]{3}-)(\d+(?:\.\d+)?)([MkB])\b(?!-[A-Z\d]{3}\b)/g, AMOUNT_WORDS = {M: "million", k: "thousand", B: "billion"};
 const spokenText = t => String(t).replace(/<[^>]+>/g, "").replace(/[⚠📖🚢💰🧬🏁🗺👣⛽🌋🪨✦★☆]/gu, "")
   .replace(/(?<![\d.])\d+\.\d+(?![\d.])/g, spokenNumber)
-  .replace(/(\d+(?:\.\d+)?)M\b/g, "$1 million").replace(/(\d+(?:\.\d+)?)k\b/g, "$1 thousand")
-  .replace(/(\d+(?:\.\d+)?)B\b/g, "$1 billion").replace(/\bcr\b/g, "credits").replace(/\s·\s/g, ", ")
+  .replace(AMOUNT, (_, n, unit) => `${n} ${AMOUNT_WORDS[unit]}`).replace(/\bcr\b/g, "credits").replace(/\s·\s/g, ", ")
   .replace(PROC_NAME, procSpoken).replace(/\s+/g, " ").trim();
 // Piper's audio plays through the AudioContext, which the browser keeps suspended until you click the page.
 // Wait up to a second for it to resume; if it will not, the line goes to the browser's own voice instead
@@ -3780,7 +3819,7 @@ async function runningAudio() {
 // `log` is the transcript entry alertOut made for it (a line spoken some other way gets its own). `piperOnly`: said in
 // Piper or not at all, never the browser's own voice (the co-pilot channel's lines: the author's choice).
 function speak(text, {delay = 0, kind = "manual", tag = null, still = null, voice = null, speaker = null, pace = 1, log = null, piperOnly = false,
-                      role = null, crew = null, private: priv = false} = {}) {
+                      role = null, crew = null, private: priv = false, maxAge = null} = {}) {
   const words = spokenText(text);
   const entry = log || logSpeech({kind, tag});
   if (words) entry.words = words;
@@ -3792,7 +3831,7 @@ function speak(text, {delay = 0, kind = "manual", tag = null, still = null, voic
   const prevLast = tag ? speechLast[tag] : undefined;
   if (tag) speechLast[tag] = now;
   // priv (#17): another player's chat: never in the voice's cache or the log on the PC (api/say ...&private=1)
-  const item = {words, kind, tag, still, voice, speaker, pace, piperOnly, priv, role: voice ? role : null, prio: speechPrio(kind, tag), at: now, notBefore: now + delay, prevLast,
+  const item = {words, kind, tag, still, maxAge, voice, speaker, pace, piperOnly, priv, role: voice ? role : null, prio: speechPrio(kind, tag), at: now, notBefore: now + delay, prevLast,
                 sys: SPEECH_SYS_BOUND.has(kind) && data && data.position ? posId() : null, log: entry};
   const before = speechItems;
   speechItems = speechAdd(speechItems, item);
@@ -3804,12 +3843,15 @@ function speak(text, {delay = 0, kind = "manual", tag = null, still = null, voic
 // The FSD is charging for a jump: whatever was queued or playing is about where you are leaving, so it goes
 // and the charging line takes its place. Danger lines stay (a low tank or an unscoopable target matters most
 // now), and so does anything asked for in this window (the ▶ try button).
-const speechForJump = items => items.filter(it => it.prio === 0 || it.kind === "manual");
+// A jumponium line raised in the last second stays too: the server sends the one no FSS debrief got to say with the
+// charge itself, and the jump line waits for the tunnel.
+const keptForJump = (it, now) => it.prio === 0 || it.kind === "manual" || (it.kind === "jumponium" && now - it.at < 1000);
+const speechForJump = (items, now = Date.now()) => items.filter(it => keptForJump(it, now));
 function clearForJump() {
   const before = speechItems;
   speechItems = speechForJump(speechItems);
   dropFates(before, speechItems, "dropped: the FSD charged for a jump");
-  if (speechNow && speechNow.prio !== 0 && speechNow.kind !== "manual") { setFate(speechPlaying, "cut short: the FSD charged"); speechNow.stop(); }
+  if (speechNow && !keptForJump(speechNow, Date.now())) { setFate(speechPlaying, "cut short: the FSD charged"); speechNow.stop(); }
 }
 // why this window says nothing: speech off, this screen set never to speak (Settings), or another window speaks
 const hushReason = () => !speechOn ? "speech off"
@@ -3849,7 +3891,7 @@ async function speechWorker() {
       // speechExpire stays pure (the smoke test calls it): what it took out is told apart here
       const before = speechItems, now = Date.now(), pos = posId();
       speechItems = speechExpire(speechItems, now, pos);
-      dropFates(before, speechItems, it => now - it.notBefore > SPEECH_MAX_AGE ? `dropped: waited over ${SPEECH_MAX_AGE / 1000} s`
+      dropFates(before, speechItems, it => now - it.notBefore > speechMaxAge(it) ? `dropped: waited over ${speechMaxAge(it) / 1000} s`
         : it.sys != null && it.sys !== pos ? "dropped: you left the system" : "dropped: no longer true");
       const i = speechPick(speechItems); if (i < 0) break;
       const wait = speechItems[i].notBefore - Date.now();
@@ -3890,7 +3932,7 @@ function nextLine() {
   return it ? {text: it.words, voice: it.voice || null, speaker: it.speaker ?? null, speed: lineSpeed(it), role: it.role || null, private: !!it.priv} : null;
 }
 async function sayNow(item) {
-  const cur = speechNow = {prio: item.prio, kind: item.kind, stopped: false, halt: null, stop() { this.stopped = true; if (this.halt) this.halt(); }};
+  const cur = speechNow = {prio: item.prio, kind: item.kind, at: item.at, stopped: false, halt: null, stop() { this.stopped = true; if (this.halt) this.halt(); }};
   try {
     const browserPick = speechEngine() === "browser";   // never Piper, on the PC or here
     const onPc = !browserPick && serverPlay();
@@ -4147,8 +4189,12 @@ function line(key, vars = {}, plain = "") {
     store.set("speechHeard", recentLines);
   }
   lineStyle = style; lineKey = key; lineTemplate = pick;
-  return fillLine(pick, nameFor(all, style));
+  const said = fillLine(pick, nameFor(all, style));
+  return vars.count === 1 ? oneBody(said) : said;
 }
+// the lines count "{count} bodies": a system with one
+const oneBody = s => s.replace(/\b(a)ll 1 bodies\b/gi, (_, a) => a === "A" ? "The one body" : "the one body").replace(/\b1 bodies\b/g, "1 body")
+  .replace(/\b(one|1) body (are|match|fit|carry)\b/g, (_, n, v) => `${n} body ${{are: "is", match: "matches", fit: "fits", carry: "carries"}[v]}`);
 // The personality of the line line() picked last, and the voice it asks for: a style in speech.json may be
 // {label, voice, speed, speaker}, a Piper voice of its own (only if installed; it wins over the dialog's voice), one
 // person of a several-person voice (its own, else the main voice's) and a pace multiplying yours. A pick in Settings →
@@ -4573,7 +4619,7 @@ async function holdFullSell(m, ask = null) {
   }
   alertOut("limpets", best ? `Sell ${name}: ${best.station}, ${best.system}` : `Unload ${name}: your carrier`, shown.join(" · "),
            {tag: "hold_full_sell", say: said.join(" ")});
-  if (best) holdSellSaid = posId();   // S21: the recap's follow-up does not say a price again in this system
+  if (best) holdSellSaid = visitKey();   // S21: the recap's follow-up does not say a price again in this system
 }
 // ---- round 10's S21: a mining recap as you leave the system or dock (the server's mining_recap moment: the ring's
 // stints since you arrived, MINING_RECAP_MIN_T tons at least), under the ring row, in plain words: "4 B Ring: 86 tons in
@@ -4582,7 +4628,8 @@ async function holdFullSell(m, ask = null) {
 // slow (RECAP_SELL_WAIT_MS) or off, or once you have left the system. The card (never the voice) adds the best untouched
 // rock prospected (the moment's `best` [id, name, %], plan 2026-11-06 part 3): "best rock: Platinum 38 %" ----
 const RECAP_SELL_WAIT_MS = 15000;
-let holdSellSaid = null;   // the system (posId) the hold-full line last named a place to sell in
+let holdSellSaid = null;   // the visit (visitKey) the hold-full line last named a place to sell in
+const visitKey = () => data && data.position ? `${posId()}|${data.position.ts || ""}` : null;   // this stay in this system
 // "45 minutes", "an hour", "an hour and ten", "2 hours and five", "an hour and 35"
 function recapDuration(secs) {
   const mins = Math.max(1, Math.round((secs || 0) / 60));
@@ -4602,7 +4649,7 @@ function miningRecapText(m) {
 async function miningRecapOut(m, ask = null) {
   const t = miningRecapText(m);
   alertOut("ring", t.title, t.body, {tag: "mining_recap", say: t.say});
-  if (m.how !== "dock" || !Array.isArray(m.top) || (holdSellSaid != null && String(holdSellSaid) === m.system)) return;
+  if (m.how !== "dock" || !Array.isArray(m.top) || (holdSellSaid != null && holdSellSaid === visitKey())) return;
   const [id, name, tons] = m.top;
   ask = ask || ((within, sort, carriers) => holdSellAsk(id, tons, within, sort, carriers));
   const rows = await Promise.race([ask(100, "price", false), new Promise(r => setTimeout(() => r(null), RECAP_SELL_WAIT_MS))]);
@@ -4975,6 +5022,11 @@ function sayPhenomenaReported(m) {
   alertOut("phenomena", `🌀 Reported here: ${what}`, [m.system_name, more.trim()].filter(Boolean).join(" · "),
            {say: () => line("phenomena_reported", {what}, `I have reports of ${what} in this system.`) + more});
 }
+// a honk never pressed ("gave up waiting: the galaxy map is open"): what it waited for, in the server's words
+const honkSkipped = why => /combat mode/.test(why) ? "Honk skipped. The HUD stayed in combat mode."
+  : honkGroup(why) ? `Honk skipped. Fire group ${honkGroup(why)} stayed selected.`
+  : /galaxy map|system map|orrery/.test(why) ? "Honk skipped. The map stayed open."
+  : /panel|FSS|codex|scanner|services/.test(why) ? "Honk skipped. A panel stayed open." : "Honk skipped.";
 function sayJumponium(j) {
   const material = (j.name || j.material || "").toLowerCase(), pct = `${j.pct} percent`;
   if (jumponiumOn()) toast(`⛽ ${j.body}: ${material} ${j.pct}%`);
@@ -5058,11 +5110,11 @@ function destSpoken(b, {it, v}) {
   const f = bioFactor(b), n = b.bio || (b.genera || []).length;
   const upTo = it && it.kind === "bio" && it.value ? it.value : b.bio_options ? b.bio_options.high * f
     : (b.bio_guess || []).slice(0, n).reduce((a, x) => a + (x.value || 0) * f, 0);
-  const bits = [b.type === "Planet" && b.gravity != null && `${b.gravity.toFixed(1)} g`,
+  const bits = [b.type === "Planet" && b.gravity != null && (b.gravity < 0.05 ? "under 0.1 g" : `${b.gravity.toFixed(1)} g`),
     b.atmosphere && b.atmosphere !== "None" && String(b.atmosphere).toLowerCase(),
     n && `${n} bio signal${n === 1 ? "" : "s"}${upTo ? `, up to ${credits(upTo)}` : ""}`,
     it && it.kind === "map" && mapValueSaid(it.u || {increment: it.value}),
-    {worth: "worth it", skip: "maybe skip it", under: "under your threshold", scoop: "scoopable", noscoop: "not scoopable"}[v]];
+    {worth: "worth it", skip: "maybe skip it", under: "under your threshold", skipped: "you skipped it", mapped: "mapped before", scoop: "scoopable", noscoop: "not scoopable"}[v]];
   return `${b.name}: ${bits.filter(Boolean).join(", ")}`;
 }
 // the session recap at quit: "" under three jumps (a quick relog is not a session); zero counts are left out
@@ -5222,7 +5274,7 @@ function renderUnsold() {
 // the firsts watch ({on, seen, checked, of}): systems with unsold firsts that someone else has scanned since you
 function firstsSeenLine(w) {
   if (!w || !w.seen) return "";
-  return ` · <span class="seen" title="Someone else has scanned ${w.seen === 1 ? "one system" : w.seen + " systems"} holding your unsold first discoveries since you were there (their scans reached Spansh). Sell to keep your name on what you found first. See My firsts.${w.on ? ` Checked ${w.checked} of ${w.of}; each is looked at once a day.` : " (the firsts watch is off: this is from before)"}">👁 <b>${w.seen}</b> scanned by someone else</span>`;
+  return ` · <span class="seen" title="Someone else has scanned ${w.seen === 1 ? "one system" : w.seen + " systems"} holding your unsold first discoveries since you were there (their scans reached Spansh). Sell to keep your name on what you found first. See My firsts.${w.on ? ` Checked ${w.checked} of ${w.of}; each is looked at daily for a month, then weekly.` : " (the firsts watch is off: this is from before)"}">👁 <b>${w.seen}</b> scanned by someone else</span>`;
 }
 // The nearest places to sell (Spansh station search): the nearest trustworthy one of each kind.
 // Your own carrier is the journal's (where it is now, S55): with how many carrier jumps would bring it to you. svc
@@ -5322,6 +5374,9 @@ function sysRowHtml(s, c) {
 // whether Nearby's table (#rows) is on screen: render() builds its rows only then (S24)
 const nearRowsShown = () => view === "near" || view === "overview";
 function render() {
+  // you jumped into the system Here was viewing: it is the one you are in now, with its to-do line and its surface map
+  // (Nearby's pane beside the list stays open: renderHere)
+  if (view !== "near" && pinnedSystem && pinnedSystem === posId()) pinnedSystem = null;
   recordsWanted();   // the lists' 🏆
   if (boxelPinDrawn !== pinnedSystem || boxelRecDrawn !== REC.ver) drawBoxel();   // a pin cleared elsewhere (a tab switch),
   // or records that came while another tab was open (review 2026-10-26): the rows' highlight and 🏆 follow
@@ -5346,7 +5401,7 @@ function render() {
   document.getElementById("here").innerHTML = !p ? esc(noJumpText()) :
     `<span class="copy" data-name="${esc(p.name)}" title="click to copy"` +
     (known ? ` data-pop data-id="${esc(here.id)}"` : "") + `>${esc(p.name)}</span>` + (here ? firstsIcon(here.firsts) : "") +
-    (here ? bmIcon(here.id, here.name, bms) : "") + (from ? ` <span class="from" title="${esc(from)}">${esc(from)}</span>` : "");
+    bmIcon(posId(), p.name, bms) + (from ? ` <span class="from" title="${esc(from)}">${esc(from)}</span>` : "");
   refocus("here", fkHere);
   applyAppMode();
   placeOverview();
@@ -5583,10 +5638,13 @@ async function loadRouteList() {   // the newest answer only; a key moved during
   if (RT.loading) return;
   RT.loading = true;
   const k = RT.key, w = store.get("routeWhich", "");
-  try { const r = await fetch("api/route/list" + (w ? `?which=${encodeURIComponent(w)}` : "")); if (r.ok) RT.data = await r.json(); } catch {}
+  let got = null;
+  try { const r = await fetch("api/route/list" + (w ? `?which=${encodeURIComponent(w)}` : "")); if (r.ok) got = await r.json(); } catch {}
+  if (got) RT.data = got;
   RT.loading = false;
   drawRouteList();
   if (RT.key !== k) loadRouteList();
+  else if (!got) RT.key = null;   // a failed one is asked again at the next render, as Here's (the loaders below too)
 }
 function renderRoutePane() {
   const choices = (data.route_lists && data.route_lists.choices) || [];
@@ -5601,7 +5659,7 @@ function renderRoutePane() {
   nw.classList.toggle("routeon", on);
   nw.classList.toggle("routeonly", on && !app);   // a scrolling page: a pane under a long list would be off screen
   nw.style.setProperty("--routeh", (RT.split || routeSplitPct()) + "%");
-  if (!on) return;
+  if (!on || !nearRowsShown()) return;   // as Boxel: nothing asked, or drawn, for a pane nobody sees
   const key = `${data.route_lists.key}|${store.get("routeWhich", "")}`;
   if (key !== RT.key) { RT.key = key; loadRouteList(); }
   drawRouteList();   // the rows' marks follow the payload (target, next stop, pinned) between fetches
@@ -5680,17 +5738,20 @@ async function loadBoxel() {
   if (boxelLoading) return;
   boxelLoading = true;
   const k = boxelKey;
-  try { const r = await fetch("api/boxel"); if (r.ok) boxelData = await r.json(); } catch {}
+  let got = null;
+  try { const r = await fetch("api/boxel"); if (r.ok) got = await r.json(); } catch {}
+  if (got) boxelData = got;
   boxelLoading = false;
   drawBoxel();
   if (boxelKey !== k) loadBoxel();
+  else if (!got) boxelKey = null;
 }
 async function loadBoxelNear() {
-  const g = newRequest("boxelNear");
+  const g = newRequest("boxelNear"), k = boxelNearKey;
   let got = null;
   try { const r = await fetch("api/boxel/nearby"); if (r.ok) got = await r.json(); } catch {}
   if (!isNewest("boxelNear", g)) return;
-  if (got) boxelNear = got;
+  if (got) boxelNear = got; else if (boxelNearKey === k) boxelNearKey = null;
   drawBoxel();
 }
 async function boxelPost(body) {
@@ -5707,7 +5768,7 @@ function renderBoxelMode() {
   document.getElementById("overView").classList.toggle("boxel", on);   // Focus/Lock sits on the Overview's bar there
   document.getElementById("nearPane").hidden = on;
   document.getElementById("boxelPane").hidden = !on;
-  if (!on || !data) return;
+  if (!on || !data || !nearRowsShown()) return;   // on another view: asked for when Nearby or the Overview opens
   const key = data.boxel && data.boxel.key;
   if (key !== boxelKey) { boxelKey = key; loadBoxel(); }
   const nk = `${posId()}|${key}`;   // a jump, or Spansh's answers about the boxels nearby
@@ -5723,11 +5784,11 @@ async function loadBoxelGrid() {
   const q = new URLSearchParams(), mc = store.get("bxGridMc", "");
   if (mc) q.set("mc", mc);
   if (bxGridLayer != null) q.set("layer", bxGridLayer);
-  const g = newRequest("boxelGrid");
+  const g = newRequest("boxelGrid"), k = boxelGridKey;
   let got = null;
   try { const r = await fetch(`api/boxel/sector?${q}`); if (r.ok) got = await r.json(); } catch {}
   if (!isNewest("boxelGrid", g)) return;
-  if (got) boxelGrid = got;
+  if (got) boxelGrid = got; else if (boxelGridKey === k) boxelGridKey = null;
   drawBoxel();
 }
 function bxLetters(bx, by, bz) {
@@ -5922,7 +5983,9 @@ function drawSweep(msg) {
   const n = SW.names.size, sv = data && data.survey, slot = sv && !sv.complete ? ` It replaces your ${surveyOf(sv.kind).what}.` : "";
   document.querySelectorAll(".swbtn").forEach(b => {
     b.hidden = !n; b.disabled = SW.busy; b.textContent = `🧹 Plot a sweep (${n})`;
-    b.title = `a route through the ${n} system${n === 1 ? "" : "s"} ticked, in the order Spansh's tourist router flies them, from where you are.${slot}`;
+    // named: a ticked row may be filtered away, or on another tab
+    b.title = `a route through the ${n} system${n === 1 ? "" : "s"} ticked, in the order Spansh's tourist router flies them, from where you are.${slot}\n` +
+      [...SW.names].slice(0, 20).join("\n") + (n > 20 ? `\nand ${n - 20} more` : "");
   });
   document.querySelectorAll(".swclear").forEach(b => { b.hidden = !n; });
   if (msg !== undefined) document.querySelectorAll(".swmsg").forEach(e => { e.textContent = msg.text || ""; e.className = `swmsg ${msg.cls || ""}`; });
@@ -5956,6 +6019,10 @@ async function plotSweep() {
 }
 function renderBookmarks(bms) {
   const list = Object.values(bms);
+  // a bookmark removed takes its tick with it, unless another list still shows it ticked
+  const now = new Set(list.map(b => b.name)), ticks = [...document.querySelectorAll(".swtick")].filter(c => !c.closest("#bmRows"));
+  for (const n of SW.bms || []) if (!now.has(n) && !ticks.some(c => c.dataset.sweep === n)) SW.names.delete(n);
+  SW.bms = now;
   list.sort(sortWith("bm", sortKey("bm") === "name"
     ? (a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})
     : (a, b) => (a.distance ?? 1e9) - (b.distance ?? 1e9)));
@@ -6282,12 +6349,15 @@ function renderHere() {
     if (selectedBody) closeBody();
     return;
   }
-  const pinned = !!pinnedSystem, row = pinned && data.systems.find(s => s.id === pinnedSystem);
+  // the pane's ✕ while a system was picked into it; "viewing" only while that is not the system you are in
+  const pane = !!pinnedSystem, pinned = pane && pinnedSystem !== posId(), row = pinned && data.systems.find(s => s.id === pinnedSystem);
   // a system opened by name from Search may be far outside the sphere: its distance is the lookup's
   // from you, not from Nearby's centre when Nearby is around another system (review 2026-10-23 S5-B5)
-  const away = row ? lyFromYou(row) : pinned && foundSys[pinnedSystem] ? foundSys[pinnedSystem].distance : null;
+  // (worked out from where you are now: the lookup's own figure is from where you asked)
+  const fs = pinned && !row ? foundSys[pinnedSystem] : null, me = data.position;
+  const away = row ? lyFromYou(row) : !fs ? null : fs.x != null && me && me.x != null ? Math.hypot(me.x - fs.x, me.y - fs.y, me.z - fs.z) : fs.distance;
   document.getElementById("hereView").classList.toggle("noorbits", !hereOrbits());
-  head.innerHTML = (pinned ? `<button type="button" class="unpin" onclick="unpinSystem()" title="back to the system you are in">✕</button><span class="pintag">viewing</span> ` : "") +
+  head.innerHTML = (pane ? `<button type="button" class="unpin" onclick="unpinSystem()" title="${pinned ? "back to the system you are in" : "close"}">✕</button>${pinned ? `<span class="pintag">viewing</span>` : ""} ` : "") +
     // the bookmark star (its dialog also sets the next stop) for a viewed system, which may be in no other list
     (pinned ? bmIcon(pinnedSystem, h.name, bmMap()) + " " : "") +
     `<b>${esc(h.name)}</b>` + (away != null ? ` <span class="unk">· ${away.toFixed(2)} ly away</span>` : "") +
@@ -6894,14 +6964,18 @@ function bodyPopHtml(b, region, sys = null) {   // sys: the body's system id64 s
 }
 
 // ---- body detail panel ----
-let selectedBody = null, selectedSystem = null, bodyData = null;
+let selectedBody = null, selectedSystem = null, bodyData = null, bodySig = "";
 async function reloadBody() {
   const name = selectedBody, sys = selectedSystem, g = newRequest("body");
   let fresh;
   try { fresh = await apiJson(`api/body?system=${sys}&name=${encodeURIComponent(name)}`); } catch (err) { fresh = {error: err.message}; }
   if (!isNewest("body", g)) return;   // an older request answering late (it waited on Spansh) is not the panel's
   if (selectedBody !== name || selectedSystem !== sys) return;
-  bodyData = fresh; renderBody();
+  // the same answer (Here asks again at every scan, and every 4 s while Spansh's details arrive): nothing to redraw,
+  // with Here's region and your codex as they were too (its geology's ✪ and ✦)
+  const sig = JSON.stringify([fresh, hereData && hereData.id64, hereData && hereData.region, data && data.codex_types]);
+  const same = bodyData && !bodyData.error && bodySig === sig;
+  bodyData = fresh; bodySig = sig; if (!same) renderBody();
   if (fresh && !fresh.error && await ringPricesAsk(fresh, sys) && selectedBody === name && selectedSystem === sys) { renderBody(); renderHere(); }
 }
 async function openBody(name) {
@@ -6953,6 +7027,8 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
   let h = `<h3><b>${esc(d.full_name)}</b> <span class="cls">${esc(pick(own.PlanetClass && row.subtype, sp.subType) || row.subtype || own.StarType || "")}</span>` +
     `<button type="button" onclick="copyText(${esc(JSON.stringify(d.full_name))})">copy name</button><button type="button" onclick="${closeJs}">✕</button></h3>`;
   let physSec = "", orbitSec = "", compSec = "", ringSec = "";
+  // the body's reserves (your scan's, else Spansh's), one word: "Pristine"
+  const reserve = String(row.reserve || (d.own && (RESERVE_WORDS[d.own.ReserveLevel] || d.own.ReserveLevel)) || (d.spansh && d.spansh.reserveLevel) || "").replace(/Resources$/, "") || null;
   if (isStar) physSec = sec("star", "Star", kv([
     ["Class", (own.StarType ? `${esc(own.StarType)}${own.Subclass != null ? own.Subclass : ""} ${esc(own.Luminosity || "")}` : `${esc(sp.spectralClass || sp.subType || "")} ${esc(sp.luminosity || "")}`).trim()],
     ["Kind", esc(starWords(own.StarType || (sp.spectralClass || "").replace(/\d+$/, ""), own.Luminosity || sp.luminosity)) || null],
@@ -6976,7 +7052,7 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
     ["Volcanism", esc(pick(own.Volcanism, sp.volcanismType) || "none")],
     ["Landable", (has(own.Landable) ? own.Landable : sp.isLandable) ? "yes" : "no"],
     ["Terraforming", esc(pick(own.TerraformState, sp.terraformingState) || "not terraformable")],
-    ["Reserves", esc(pick(own.ReserveLevel, sp.reserveLevel))],
+    ["Reserves", reserve ? esc(reserve) : null],
   ]));
   orbitSec = sec("orbit", "Orbit and rotation", kv([
     ["Orbits", row.orbit ? `<span title="${esc(orbitTitle(row.orbit))}">${esc(row.orbit.of)} at ${esc(orbitLs(row.orbit.ls))}${row.orbit.near != null ? ` <span class="unk">(${esc(orbitLs(row.orbit.near))} to ${esc(orbitLs(row.orbit.far))})</span>` : ""}</span>` : null],
@@ -6995,9 +7071,8 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
     if (solid) compSec += sec("composition", "Composition", `<dl><dt>Solid</dt><dd>${solid}</dd></dl>`);
     if (mats) compSec += sec("materials", "Materials", mats);
   }
-  // the body's reserves (your scan's, else Spansh's) with the heading: miners hunt pristine rings
-  const reserve = row.reserve || (d.own && RESERVE_WORDS[d.own.ReserveLevel]) || (d.spansh && d.spansh.reserveLevel) || null;
-  if ((d.rings || []).length) ringSec = sec("rings", `Rings${reserve ? ` · ${esc(String(reserve).replace(/Resources$/, ""))} reserves` : ""}`, `<table><thead><tr><th>Ring</th><th>Type</th><th class="num">Mass Mt</th><th class="num">Inner km</th><th class="num">Outer km</th><th class="num">Width km</th><th class="num">Density Mt/km²</th></tr></thead><tbody>` +
+  // its reserves with the heading: miners hunt pristine rings
+  if ((d.rings || []).length) ringSec = sec("rings", `Rings${reserve ? ` · ${esc(reserve)} reserves` : ""}`, `<table><thead><tr><th>Ring</th><th>Type</th><th class="num">Mass Mt</th><th class="num">Inner km</th><th class="num">Outer km</th><th class="num">Width km</th><th class="num">Density Mt/km²</th></tr></thead><tbody>` +
     d.rings.map(r => {
       const hs = Object.entries(r.hotspots || {}).sort((a, b) => a[0].localeCompare(b[0]));
       return `<tr class="ring"><td>${esc(short(r.name))}</td><td>${esc(r.type || "")}</td><td class="num">${r.mass != null ? n(r.mass, 0) : ""}</td><td class="num">${r.inner_km != null ? n(r.inner_km, 0) : ""}</td><td class="num">${r.outer_km != null ? n(r.outer_km, 0) : ""}</td><td class="num">${r.width_km != null ? n(r.width_km, 0) : ""}</td><td class="num">${r.density != null ? n(r.density, 4) : ""}</td></tr>` +
@@ -7055,9 +7130,14 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
     ["Mapped by you", row.mapped ? "yes" : "no"], ["Scan", own.ScanType ? `${esc(own.ScanType)} · ${esc(own.timestamp.replace("T", " ").replace("Z", ""))}` : "not scanned by you"],
   ]));
   h += `<div class="src">Sources: ${d.own ? "your journal Scan" : "no scan of yours"}${d.spansh ? ` · Spansh (updated ${esc((sp.updateTime || "").slice(0, 10))})` : d.spansh_error ? ` · Spansh lookup failed (${esc(d.spansh_error)})` : " · not on Spansh"}</div>`;
+  // the same body drawn again keeps what you were typing, the opened "Why not" list and its screenshots until they are read again
+  const was = panel.querySelector('[data-sec="pins"] .secbody'), again = was && was.dataset.sys === String(d.id64) && was.dataset.body === d.full_name;
+  const typed = again ? pinTyped(panel) : [], whyOpen = again && !!panel.querySelector("details.ruledout[open]"), oldShots = again && panel.querySelector(".shotlist");
   panel.innerHTML = h.replace("</h3>", "</h3>" + bodyArtHtml(d));   // the picture beside the title, the text round it
+  pinRetype(panel, typed);
+  if (whyOpen) { const ro = panel.querySelector("details.ruledout"); if (ro) ro.open = true; }
   drawBodyArt(panel, d);
-  const sl = panel.querySelector(".shotlist"); if (sl) loadShotList(sl);
+  const sl = panel.querySelector(".shotlist"); if (sl) { if (oldShots) sl.innerHTML = oldShots.innerHTML; loadShotList(sl); }
   const ks = panel.querySelector('[data-sec="pins"] .secbody[data-known]'); if (ks) loadKnownSites(ks);
 }
 // a body panel's screenshots: a thumbnail each (its page: the medium copy, else the full one), when, what it shows, and
@@ -7438,7 +7518,9 @@ function leftWorth(r) {
   const min = bioSpeciesMinNow(), cx = codexNewCounts(), isNew = u => cx && !!(u.codex_new || u.codex_galaxy);
   // with first footfall counting (issue #34), both minimums judge a body with its ×5 (/api/left's factor); the values
   // and the Worth column stay bonus-free
-  const counted = r.bio.map(b => !min || !Array.isArray(b.left) ? b : (k => ({...b, left: k, value: k.reduce((n, u) => n + (u.value || 0), 0),
+  const counted = r.bio.map(b => !min || !Array.isArray(b.left) ? b : (k => ({...b, left: k,
+    // the server's sum less the ones left out, as bioCounting: `left` has no run under way, whose worth stays in it
+    value: Math.max(0, (b.value || 0) - b.left.reduce((n, u) => n + (k.includes(u) ? 0 : u.value || 0), 0)),
     codex_new: k.some(u => u.codex_new) || !!b.maybe_new, codex_galaxy: k.some(u => u.codex_galaxy) || !!b.maybe_galaxy,
     genera: b.genera == null || (b.started || []).length ? b.genera : b.genera.filter(g => k.some(u => u.genus === g))}))(b.left.filter(u => u.value == null || u.value * ffFactor(b.factor) >= min || isNew(u))));
   const maps = r.maps.filter(m => m.increment >= hlLevel("body")),
@@ -7762,7 +7844,7 @@ document.getElementById("nearRows").addEventListener("click", e => {
   // opened from Materials: Plot Route comes forward to show the plot
   if (NR.over && view !== "hwy") { const v = document.querySelector('[data-view="hwy"]'); if (v) v.click(); }
   NR.over = null;
-  hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
+  plotWhenFresh(true);
 });
 document.getElementById("nearDlg").addEventListener("close", () => { NR.over = null; });
 // Enter in the Around name box looks there (the dialog's form would close on it)
@@ -8492,8 +8574,9 @@ async function loadChecklist(force = false) {
   renderChecklist();
   // a shot saved or the pictures' settings changed: the open species' pictures too (review 2026-10-26: its panel kept
   // Canonn's while its row had the 📷)
-  const sk = `${shots.n || 0}|${shots.folder || ""}|${CL.picKey || ""}`;
-  if (CL.open && CL.shotKey !== undefined && CL.shotKey !== sk && !d.error) clLoadSpecies(CL.open);
+  // your scans too: its dots and the runs it counts (a sample, a sale, an entry logged)
+  const pics = `${shots.n || 0}|${shots.folder || ""}|${CL.picKey || ""}`, sk = `${pics}|${data && data.scan_version}`;
+  if (CL.open && CL.shotKey !== undefined && CL.shotKey !== sk && !d.error) clLoadSpecies(CL.open, true, CL.shotKey.startsWith(pics + "|"));
   CL.shotKey = sk;
 }
 // a completion figure as the page shows it: "41.20%" (the share of each possible species' colours found, averaged)
@@ -8502,8 +8585,8 @@ const clPct = v => v == null ? "" : `${v.toFixed(2)}%`;
 function clFillRegions(d) {
   const byId = Object.fromEntries((d.regions || []).map(r => [String(r.id), r]));
   const here = d.here ? byId[String(d.here)] : null;
-  const text = {here: `Where you are${here ? ` (${here.name}) — ${clPct(here.completion)}` : ""}`,
-                all: `All regions — ${clPct(d.completion_all)}`};
+  const text = {here: `Where you are${here ? ` (${here.name})${here.completion == null ? "" : ` — ${clPct(here.completion)}`}` : ""}`,
+                all: `All regions${d.completion_all == null ? "" : ` — ${clPct(d.completion_all)}`}`};
   for (const r of d.regions || []) text[String(r.id)] = `${r.name}${r.completion == null ? "" : ` — ${clPct(r.completion)}`}`;
   if (!clRegionEl.options.length) {
     const regions = [...(d.regions || [])].sort((a, b) => a.name.localeCompare(b.name));
@@ -8536,14 +8619,14 @@ function renderChecklist() {
   // said apart: it read "3 of 2 entries" with an entry nobody had reported here (the Fable review of 2026-10-10, #3)
   const rowsAll = d.genera.flatMap(g => g.species);
   const inM = rowsAll.filter(r => r.state && r.possible).length, extra = rowsAll.filter(r => r.state && !r.possible).length;
+  const pct = s.completion == null ? "" : ` · <b>${clPct(s.completion)}</b> complete`;   // none: nothing is reported here
   if (geo) {
-    st.innerHTML = `${esc(where)}: <b>${inM}</b> of ${s.possible} entries reported ${d.region == null ? "anywhere" : "here"} logged · ` +
-      `<b>${clPct(s.completion)}</b> complete` + (extra ? ` · ${extra} logged that nobody has reported ${d.region == null ? "yet" : "here yet"}` : "") +
+    st.innerHTML = `${esc(where)}: <b>${inM}</b> of ${s.possible} entries reported ${d.region == null ? "anywhere" : "here"} logged` + pct + (extra ? ` · ${extra} logged that nobody has reported ${d.region == null ? "yet" : "here yet"}` : "") +
       (s.elsewhere ? ` · <span class="clelse">${s.elsewhere} more logged in other regions</span>` : "") +
       ` · <span class="unk">reported sites: Canonn</span>`;
   }
   const pctWhat = d.region == null ? "for every species" : "for the species in this region";
-  if (!geo) st.innerHTML = `${esc(where)}: <b>${inM}</b> of ${s.possible} possible species found · <b>${clPct(s.completion)}</b> complete ${pctWhat}` +
+  if (!geo) st.innerHTML = `${esc(where)}: <b>${inM}</b> of ${s.possible} possible species found${pct ? `${pct} ${pctWhat}` : ""}` +
     (extra ? ` · ${extra} found where the rules say ${extra === 1 ? "it cannot" : "they cannot"} grow` : "") +
     ` · <span class="cl-sold">${s.sold} sold</span>` +
     ` · <span class="cl-aboard" title="species you carry unsold samples of (a colour of one may be sold already)">${s.aboard} aboard</span>` + (s.lost ? ` · <span class="cl-lost">${s.lost} lost</span>` : "") +
@@ -8629,13 +8712,18 @@ document.getElementById("clGrid").addEventListener("click", e => {
   renderChecklist();
   clLoadSpecies(CL.open);
 });
-async function clLoadSpecies(id) {
-  CL.species = null; CL.map = null;
-  clDrawSide();
+// again: the species already open, asked again: what it shows stays until the answer is in (and when none comes);
+// samePics: no picture has come or gone: yours shown stay (the server picks one at random per answer)
+async function clLoadSpecies(id, again = false, samePics = false) {
+  again = again && !!CL.species && CL.species.id === id && !CL.species.error;
+  if (!again) { CL.species = null; CL.map = null; clDrawSide(); }
   let d;
   try { d = await apiJson(`api/checklist?kind=${clKind()}&species=${encodeURIComponent(id)}`); } catch (err) { d = {error: err.message}; }
-  if (CL.open !== id) return;   // another species clicked meanwhile
-  CL.species = d;
+  if (CL.open !== id || (again && d.error)) return;   // another species clicked meanwhile
+  const was = again && CL.species.images;
+  if (was && samePics) for (const [k, x] of Object.entries(d.images || {})) if (x && x.own && was[k] && was[k].own) d.images[k] = was[k];
+  if (again) Object.assign(CL.species, d); else CL.species = d;   // the same object: a colour's pick under way finds it
+  CL.map = null;
   renderChecklist();   // the dropped-down colours learn which have a picture
 }
 // ---- S29: "🔍 nearby" on a species (or a colour of one) you have not found: the nearest bodies where commanders'
@@ -9030,6 +9118,7 @@ async function loadMap() {
   const key = `${posId()}|${mSettings.radius}|${mSettings.path}|${mSettings.boost ? 1 : 0}|${mapRouteKey()}`;
   if (key === M.key) return;
   M.key = key; M.loading = true;
+  clearTimeout(M.retry);   // one retry waiting at most, whatever was reopened or ticked meanwhile
   // a request of its own: the map reopened while one was on its way asks again with the same key, and the older one's
   // failure must not speak for the newer (the Fable review of 2026-10-10, #7)
   const g = newRequest("map");
@@ -9040,7 +9129,7 @@ async function loadMap() {
     if (d.error) throw new Error(d.error);
     M.data = d;
     // a failed Spansh lookup (sphere or boost stars) is not cached by the server: ask again in a while
-    if (d.partial) setTimeout(() => { if (M.key === key) { M.key = null; if (view === "map") { loadMap(); drawMap(); } } }, 30000);
+    if (d.partial) M.retry = setTimeout(() => { if (M.key === key) { M.key = null; if (view === "map") { loadMap(); drawMap(); } } }, 30000);
     const nearestN = d.boost && d.boost.points.find(b => b.boost === "N");
     mapStatus(d.error ? esc(d.error) :
       `${d.points.length.toLocaleString()} systems within ${d.radius} ly` + (d.note ? ` · ${esc(d.note)}` : "") +
@@ -9249,11 +9338,12 @@ function drawMap() {
       g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     const inView = new Set(d.points.map(pt => pt.id));
+    const nx = rm.next && rm.next.pt, isNext = pt => !!nx && (pt.id && nx.id ? pt.id === nx.id : pt.name === nx.name);   // its card is below
     for (const {pt, what} of rm.points) {
       if (pt.id) routeOf[pt.id] = routeOf[pt.id] || what;
       const q = proj(...rel(pt)); if (!q.ok || (pt.id && inView.has(pt.id))) continue;
       g.fillStyle = C.good; g.beginPath(); g.arc(q.sx, q.sy, 2, 0, 2 * Math.PI); g.fill();
-      M.proj.push({sx: q.sx, sy: q.sy, pt: {name: pt.name, id: pt.id, x: pt.x, y: pt.y, z: pt.z, onroute: what}});
+      if (!isNext(pt)) M.proj.push({sx: q.sx, sy: q.sy, pt: {name: pt.name, id: pt.id, x: pt.x, y: pt.y, z: pt.z, onroute: what}});
     }
     if (rm.next) {
       const n = rm.next.pt, q = proj(...rel(n));
@@ -9594,7 +9684,7 @@ function gxHave(rows) {
 }
 async function loadGalaxy() {
   const key = gxKey();
-  if (GX.loading || (GX.key === key && GX.rows) || (GX.failedAt && Date.now() - GX.failedAt < 30000 && GX.key === key)) return;
+  if (GX.loading || (GX.key === key && GX.rows && !GX.failedAt) || (GX.failedAt && Date.now() - GX.failedAt < 30000 && GX.key === key)) return;
   GX.loading = true;
   const have = gxHave(GX.rows), last = have ? GX.rows[have - 1].ts : "";
   let d;
@@ -10744,9 +10834,21 @@ function renderSysAims() {
 }
 const PLOT_WHEN_LOADED_MS = 30000;   // a plot asked for while Plot Route's data loads goes ahead only this soon after
 // whether that plot goes now (the flag cleared either way): asked lately, this tab showing, no route followed meanwhile
+// (H.plotReplace: the Nearest finder's Plot here, which replaces the one you follow)
 function plotWhenLoadedDue(now = Date.now()) {
   const at = H.plotWhenLoaded; H.plotWhenLoaded = 0;
-  return !!at && now - at < PLOT_WHEN_LOADED_MS && view === "hwy" && !routeFollowed();
+  return !!at && now - at < PLOT_WHEN_LOADED_MS && view === "hwy" && (H.plotReplace || !routeFollowed());
+}
+// whether the plot form shows the ship, cargo and range as they are now: api/highway read, and nothing moved since
+// (a survey plotter's fields too: they come with api/riches)
+const hwyFresh = () => !!H.data && !H.loading && H.key === hwyKey()
+  && (!SURVEY[hwyPlotter()] || !!R.data && !R.loading && R.key === richKey());
+// the form sent by a button elsewhere: at once when it is fresh, else once its data is (renderHwy)
+function plotWhenFresh(replace = false) {
+  if (hwyFresh()) { hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true})); return; }
+  H.plotWhenLoaded = Date.now(); H.plotReplace = replace;
+  if (!H.loading) loadHwy();
+  if (SURVEY[hwyPlotter()]) loadRich();
 }
 function plotRouteTo(name) {
   hidePop();   // a tapped card (the Map's, S5-S5) does not linger over Plot Route
@@ -10755,10 +10857,10 @@ function plotRouteTo(name) {
   H.openForm = true;   // renderHwy opens the form (it folds away while a route is followed)
   if (view !== "hwy") { const v = document.querySelector('[data-view="hwy"]'); if (v) v.click(); } else renderHwy();
   if (routeFollowed()) { toast(`Plot Route: to ${name} · press Plot to replace the route you follow`); return; }
-  // the tab's data not read yet (it was never opened): its form is not filled (Conservative unticked, no range), so
-  // the plot waits for renderHwy to fill it (complete review 2026-10-30: Conservative went as false)
-  if (!H.data) { H.plotWhenLoaded = Date.now(); return; }
-  hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
+  // the tab's data not read yet (it was never opened): its form is not filled (Conservative unticked, no range), or it
+  // is filled with the ship and the cargo of the last time: the plot waits for renderHwy to fill it (complete review
+  // 2026-10-30: Conservative went as false; review 2026-12-23: another ship's plot)
+  plotWhenFresh();
 }
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-plotto]");
@@ -11139,11 +11241,11 @@ function drawHwyStatus() {
   else if (H.error) { text = `Could not load the highway: ${hwyErr(H.error)}.`; cls = "err"; }
   el.textContent = text.replace(/\.\.$/, "."); el.className = cls;
 }
-// #19: the carrier form's figures from the journal (the payload's carrier_trip.defaults), where nothing is typed
+// #19: the carrier form's figures from the journal (the payload's carrier_trip.defaults), where nothing is typed: they
+// move with the carrier (review 2026-12-23 #105: the depot stood as it was first filled, five jumps later)
 function fillFcForm() {
   const d = (data && data.carrier_trip && data.carrier_trip.defaults) || {};
-  for (const [id, v] of [["fcFuel", d.fuel], ["fcHold", d.hold], ["fcUsed", d.used]])
-    if (document.activeElement !== hEl(id) && hEl(id).value === "" && v != null) hEl(id).value = v;
+  followJournal("fcFuel", d.fuel); followJournal("fcHold", d.hold); followJournal("fcUsed", d.used);
   if (d.type && !hEl("fcType").dataset.touched) hEl("fcType").value = d.type;
   if (hwyPlotter() === "carrier") hEl("hwyFrom").placeholder = d.from ? `the carrier: ${d.from}` : "the carrier's system";
   // S4-S4: how old the depot reading is (it moves only when the carrier's management panel is opened)
@@ -11174,11 +11276,11 @@ async function carrierSubmit() {
 hEl("fcToMe").onclick = () => { const n = data && data.position && data.position.name; if (n) hEl("hwyTo").value = n; };
 // S9-S33: "← destination" fills To with the system targeted in the game (the galaxy map has no copy); nothing plots yet
 function drawHwyDest() {
-  const b = hEl("hwyDest"), g = H.data && H.data.game_target;
+  const b = hEl("hwyDest"), g = data && data.game_target;   // the payload's: it changes with every target, H.data does not
   b.hidden = !(g && g.name);
   if (g && g.name) b.title = `put the system targeted in the game in To: ${g.name}`;
 }
-hEl("hwyDest").onclick = () => { const g = H.data && H.data.game_target; if (g && g.name) hEl("hwyTo").value = g.name; };
+hEl("hwyDest").onclick = () => { const g = data && data.game_target; if (g && g.name) hEl("hwyTo").value = g.name; };
 hEl("fcViaBtn").onclick = () => { const w = hEl("fcViaWrap"); w.hidden = !w.hidden; hEl("fcViaBtn").textContent = w.hidden ? "+ via" : "− via"; if (!w.hidden) hEl("fcVia").focus(); };
 hEl("fcType").onchange = e => { e.target.dataset.touched = "1"; };
 // #29: the form is checked by hand (novalidate), only the fields on show: a hidden plotter's field out of its range (the
@@ -11225,7 +11327,9 @@ hEl("hwyClear").onclick = async () => {
   let r;
   try { r = await apiJson(rich ? "api/riches/clear" : "api/highway/clear", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}); }
   catch (err) { r = {error: err.message}; }
-  setHwyStatus(r.error ? `Could not clear the route: ${hwyErr(r.error)}.` : "Route cleared.", r.error ? "err" : "");
+  const only = rich && !(R.data && R.data.route);   // no route yet: its plot was stopped
+  if (rich && !r.error) R.watch = false;   // stopped by you: not said as a plot that failed
+  setHwyStatus(r.error ? `Could not clear the route: ${hwyErr(r.error)}.` : only ? "The plot was cancelled." : "Route cleared.", r.error ? "err" : "");
   store.set("hwyShow", "");
   await (rich ? loadRich(true) : loadHwy(true));
 };
@@ -11343,7 +11447,8 @@ for (const [onId, delayId] of [["hwyAutoOn", "hwyAutoDelay"], ["atAutoOn", "atAu
   };
 }
 hEl("hwyAutoTest").onclick = () => hwyAutoStart("test");
-hEl("hwyAutoStepsLink").onclick = e => { e.preventDefault(); openSettingsSection("autotarget"); };
+if (TABLET) hEl("hwyAutoStepsLink").replaceWith("Settings → Auto-target on the PC");   // the tablet has no such Settings
+else hEl("hwyAutoStepsLink").onclick = e => { e.preventDefault(); openSettingsSection("autotarget"); };
 // ---- Settings -> Auto-target (discussion #12, Kurbo26): the galaxy map's steps every 🎯 presses, [highway]
 // autotarget_search / _submit / _plot and the timings, saved into the config file (POST api/config; LIVE_CONFIG: the
 // next run uses them). Filled from data.autotarget's `sequence`, ↺ default from its `defaults` (outrider.target's own);
@@ -11460,7 +11565,7 @@ function renderHwy() {
   fillHwyForm(hd);
   // the plot asked for before the tab's data came: only now, on this tab, with no route followed meanwhile (review round 9:
   // a flag left by a load that failed, or a tab left during it, plotted an hour later over the route you followed)
-  if (H.plotWhenLoaded && plotWhenLoadedDue()) hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
+  if (H.plotWhenLoaded && hwyFresh() && plotWhenLoadedDue()) hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
   // a new route (or none): the form folds away while one is followed, and opens when there is none
   const rid = rich ? `rich|${rr.id}` : r ? r.id : null;
   if (rid !== H.routeId) {
@@ -11499,7 +11604,8 @@ async function loadRich(force = false) {
     const rt = R.data.route;
     setHwyStatus(p.state === "done" && rt ? (rt.kind === "trade" ? `Plotted: a trade route of ${rt.count - 1} hop${rt.count === 2 ? "" : "s"}.`
       : `Plotted: ${surveyOf(rt.kind).a} of ${rt.count} systems.`) + (p.note ? " " + p.note : "")
-      : `Could not plot the route: ${p.error || "?"}.`, p.state !== "done" ? "err" : p.note ? "warnc" : "ok");
+      : p.error === "cancelled" ? "The plot was cancelled." : `Could not plot the route: ${p.error || "?"}.`,
+      p.error === "cancelled" ? "" : p.state !== "done" ? "err" : p.note ? "warnc" : "ok");
   }
   renderHwy();
 }
@@ -11649,9 +11755,33 @@ function renderRichList(d) {
   const nk = rt ? `${rt.id}|${rt.at}|${rt.next}` : null;
   if (rt && R.nextShown !== nk) { R.nextShown = nk; const row = el.querySelector("tr.at, tr.next"); if (row && paneOf(row)) revealIn(row); }
 }
+// a form's figure from the journal: it follows the journal until you type your own (emptied, it follows again). At once
+// for the fields that have one: the trade form's Station, Capital and Hold, the carrier form's depot, hold and cargo in use
+const formTyped = id => !!hEl(id).dataset.typed;
+for (const id of ["tradeStation", "tradeCapital", "tradeCargo", "fcFuel", "fcHold", "fcUsed"])
+  hEl(id).addEventListener("input", e => { e.target.dataset.typed = e.target.value.trim() ? "1" : ""; });
+function followJournal(id, v) {
+  const el = hEl(id), s = String(v ?? "");
+  if (!formTyped(id) && document.activeElement !== el && el.value !== s) el.value = s;
+}
+// the trade form's figures as they are now (review 2026-12-23 #104: filled once per page load, they were hours old). The
+// station stays after you undock while you are still in its system
+function fillTradeNow(d) {
+  const t = d.trade || {}, rt = d.route && d.route.kind === "trade" ? d.route : null, to = (rt && rt.options) || {};
+  const here = d.position && d.position.name;
+  if (t.station) R.station = {name: t.station, system: here};
+  else if (!R.station && to.station) R.station = {name: to.station, system: rt.from};
+  followJournal("tradeStation", R.station && R.station.system === here ? R.station.name : "");
+  followJournal("tradeCapital", t.capital); followJournal("tradeCargo", t.max_cargo);
+  // your ship's pad: the box is yours, so only a swap to a ship of another size moves it
+  if (R.pad !== undefined && !!t.requires_large_pad !== R.pad) hEl("tradeLarge").checked = !!t.requires_large_pad;
+  R.pad = !!t.requires_large_pad;
+}
 // the form's Road to Riches options: the route's own, else the server's defaults (once, then they are yours)
 function fillRichForm(d) {
-  if (!d || R.filled) return;
+  if (!d) return;
+  fillTradeNow(d);
+  if (R.filled) return;
   const f = d.defaults || {}, o = (d.route && d.route.options) || {}, set = (id, v) => { hEl(id).value = v ?? ""; };
   set("richRadius", o.radius ?? f.radius); set("richMax", o.max_results ?? f.max_results);
   set("richDist", o.max_distance ?? f.max_distance); set("richMin", o.min_value ?? f.min_value);
@@ -11659,7 +11789,6 @@ function fillRichForm(d) {
   hEl("richThargoid").checked = !!(o.avoid_thargoids ?? f.avoid_thargoids);
   hEl("richLoop").checked = !!(o.loop ?? f.loop);
   const t = d.trade || {}, to = (d.route && d.route.kind === "trade" && d.route.options) || {};
-  set("tradeStation", t.station ?? to.station); set("tradeCapital", t.capital); set("tradeCargo", t.max_cargo ?? to.max_cargo);
   set("tradeHops", to.max_hops ?? t.max_hops); set("tradeHopLy", to.max_hop_distance ?? t.max_hop_distance);
   set("tradeLs", to.max_system_distance ?? t.max_system_distance); set("tradeAge", to.max_price_age_days ?? t.max_price_age_days);
   const flags = {tradeLarge: "requires_large_pad", tradePlanetary: "allow_planetary", tradePlayer: "allow_player_owned",
@@ -12396,8 +12525,11 @@ oneJump.checked = store.get("oneJump", false);
 // Click a system name (list rows or the current system in the header) to copy it.
 function toast(msg) {
   const t = document.getElementById("toast"); t.textContent = msg;
-  t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1400);
+  t.classList.add("show");
+  clearTimeout(toastTimer);   // the last toast's would hide this one early
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1400);
 }
+let toastTimer = 0;
 // whether a drag has just selected text inside el (its click then opens nothing)
 function selectingIn(el) {
   const sel = window.getSelection && window.getSelection();
@@ -12709,7 +12841,8 @@ document.getElementById("audioPill").onclick = () => { audio(); setTimeout(audio
 // is per device (updateSkip: the pill comes back for the next one) ----
 const UPDATE_HOW = {
   docker: "On the server, in the folder with <code>docker-compose.yml</code>: <code>docker compose pull</code>, then " +
-    "<code>docker compose up -d</code>. (From an offline bundle: load the new bundle's image as its INSTALL.txt says.)",
+    "<code>docker compose up -d</code>. (From an offline bundle: load the new bundle's image as its INSTALL.txt says. " +
+    "From a git checkout: <code>git pull &amp;&amp; docker compose up -d --build</code>.)",
   git: "In the Outrider folder: <code>git pull</code>, then restart Outrider. The launcher installs anything new it needs.",
   download: "Download the new release from GitHub and unpack it, move your <code>data</code> folder and " +
     "<code>ed_outrider.toml</code> into it, and start Outrider from there.",
@@ -12939,12 +13072,14 @@ function onData() {
   { const cn = bioColoursNote(); if (cn !== bioColoursDrawn) { bioColoursDrawn = cn; drawHereLegend(); } }   // S7's note in Here's legend
   // first payload, the server was restarted, or this window slept (see poll): no sounds for old state
   const firstNews = data.run_id !== runId || woke;
-  onHush(firstNews); takeCopilot(data.copilot, firstNews); takeChatter(data.chatter); takeChat(firstNews); nowStakesTick();
+  onHush(firstNews); takeCopilot(data.copilot, firstNews); takeChatter(data.chatter); takeAge(data.arrival); takeAge(data.docking); takeChat(firstNews); nowStakesTick();
   pinsTick();   // #16
   if (data.ask_seq !== AL.seq) loadAskLog();   // S35: a new question while Questions asked is open
   const cpl = document.getElementById("copilotLine"), btn = data.copilot && data.copilot.button;
   cpl.hidden = !btn; cpl.textContent = btn ? `Co-pilot button: ${btn}` : "";
   if (firstNews) {
+    // Outrider restarted: Server settings left open read the config again (the commander chooser or your editor wrote it)
+    if (runId !== null && data.run_id !== runId && alertDialog.open && document.getElementById("serverSettings").open) loadServerSettings();
     woke = false;
     runId = data.run_id; lastSeq = data.target ? data.target.seq : 0;
     const df = data.defaults || {};
@@ -12992,11 +13127,13 @@ function onData() {
   }
   // arrival: low fuel at a star you cannot scoop (the target-time warning only covers plotted jumps)
   const pos = data.position, f0 = data.fuel;
+  let fuelSaid = false;   // said for this arrival: "fuel low" and "under N jumps" would say it again in the same breath
   if (pos && sysId(pos) !== lastPosId) {
     const hs = data.here_star;
     if (lastPosId !== undefined && f0 && f0.live && f0.pct != null && (f0.pct < 30 || fuelUnderJumps(f0)) && hs && !/^[OBAFGKM](_|$)/.test(hs)) {
       // another star here that scoops, when one is known already (Spansh, the honk): shown, and said; its absence
       // is shown on the tile but never said (most of the time it only means nothing is scanned yet)
+      fuelSaid = true;
       const jn = f0.pct >= 30 ? ` (${fuelJumps(f0)} ${jumpsWord(fuelJumps(f0))})` : "", other = hereScoopText(f0, true);
       alertOut("fuel", `Fuel ${f0.pct}%${jn} at a ${hs} star you cannot scoop`, other || scoopHint(),
                {tag: "fuel_star", say: () => line("fuel_star", {pct: f0.pct, star: spokenStar(hs)}, `Fuel ${f0.pct} percent, and this star cannot be scooped.`) + (other ? " " + other : "")});
@@ -13010,10 +13147,10 @@ function onData() {
   // boarding again would re-announce it, so those payloads keep the last reading
   if (!(f0 && f0.live && f0.in_ship === false)) {
     const low = !!(f0 && f0.low_flag);
-    if (low && !lastLowFlag) alertOut("fuel", "Fuel low", scoopHint(), {tag: "fuel_low", say: () => line("fuel_low", {pct: f0 && f0.pct}, "Fuel low.")});
+    if (low && !lastLowFlag && !fuelSaid) alertOut("fuel", "Fuel low", scoopHint(), {tag: "fuel_low", say: () => line("fuel_low", {pct: f0 && f0.pct}, "Fuel low.")});
     // "under N jumps" (off unless set in Settings): once on crossing it, like the game's own warning
     const under = !!(f0 && f0.live && fuelUnderJumps(f0));
-    if (under && !lastUnderJumps && !(low && !lastLowFlag)) {
+    if (under && !lastUnderJumps && !fuelSaid && !(low && !lastLowFlag)) {
       const jn = fuelJumps(f0);
       alertOut("fuel", `Fuel: ${jn} jump${jn === 1 ? "" : "s"} left`, scoopHint(), {tag: "fuel_low", say: () => line("fuel_low", {pct: f0.pct}, `Fuel low: ${jn} ${jumpsWord(jn)} left.`)});
     }
@@ -13088,10 +13225,7 @@ function onData() {
         const n = m.bodies, count = m.all_found ? "all bodies found" : n != null ? `${n} bod${n === 1 ? "y" : "ies"}` : "";
         // a honk that worked also gave the arrival briefing, which says the body count: one summary, not two
         alertOut("honk", m.ok ? `Honked ${m.system}${count ? " · " + count : ""}` : `Auto honk failed in ${m.system}`, m.why || "",
-                 {quiet: !!(m.ok && m.brief && alertSpeak.brief), say: !m.ok ? (/gave up/.test(m.why || "") ? (/still in the jump/.test(m.why) ? "Honk skipped."   // never pressed: "gave up waiting: the galaxy map is open"
-                                  : /combat mode/.test(m.why) ? "Honk skipped. The HUD stayed in combat mode."
-                                  : honkGroup(m.why) ? `Honk skipped. Fire group ${honkGroup(m.why)} stayed selected.`
-                                  : "Honk skipped. The map stayed open.")
+                 {quiet: !!(m.ok && m.brief && alertSpeak.brief), say: !m.ok ? (/gave up/.test(m.why || "") ? honkSkipped(m.why)
                                 : /map|FSS|panel|orrery|codex|scanner is open|services/.test(m.why || "") ? "Honk failed. A map or panel was open."
                                 : /combat mode/.test(m.why || "") ? "Honk failed. The HUD went into combat mode."
                                 : honkGroup(m.why) ? `Honk failed. Is the discovery scanner on primary fire in fire group ${honkGroup(m.why)}?`
@@ -13279,6 +13413,7 @@ function onData() {
       }
       else if (m.kind === "wrong_target" && m.system && m.next)   // S11: the game targets another system than the next stop
         alertOut("wrongtarget", `Targeted ${m.system}, not the next stop`, `the next stop is ${m.next}`, {tag: "wrong_target",
+                 quiet: m.after_run && alertSpeak.autotarget ? "auto-target has just said it" : false,
                  say: () => line("wrong_target", {system: m.system, next: m.next}, `You've targeted ${m.system}. The next stop is ${m.next}.`)});
       else if (m.kind === "docking" && m.what === "granted" && m.pad != null)   // #3: the pad, said every time (the author);
         // #12: then where it is, a plain sentence after the personality's line (the green lights now and then: the server's)
@@ -13476,7 +13611,7 @@ function onData() {
   }
   const k = (data.codex_recent || [])[0];
   if (k && k.ts !== lastCodexTs) {
-    if (lastCodexTs) {
+    if (lastCodexTs || Date.now() - Date.parse(k.ts) < 3600e3) {   // a commander's first entry of all too (not another commander's old one)
       const what = codexWhat(k.voucher, false), said = codexWhat(k.voucher, true);
       alertOut("codex", `📖 ${k.name}`, what, {say: () => line("codex", {entry: k.name, what: said}, `Codex: ${k.name}, ${said}.`)});
       toast(`📖 ${k.name} — ${what}`);
@@ -13819,7 +13954,7 @@ function drawSpeechStyles() {
     (err ? `<span class="noscoop">${esc(err)}</span><br>` : "") +
     (!styles.length ? "No lines file, so alerts use plain wording." :
      !on.some(k => speechLib.styles[k]) ? "No personality ticked, so alerts use plain wording. " : "") +
-    (styles.length ? `A line is picked at random from ${speechShift() ? "the personality on shift (drawn from those ticked at each arrival)" : "every personality ticked"}. The lines live in ${esc((data && data.speech && data.speech.file) || "speech.json")} next to the script: edit it to change or add lines (or whole personalities) and the page picks the changes up on its own. Notifications keep the plain wording.` : "");
+    (styles.length ? `A line is picked at random from ${speechShift() ? "the personality on shift (drawn from those ticked at each arrival)" : "every personality ticked"}. The lines live in ${esc((data && data.speech && data.speech.path) || "resources/speech.json")}: edit it to change or add lines and the page picks the changes up on its own; a personality of your own goes in ${esc((data && data.speech && data.speech.folder) || "data/personalities")}/, which an update never touches. Notifications keep the plain wording.` : "");
 }
 document.getElementById("speechProfanity").onchange = e => { store.set("speechProfanity", e.target.checked); drawSpeechStyles(); };
 document.getElementById("speechProfanityPct").onchange = e => {
@@ -14084,7 +14219,8 @@ async function fillSpeakers(sel, voice, current) {
     // 2026-10-30: the select stayed empty until the voice changed)
     if (list.length) sel.dataset.voice = voice; else delete sel.dataset.voice;
   }
-  if (document.activeElement !== sel) sel.value = String(current ?? 0);
+  // a function: worked out once the list is here, which also brings the voice's kept speaker (speakerPicked)
+  if (document.activeElement !== sel) sel.value = String((typeof current === "function" ? current() : current) ?? 0);
   return list;
 }
 document.getElementById("ttsSpk").onchange = e => {
@@ -14100,7 +14236,7 @@ function drawStyleVoices(force = false) {
   const t = data && data.tts, styles = Object.entries(speechLib.styles || {}), picks = (data && data.style_picks) || {};
   row.hidden = !(t && t.available) || !styles.length;
   if (row.hidden) return;
-  const key = JSON.stringify([styles, picks, t.voices, t.voice]);
+  const key = JSON.stringify([styles, picks, t.voices, t.voice, t.speaker]);
   if (!force && (key === styleVoicesDrawn || (tb.contains(document.activeElement) && document.activeElement.tagName === "SELECT"))) return;
   styleVoicesDrawn = key;
   const voices = t.voices || [];
@@ -14118,7 +14254,7 @@ function drawStyleVoices(force = false) {
   for (const tr of tb.querySelectorAll("tr[data-svstyle]")) {   // a several-person voice picked: which of its people
     const p = picks[tr.dataset.svstyle], sel = tr.querySelector("[data-svspk]");
     if (!p) continue;
-    const cur = p.speaker ?? (p.voice === t.voice ? t.speaker : speakerPicked[p.voice]) ?? 0;
+    const cur = () => p.speaker ?? (p.voice === t.voice ? t.speaker : speakerPicked[p.voice]) ?? 0;
     fillSpeakers(sel, p.voice, cur).then(list => { sel.hidden = list.length < 2; });
   }
 }
@@ -14326,10 +14462,13 @@ function chatPick(key, m, vars) {
   return words ? {key, words, style: lineStyle, template: lineTemplate, m} : null;
 }
 // `kind` "manual" for ▶ Try chatter: heard in any window and through a hush, as the other ▶ buttons
-function chatSpeak(p, still, kind = "chatter") {
+// `later`: a dialogue's answer or reaction, queued behind the line before it: its wait is that line's length, so the 20 s
+// limit does not count for it (an alert since still drops it)
+const CHAT_LATER_AGE = 90000;
+function chatSpeak(p, still, kind = "chatter", later = false) {
   const entry = logSpeech({kind, tag: p.key, words: p.words});
   entry.style = p.style; entry.key = p.key; entry.template = p.template;
-  speak(p.words, {kind, tag: p.key, still, log: entry, ...crewVoice(p.m, p.style)});
+  speak(p.words, {kind, tag: p.key, still, log: entry, maxAge: later ? CHAT_LATER_AGE : null, ...crewVoice(p.m, p.style)});
   addCaption(p.words, p.m ? chatWho(p.m) : null);
 }
 // say something now: a dialogue (with two stations that may talk, info.dialogue of the time; `force`: half) or a
@@ -14349,9 +14488,9 @@ function chatterNow({force = false} = {}) {
       const ask = chatPick(`chat_${topic}_ask`, a, chatVars(c, {to: chatTo(b)}));
       const answer = ask && chatPick(`chat_${topic}_answer`, b, chatVars(c, {to: chatTo(a)}));
       if (ask && answer) {
-        chatSpeak(ask, alive, kind); chatSpeak(answer, alive, kind);
+        chatSpeak(ask, alive, kind); chatSpeak(answer, alive, kind, true);
         const react = Math.random() < info.third && chatPick("chatter_react", a, chatVars(c, {to: chatTo(b)}));
-        if (react) chatSpeak(react, alive, kind);
+        if (react) chatSpeak(react, alive, kind, true);
         return true;
       }
     }
@@ -14613,7 +14752,7 @@ function drawCrew(force = false) {
     const xo = tr.dataset.crole === "xo", m = (c.members && c.members[tr.dataset.crole]) || {};
     const v = xo ? t.voice : m.voice, sel = tr.querySelector("[data-cspk]"), dash = tr.querySelector("[data-cnospk]");
     if (!v || (xo && !(t.speakers > 1))) continue;
-    fillSpeakers(sel, v, xo ? t.speaker : m.speaker ?? speakerPicked[v] ?? 0).then(list => { sel.hidden = list.length < 2; dash.hidden = !sel.hidden; });
+    fillSpeakers(sel, v, () => xo ? t.speaker : m.speaker ?? (v === t.voice ? t.speaker : speakerPicked[v]) ?? 0).then(list => { sel.hidden = list.length < 2; dash.hidden = !sel.hidden; });
   }
 }
 // Settings > Alerts' Crew column: who says each row (a select), and a danger row's "spoken by Tactical" while that
@@ -14661,12 +14800,15 @@ async function crewPost(body) {
 // the personality's as heard), the XO standing in for one who cannot speak. {ln, voice, fill}, or null with no line.
 function crewSample(role) {
   const c = data && data.crew, m = (c && c.members && c.members[role]) || {}, lib = speechLib.styles || {};
-  const keys = [...(role === "tactical" && crewDangerOn() ? [...DANGER] : []), ...crewRowsOf(role).flatMap(r => ROW_KEYS[r] || []),
+  const danger = crewDangerOn();   // then Tactical says every danger line, and no other member any
+  const keys = [...(role === "tactical" && danger ? [...DANGER] : []), ...crewRowsOf(role).flatMap(r => ROW_KEYS[r] || []).filter(k => !danger || !DANGER.has(k)),
     ...(role === "xo" ? ["speech_on"] : [])];
   const fill = crewFill(m) || (m.personality && !(m.personality in lib) ? `personality ${m.personality} is not in the lines file` : null);
   const ticked = speechStyles().filter(st => st in lib);
   const styles = !fill && m.personality ? [m.personality] : ticked.length ? ticked : Object.keys(lib);
-  const lns = keys.flatMap(k => styles.map(st => labLine(k, st))).filter(Boolean);
+  // a danger line down to business where the alerts say it so (line())
+  const plain = k => DANGER.has(k) && speechDangerBusiness() ? labLine(k, "business") : null;
+  const lns = keys.flatMap(k => { const b = plain(k); return b ? [b] : styles.map(st => labLine(k, st)); }).filter(Boolean);
   if (!lns.length) return null;
   const ln = lns[Math.floor(Math.random() * lns.length)], sv = styleVoice(ln.style);
   const voice = !fill && role !== "xo" && m.voice ? {voice: m.voice, speaker: spkNum(m.speaker), pace: sv.pace} : heardVoice(ln.style);
@@ -14701,7 +14843,8 @@ async function crewAudition(out) {
 // Audition: crew lines (crew batch 3): one line naming another crew member for each alert that has them, in each
 // personality (or the one picked in the lab), with the names Settings gives and made-up ones (crew_roles' sample) for
 // a member without, so the author hears how they sound; through the voice lab's player, as Audition does
-async function crewLinesAudition(out, chosen = null) {
+// `pick` {voice, speaker, speed}: what a personality with no voice of its own is heard in (null: the lab's controls)
+async function crewLinesAudition(out, chosen = null, pick = null) {
   if (!Object.keys(speechLib.lines || {}).length) await loadSpeechLib();
   labStop();
   const names = Object.fromEntries(crewRoles().map(r => [r.id, crewName(r.id) || r.sample]));
@@ -14714,7 +14857,7 @@ async function crewLinesAudition(out, chosen = null) {
     out(`${k} · ${labStyleName(st)}: “${spokenText(ln.text)}”`, false);
     // the browser's voice at the personality's pace too, as its alerts (review round 9)
     const pace = speechEngine() === "browser" ? (styleVoice(ln.style.replace(/_profane$/, "")).pace || 1) : 1;
-    if (!(await (speechEngine() === "browser" ? browserSay(ln.text, speechSpeed() * pace) : labPlayLine(ln)))) return;   // stopped (or failed): the audition ends
+    if (!(await (speechEngine() === "browser" ? browserSay(ln.text, speechSpeed() * pace) : labPlayLine(ln, pick || undefined)))) return;   // stopped (or failed): the audition ends
     const token = labToken;
     await new Promise(res => setTimeout(res, 1500));
     if (token !== labToken) return;
@@ -14725,7 +14868,8 @@ const crewOut = (t, bad) => { const m = document.getElementById("crewMsg"); m.te
 document.getElementById("crewOn").onchange = e => crewPost({on: e.target.checked});
 document.getElementById("crewDanger").onchange = e => crewPost({danger: e.target.checked});
 document.getElementById("crewAudition").onclick = () => crewAudition(crewOut);
-document.getElementById("crewLinesAudition").onclick = () => crewLinesAudition(crewOut);
+document.getElementById("crewLinesAudition").onclick = () =>
+  crewLinesAudition(crewOut, null, {voice: null, speaker: null, speed: speechSpeed()});   // the main voice, at your Speed
 crewUi = true;
 {
   const tb = document.querySelector("#crewTable tbody");
@@ -14738,7 +14882,6 @@ crewUi = true;
     else if (e.target.matches("[data-cchat]")) chatPost({role, takes_part: e.target.checked});
     else if (e.target.matches("[data-cspk]")) {
       const spk = Number(e.target.value);
-      if (!xo) speakerPicked[m.voice] = spk;
       crewPost(xo ? {role, speaker: spk} : {role, voice: m.voice, speaker: spk});
     }
   });
@@ -14925,8 +15068,8 @@ function labLine(key, style, opts = {}) {
 // play a line: as its personality is heard (S40) when it has a voice or speaker of its own (picked in Personality voices,
 // else speech.json's; an uninstalled voice is the main voice, as in the alerts), else in the voice part's voice and
 // speaker; its pace either way. The Audition goes through here, so each personality is heard in its own.
-async function labPlayLine(ln) {
-  const pick = labPick(), base = ln.style.replace(/_profane$/, ""), sv = styleVoice(base);
+async function labPlayLine(ln, pick = labPick()) {
+  const base = ln.style.replace(/_profane$/, ""), sv = styleVoice(base);
   const hv = sv.voice || sv.speaker != null ? heardVoice(base) : null;
   labLast = {key: ln.key, template: ln.template};
   labEl("labCut").disabled = false;
@@ -15111,7 +15254,7 @@ labEl("labSave").onclick = async () => {
 // ---- How is it said (a review suggestion the author picked, 2026-10-12): the pronunciation table, word by word ----
 // api/pronounce: the shipped words with yours on top; a respelling ("fon-TIK-yoo-loo-uh") is tried as "{...}" in a line
 const PRON_SAY = /^(?:[A-Za-z]+(?:-[A-Za-z]+)*|\[\[[^\[\]{}]+\]\])$/, PRON_WORD = /^\p{L}[\p{L}\p{N}_'’-]*$/u;
-let pronEntries = null, pronSectors = [];
+let pronEntries = null, pronSectors = [], pronError = null;
 const pronFind = w => (pronEntries || []).find(e => e.word.toLowerCase() === w.trim().toLowerCase());
 // a sector word's reading as the server gave it ("Smojooe" -> "SMOH-joo"), from the sectors you visited most
 const pronSectorSay = w => { const lw = w.trim().toLowerCase();
@@ -15120,14 +15263,14 @@ const pronSectorSay = w => { const lw = w.trim().toLowerCase();
 function pronDraw() {
   const mine = (pronEntries || []).filter(e => e.source === "yours");
   labEl("pronWords").innerHTML = (pronEntries || []).map(e => `<option value="${esc(e.word)}">`).join("");
-  labEl("pronList").innerHTML = `${(pronEntries || []).length - mine.length} shipped` + (mine.length ? ` · yours: ` + mine.map(e =>
+  labEl("pronList").innerHTML = (pronError ? `<span class="warnc">⚠ ${esc(pronError)}</span> · ` : "") + `${(pronEntries || []).length - mine.length} shipped` + (mine.length ? ` · yours: ` + mine.map(e =>
     `<a href="#" data-pron="${esc(e.word)}">${esc(e.word)}</a> <span class="unk">${esc(e.say)}</span>`).join(", ") : " · none of yours yet");
   labEl("pronSectors").innerHTML = pronSectors.length ? pronSectors.map(s => `<span class="pronsec"><button type="button" class="mini"
     data-sector="${esc(s.name)}" title="hear it">▶</button> ${s.name.split(" ").map(w => `<a href="#" data-secword="${esc(w)}">${esc(w)}</a>`).join(" ")}
     <span class="unk">${esc(s.say)}</span></span>`).join("") : "No procedural sectors visited yet.";
 }
 async function pronLoad() {
-  try { const r = await apiJson("api/pronounce"); pronEntries = r.words; pronSectors = r.sectors || []; }
+  try { const r = await apiJson("api/pronounce"); pronEntries = r.words; pronSectors = r.sectors || []; pronError = r.error || null; }
   catch { pronEntries = null; labMsg("Could not reach Outrider", true); }
   pronDraw();
 }
@@ -15282,8 +15425,12 @@ const CM = {tab: "profile", data: {}, error: {}, key: {}, loading: {}, q: "", cr
             hotSort: "tph"};   // Sessions' Hotspots: sorted by t/h, hit rate or last visit (mining B)
 const CM_TABS = ["profile", "inventory", "engineering", "missions", "sessions", "earnings"];
 const CM_SOON_S = 1800;   // a mission expiring within this is marked (outrider.commander.MISSION_SOON_S)
-const cmKey = tab => `${data && data.commander_version}` + (tab === "engineering" ? `|${data && data.materials && data.materials.version}` : "") +
-  (tab === "earnings" ? `|${data && data.history_version}|${emPeriodKey(CM.period)}` : "");
+// Earnings on earnings_version instead: it moves only with the lines Earnings reads (a MarketSell, a ship), as an answer
+// is a pass over all your history (0.7 s at 40,000 jumps) and a commander line comes with every bounty and limpet; the
+// tons refined follow at the next sale or jump, or with Refresh. Profile on history_version too: a sale of data moves the
+// credits left to the next rank. run_id too: the counts start again with Outrider
+const cmKey = tab => `${data && (tab === "earnings" ? data.earnings_version : data.commander_version)}` + (tab === "profile" ? `|${data && data.history_version}` : "") + (tab === "engineering" ? `|${data && data.materials && data.materials.version}` : "") +
+  (tab === "earnings" ? `|${data && data.history_version}|${emPeriodKey(CM.period)}` : "") + `|${data && data.run_id}`;
 // Earnings' period, this device's (store cmEarnPeriod: "" all time, "2026" a year, "2026-03" a month; per device like
 // cmdrTab, in neither settings list): the stored text read back (anything else is all time), the text, the query
 const emPeriodFrom = v => { const m = /^(\d{4})(?:-(0[1-9]|1[0-2]))?$/.exec(typeof v === "string" ? v : "");
@@ -16101,8 +16248,9 @@ function importHtml(u) {
   const x = (u.edsm || {}).import;
   if (!x) return "";
   const cmdrs = ((u.edsm || {}).accounts || []).filter(a => a.set).map(a => a.commander);
-  if (!cmdrs.includes(IM.commander)) IM.commander = cmdrs[0] || "";
   const pr = x.progress, c = x.counted, running = !!(pr && pr.state === "running");
+  const left = cmdrs.filter(n => !((pr && pr.imported) || []).includes(n));   // each commander's log once
+  if (!left.includes(IM.commander)) IM.commander = left[0] || "";
   const out = [`<div class="hint">Once: your systems from before your first journal, from EDSM's flight log. They count as visited ` +
     `(Nearby, Search, the target's verdict, Find, boxels, the Map, History's sessions "from EDSM"), never as first discoveries, sales or scans. ` +
     `Outrider reads one week of the log every ${x.gap_s || 10} s, so years take a while; nothing is sent.</div>`];
@@ -16118,8 +16266,9 @@ function importHtml(u) {
   if (c && c.visits) out.push(`<div class="hint imafter">${upN(c.visits)} visit${c.visits === 1 ? "" : "s"} from EDSM, ${esc(imDay(c.first))} to ${esc(imDay(c.last))}` +
     ` <span class="unk">(${upN(c.systems)} system${c.systems === 1 ? "" : "s"})</span> · <a href="#" data-imact="remove">Remove them</a></div>`);
   else if (x.stored && !running) out.push(`<div class="hint imafter">${upN(x.stored)} entr${x.stored === 1 ? "y" : "ies"} from EDSM, none from before your journals · <a href="#" data-imact="remove">Remove them</a></div>`);
-  if (!pr || (pr.state !== "done" && !running && !cmdrs.includes(pr.commander))) {
-    out.push(cmdrs.length ? `<div class="bfrow">CMDR <select data-im="commander">${cmdrs.map(n => `<option${n === IM.commander ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` +
+  else if (pr && pr.state === "done") out.push(`<div class="hint imafter">EDSM has nothing from before your journals · <a href="#" data-imact="remove">Remove them</a> <span class="unk">(to import again)</span></div>`);
+  if (!pr || (pr.state === "done" ? left.length : !running && !cmdrs.includes(pr.commander))) {
+    out.push(left.length ? `<div class="bfrow">CMDR <select data-im="commander">${left.map(n => `<option${n === IM.commander ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` +
       ` <button type="button" class="try" data-imact="start" title="read EDSM's flight log from before your first journal (get-logs, a week at a time): nothing is sent">Import</button></div>`
       : `<div class="unk">save an EDSM key above first</div>`);
   }
@@ -16229,7 +16378,8 @@ function renderUploads() {
   const box = document.getElementById("uploadsBox");
   if (!box || !data) return;
   // a field being typed in is not redrawn under the player's fingers
-  if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT" && document.activeElement.type !== "checkbox") return;
+  const at = document.activeElement;   // nor an open list
+  if (box.contains(at) && (at.tagName === "SELECT" || (at.tagName === "INPUT" && at.type !== "checkbox"))) return;
   const html = uploadsHtml(data.uploads);
   if (html === uploadsDrawn) return;
   // what was typed in an account row and not saved yet stays (a redraw of the counts must not wipe it)
@@ -16257,6 +16407,12 @@ function renderUploads() {
   }
   unsavedRedraw();
 }
+/* A button of the box pressed: the field typed in lets go of the focus (Safari leaves it there), so the answer is drawn. */
+function uploadsLetGo() {
+  const at = document.activeElement;
+  if (at && document.getElementById("uploadsBox").contains(at) && ((at.tagName === "INPUT" && at.type !== "checkbox") || at.tagName === "SELECT")) at.blur();
+}
+document.getElementById("uploadsBox").addEventListener("click", e => { if (e.target.closest("button, a, input[type=checkbox]")) uploadsLetGo(); }, true);   // before the button's own
 async function setUpload(service, on, confirmed) {
   try {
     const j = await apiJson("api/uploads", {method: "POST", headers: {"Content-Type": "application/json"},
@@ -16314,6 +16470,7 @@ document.getElementById("uploadsBox").addEventListener("change", e => {
 // S47's block: what is typed is kept in BF (a redraw draws it back), its open state too; each button posts its action
 document.getElementById("uploadsBox").addEventListener("input", e => {
   const f = e.target.closest("[data-bf]"); if (f) BF[f.dataset.bf] = f.value;
+  const im = e.target.closest("[data-im]"); if (im) IM[im.dataset.im] = im.value;   // kept at once: a redraw drew the first commander again
 });
 document.getElementById("uploadsBox").addEventListener("toggle", e => {
   if (e.target.classList && e.target.classList.contains("bfill") && !e.target.classList.contains("imlog")) BF.open = e.target.open;   // the Import block has bfill's look, and its own state
@@ -16870,6 +17027,11 @@ function applySettings(doc) {
   for (const k of SETTINGS_KEYS) {
     try { if (use(k)) localStorage.setItem(k, JSON.stringify(doc.settings[k])); else localStorage.removeItem(k); } catch {}
   }
+  // a level the import took away here goes on the server too (the overlay, the voice and the tablets follow its copy): back
+  // to the server's saved settings', else the config's. The ones it brought are sent after the reload (shareOwnLevels)
+  const gone = {}, sv = (window.SERVER_DEFAULTS && window.SERVER_DEFAULTS.settings) || {}, lv = (data && data.levels) || {};
+  for (const k of SHARED_LEVELS) if (!use(k) && lv[k] != null) gone[k] = k in sv && settingOk(k, sv[k]) ? sv[k] : k === "unsoldCfg" ? {} : null;
+  if (Object.keys(gone).length) shareLevels(gone);
   return {applied: SETTINGS_KEYS.filter(use).length, skipped};
 }
 function drawSettingsServer() {
@@ -17015,6 +17177,7 @@ function showAlertSection(i, remember = true) {
 alertChips.addEventListener("click", e => { const b = e.target.closest("[data-sec]"); if (b) showAlertSection(Number(b.dataset.sec)); });
 document.getElementById("alertsBtn").onclick = () => {
   sfClear();
+  if (document.getElementById("serverSettings").open) loadServerSettings();   // left open: no toggle will read it again
   setSecsRestore();
   drawSpeechStyles(); fillThresholds(); unsavedReset(); alertDialog.showModal(); drawSpeechLog(); loadAskLog(); drawSettingsUnsaved();
   const last = store.get("alertSection", ""), li = alertSections.findIndex(s => s.dataset.chip === last);
@@ -17700,11 +17863,13 @@ document.getElementById("shotBacklog").onclick = async () => {
 // Settings opened on Server settings (a notice's button): `section`, a config section to unfold ("journals")
 // Settings at one of its sections (data-sec-key), opened
 function openSettingsSection(key) {
+  if (TABLET) return;
   if (!alertDialog.open) document.getElementById("alertsBtn").click();
   const i = alertSections.findIndex(s => s.dataset.secKey === key);
   if (i >= 0) showAlertSection(i);
 }
 function openServerSettings(section, key) {
+  if (TABLET) return;
   srvWant = section ? {section, key} : null;                  // its group opens once drawn
   srvFocus = section && key ? `srv-${section}-${key}` : null;   // that key's field gets the focus once drawn (S43)
   if (!alertDialog.open) document.getElementById("alertsBtn").click();
@@ -17739,12 +17904,13 @@ function backupSpaceHtml(sp) {
     (aside.length ? ` · <span title="${esc(aside.map(a => a.path).join("\n"))}">${aside.length} pre-restore cop${aside.length === 1 ? "y" : "ies"} ${mb(asideN)}</span>` : "") +
     (sp.free != null ? ` · ${mb(sp.free)} free${sp.low ? `: under two backups' worth (each needs about ${mb(sp.db * 1.2)})` : ""}` : "") + `</div>`;
 }
+// the zip the command restores: the row you clicked (bk.pick), else the newest, also when a newer one has come
+const bkPicked = rows => rows.find(b => b.name === bk.pick) || rows[0];
 function renderBackups() {
   const box = document.getElementById("srvBackupsBody"), r = bk.list;
   if (!box || !r) return;
   const rows = Array.isArray(r.backups) ? r.backups : [];
-  if (!rows.some(b => b.name === bk.pick)) bk.pick = rows.length ? rows[0].name : null;
-  const pick = rows.find(b => b.name === bk.pick), docker = r.install === "docker";
+  const pick = bkPicked(rows), docker = r.install === "docker";
   const when = t => new Date(t * 1000).toLocaleString([], {year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
   const every = Number(r.every_days) || 0;
   box.innerHTML = (r.folder ? `<div class="hint">In <code>${esc(r.folder)}</code>, newest first: the newest ${esc(r.keep)} are kept. ` +
@@ -17753,7 +17919,7 @@ function renderBackups() {
     (r.error ? `<div class="hint warnc">Cannot list the backups: ${esc(r.error)}</div>` : "") + backupSpaceHtml(r.space) +
     (rows.length ? `<table class="bklist"><thead><tr><th>Backup</th><th>Made</th><th>Size</th></tr></thead><tbody>` + rows.map(b => {
       const k = BK_KIND[b.kind];
-      return `<tr data-bk="${esc(b.name)}"${b.name === bk.pick ? ` class="sel" aria-selected="true"` : ""} tabindex="0" title="click: the command below restores this one">` +
+      return `<tr data-bk="${esc(b.name)}"${b === pick ? ` class="sel" aria-selected="true"` : ""} tabindex="0" title="click: the command below restores this one">` +
         `<td><code>${esc(b.name)}</code>${k ? ` <span class="bkkind ${esc(b.kind)}" title="${esc(k[1])}">${esc(k[0])}</span>` : ""}</td>` +
         `<td>${esc(when(b.ts))}</td><td class="num">${(b.size / 1e6).toFixed(1)} MB</td></tr>`;
     }).join("") + `</tbody></table>` : r.error ? "" : `<div class="hint">No backups yet.</div>`) +
@@ -17768,7 +17934,7 @@ document.getElementById("srvBackupsBody").addEventListener("click", e => {
   const row = e.target.closest("tr[data-bk]");
   if (row) { bk.pick = row.dataset.bk; renderBackups(); return; }
   if (e.target.closest("#bkCopy")) {
-    const pick = ((bk.list && bk.list.backups) || []).find(b => b.name === bk.pick);
+    const pick = bkPicked((bk.list && bk.list.backups) || []);
     if (pick) copyText(pick.command, "the restore command");
   }
 });
@@ -18022,6 +18188,7 @@ document.getElementById("cmdrRows").addEventListener("click", async e => {
   let r;
   try { r = await apiJson("api/journals/commander", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({commander: who})}); }
   catch { r = {error: "Outrider not reachable"}; }
+  if (!r.error && document.getElementById("serverSettings").open) loadServerSettings();   // no restart may follow (r.note)
   toast(r.error ? `Could not set it: ${r.error}` : r.note || `${who ? `Only ${name}` : "Every commander"} now: Outrider is restarting to read the journals again`);
 });
 // S7: ExploData's colour tables missing (the first start's download failed): a note where colour variants would show
@@ -18223,11 +18390,17 @@ function sayConnection(text) {
   toast(text);
   if (speechOn && speakerHere()) speak(text, {kind: "connection"});   // where "Lost contact" was said (a tablet too)
 }
-function setConnected(ok) {
+// `real`: a real answer, not "starting" (Outrider reads its journals: connected, but nothing is alerted or said yet).
+// "Back in contact" waits for one, and for Piper's voice to be loaded (BACK_WAIT_MS at most), or it was never heard
+const BACK_WAIT_MS = 60000;
+let backSince = 0;
+const voiceLoading = () => { const t = data && data.tts;   // only a voice on its way, and only where it would speak
+  return !!(t && t.available && t.engine !== "piper" && (t.voices || []).length && /^(starting|loading )/.test(t.status || "")
+            && speechOn && speakerHere() && speechEngine() !== "browser"); };
+function setConnected(ok, real = ok) {
   setTimeout(drawLinkPill, 0);
   if (ok && disconnected) {
     disconnected = null; disconnectedAt = 0;
-    if (lostSaid) { lostSaid = false; sayConnection("Back in contact with Outrider."); }
     if (data) render();
   }
   else if (!ok && !disconnected) {
@@ -18236,6 +18409,11 @@ function setConnected(ok) {
   }
   else if (!ok && !lostSaid && Date.now() - disconnectedAt >= LOST_SAY_MS) {
     lostSaid = true; sayLost();
+  }
+  if (!ok) backSince = 0;
+  else if (real && lostSaid) {
+    if (!backSince) backSince = Date.now();
+    if (!voiceLoading() || Date.now() - backSince >= BACK_WAIT_MS) { lostSaid = false; backSince = 0; sayConnection("Back in contact with Outrider."); }
   }
 }
 // A payload the page fails to draw is not a lost connection: the error shows in the Data tile, and polling
@@ -18291,7 +18469,7 @@ async function poll(once = false) {
   } catch {} finally { if (timer) clearTimeout(timer); }
   if (fresh) pageError = null;
   pageStarting = starting;
-  let drawn = guarded("drawing", () => setConnected(ok || !!starting));
+  let drawn = guarded("drawing", () => setConnected(ok || !!starting, ok));
   if (fresh) { const alerted = guarded("alerts", onData), rendered = guarded("drawing", render); drawn = drawn && alerted && rendered; }
   if (!drawn && data) guarded("drawing", renderStrip);   // at least the Data tile, which says what failed
   // the server holds the request until something changes, so ask again at once; back off if it failed

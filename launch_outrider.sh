@@ -184,9 +184,12 @@ clipboard_hint() {
     else
         return 0
     fi
-    if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null 2>&1; then return 0; fi
     if [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null 2>&1; then return 0; fi
-    local tool pkg pm=""
+    local tool pkg pm="" focus=""
+    if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null 2>&1; then
+        # wl-copy does, but for GNOME with an X display: there it takes the keyboard focus from the game to copy
+        case "${DISPLAY:+x}${XDG_CURRENT_DESKTOP:-}" in x*GNOME*) focus=1 ;; *) return 0 ;; esac
+    fi
     if [ -n "${DISPLAY:-}" ] || [ "$session" = X11 ]; then tool=xclip; pkg=xclip; else tool=wl-copy; pkg=wl-clipboard; fi
     if command -v apt-get >/dev/null 2>&1; then pm="sudo apt install"
     elif command -v dnf >/dev/null 2>&1; then pm="sudo dnf install"
@@ -202,6 +205,9 @@ clipboard_hint() {
     echo "  Outrider copies with xclip where there is an X display (X11, or XWayland, which the game runs under) and"
     echo "  with wl-copy (the wl-clipboard package) in a Wayland session without one."
     echo "  Your desktop session is $session, and $tool is not installed."
+    if [ -n "$focus" ]; then
+        echo "  wl-copy is, but on GNOME it takes the keyboard focus from the game for a moment to copy."
+    fi
     if [ -n "$pm" ]; then
         echo "  Install it with:"
         echo
@@ -214,8 +220,13 @@ clipboard_hint() {
     else
         echo "  Install the $pkg package with your distribution's package manager (or both: wl-clipboard and xclip)."
     fi
-    echo "  Without it nothing is copied, and auto-target cannot paste the system name (by default it types the name,"
-    echo "  which still works); everything else works. This note shows at each start until it is installed."
+    if [ -n "$focus" ]; then
+        echo "  Without it the copy still works, but auto-target may paste an empty system name (by default it types the"
+        echo "  name, which still works); everything else works. This note shows at each start until it is installed."
+    else
+        echo "  Without it nothing is copied, and auto-target cannot paste the system name (by default it types the name,"
+        echo "  which still works); everything else works. This note shows at each start until it is installed."
+    fi
     echo "${on}${bar}${off}"
     echo
 }

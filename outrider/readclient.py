@@ -17,9 +17,10 @@ later: `try_later`), then the failure raises. A refusal (a wrong key, a malforme
 a request retried here stores nothing anywhere.
 """
 import asyncio
+import ssl
 import time
 
-from outrider.health import HttpError, classify
+from outrider.health import HttpError, _chain, classify
 
 EDSM_CREDITS_URL = "https://www.edsm.net/api-commander-v1/get-credits"
 EDSM_POSITION_URL = "https://www.edsm.net/api-logs-v1/get-position"
@@ -135,7 +136,8 @@ def inara_profile_request(key, commander, version, software, developing=False, w
 
 def inara_profile_answer(reply, rate_words=()):
     """getCommanderProfile's reply -> {ok, code, text, name, url, rate}: the header's 400 refuses the key (rate: Inara
-    asked to slow down instead), the event's 204 finds no such commander, 200 is the profile."""
+    asked to slow down instead), the event's 204 finds no such commander, 200 is the profile, 202 too (a warning:
+    other commanders' names match as well)."""
     head = reply.get("header") if isinstance(reply, dict) else None
     code = _code(head, "eventStatus")
     text = str(head.get("eventStatusText") or "")
@@ -145,7 +147,7 @@ def inara_profile_answer(reply, rate_words=()):
     events = reply.get("events") if isinstance(reply.get("events"), list) else []
     e = events[0] if events and isinstance(events[0], dict) else {}
     n = _code(e, "eventStatus")
-    if n != 200:
+    if n not in (200, 202):
         return {"ok": False, "code": n, "text": str(e.get("eventStatusText") or "no such commander"), "rate": False,
                 "name": None, "url": None}
     d = e.get("eventData") if isinstance(e.get("eventData"), dict) else {}
@@ -190,9 +192,12 @@ def try_later(got):
 
 
 def transient(exc):
-    """The kind of a failure that passes (TRANSIENT: a timeout, no connection, no DNS, a 5xx, a slow down), else None."""
+    """The kind of a failure that passes (TRANSIENT: a timeout, no connection, no DNS, a 5xx, a slow down; a secure
+    connection cut short as it opened, an answer cut short as it was read), else None."""
     kind = classify(exc)[0]
-    return kind if kind in TRANSIENT else None
+    cut = kind == "tls" and any(isinstance(e, ssl.SSLEOFError | ssl.SSLZeroReturnError) for e in _chain(exc))
+    cut = cut or any(type(e).__name__ == "ClientPayloadError" for e in _chain(exc))
+    return kind if kind in TRANSIENT or cut else None
 
 
 async def retrying(call, waiting=None, waits=None):

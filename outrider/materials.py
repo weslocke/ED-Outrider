@@ -183,10 +183,10 @@ def new_state():
     return {"counts": {}, "names": {}, "snapshot_ts": None, "ts": None, "recipes": {}}
 
 
-def synthesis_materials(ev):
-    """A Synthesis line's materials as {id: count}: a list of {Name, Count} (the game since 2017) or, in the oldest
-    journals, a {name: count} object."""
-    mats = ev.get("Materials")
+def synthesis_materials(ev, field="Materials"):
+    """A Synthesis line's materials (or an EngineerCraft's: `field` Ingredients) as {id: count}: a list of {Name, Count}
+    (the game since 2017) or, in the oldest journals, a {name: count} object."""
+    mats = ev.get(field)
     if isinstance(mats, dict):
         items = mats.items()
     else:
@@ -254,9 +254,9 @@ def apply(state, ev):
         for m, n in synthesis_materials(ev).items():
             _add(state, m, -n)
     elif name == "EngineerCraft":
-        for m in ev.get("Ingredients") or []:
-            if (m.get("Name") or "").lower() in state["counts"] or (m.get("Name") or "").lower() in MATERIALS:
-                _add(state, m.get("Name"), -m.get("Count", 1))
+        for m, n in synthesis_materials(ev, "Ingredients").items():
+            if m in state["counts"] or m in MATERIALS:
+                _add(state, m, -n)
     elif name == "TechnologyBroker":
         for m in ev.get("Materials") or []:
             _add(state, m.get("Name"), -m.get("Count", 1))

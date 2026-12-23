@@ -197,6 +197,67 @@ t("Plot route: a plot asked for while the tab loaded never goes ahead late, else
                          [[true, 0], [false, 0], [false, 0]]);
   assert.match(ev(`loadHwy.toString()`), /H\.error = d\.error; H\.key = null; H\.plotWhenLoaded = 0;/);   // a failed load drops it
 });
+// ---- the whole-codebase review of 2026-12-23, batch 3 ----
+t("A plot asked for from another tab waits for the ship and cargo as they are now (#93, #103)", () => {
+  const out = JSON.parse(ev(`(() => { const o = [], keep = [data, view, H.data, H.key, H.loading, loadHwy];
+    try {
+      data = Object.assign({}, data || {}, {highway: null, ship: {ship_id: 2, ts: "b"}}); view = "hwy"; __subs = 0;
+      loadHwy = () => { o.push("load"); };
+      H.data = {fleet: []}; H.loading = false; H.key = "the last ship"; H.plotWhenLoaded = 0;
+      plotWhenFresh(); o.push(__subs, H.plotWhenLoaded > 0);
+      H.loading = true; plotWhenFresh(true); o.push(__subs, H.plotReplace);   // under way: not asked twice
+      H.loading = false; H.key = hwyKey(); H.plotWhenLoaded = 0; plotWhenFresh(); o.push(__subs, H.plotWhenLoaded);
+      data.highway = {complete: false, index: 1};   // a route followed: only the Nearest finder's button replaces it
+      const due = r => { H.plotWhenLoaded = Date.now(); H.plotReplace = r; return plotWhenLoadedDue(); };
+      o.push(due(false), due(true));
+      return JSON.stringify(o);
+    } finally { [data, view, H.data, H.key, H.loading, loadHwy] = keep; H.plotWhenLoaded = 0; } })()`));
+  assert.deepStrictEqual(out, ["load", 0, true, 0, true, 1, 0, false, true]);
+  // a survey plotter's own fields come with api/riches: waited for too
+  assert.deepStrictEqual(JSON.parse(ev(`(() => { const was = hwyPlotter(), pick = p => { hForm.querySelector('[name=hwyPlotter][value=' + p + ']').checked = true; }, keep = [R.data, R.loading, R.key, H.data, H.loading, H.key], o = [];
+    try { H.data = {}; H.loading = false; H.key = hwyKey(); R.data = null; R.loading = true; R.key = richKey();
+      for (const p of ["exact", "riches"]) { pick(p); o.push(hwyFresh()); }
+      R.data = {}; R.loading = false; o.push(hwyFresh()); return JSON.stringify(o);
+    } finally { pick(was); [R.data, R.loading, R.key, H.data, H.loading, H.key] = keep; } })()`)), [true, false, true]);
+  assert.match(ev(`renderHwy.toString()`), /H\.plotWhenLoaded && hwyFresh\(\) && plotWhenLoadedDue\(\)/);
+});
+t("The trade and carrier forms' figures follow the journal until you type your own (#104, #105)", () => {
+  const out = JSON.parse(ev(`(() => { const o = [], keep = [data, R.filled, R.station, R.pad], ids = ["tradeStation", "tradeCapital", "tradeCargo", "fcFuel", "fcHold", "fcUsed"];
+    const vals = (...w) => w.map(id => hEl(id).value), type = (id, v) => { hEl(id).value = v; hEl(id).dispatchEvent(new Event("input", {bubbles: true})); };
+    const d = (sys, st, cap, hold) => ({trade: {station: st, capital: cap, max_cargo: hold}, position: {name: sys}, route: null, defaults: {}});
+    try {
+      ids.forEach(id => type(id, "")); R.filled = false; R.station = null; R.pad = undefined;
+      const trade = () => o.push(vals("tradeStation", "tradeCapital", "tradeCargo"));
+      fillRichForm(d("X", "A", 5000000, 100)); trade();
+      fillRichForm(d("X", null, 5000000, 100)); trade();      // undocked, still there
+      fillRichForm(d("Y", null, 6000000, 100)); trade();      // gone
+      type("tradeCapital", "1000"); fillRichForm(d("Y", "B", 80000000, 700)); trade();
+      type("tradeCapital", ""); fillRichForm(d("Y", "B", 80000000, null)); trade();
+      const fc = f => { data = Object.assign({}, data || {}, {carrier_trip: {defaults: f}}); fillFcForm(); o.push(vals("fcFuel", "fcHold", "fcUsed")); };
+      fc({fuel: 1000, hold: 0, used: 9000}); type("fcUsed", "12000"); fc({fuel: 450, hold: 200, used: 9000});
+      return JSON.stringify(o);
+    } finally { ids.forEach(id => type(id, "")); [data, R.filled, R.station, R.pad] = keep; } })()`));
+  assert.deepStrictEqual(out, [["A", "5000000", "100"], ["A", "5000000", "100"], ["", "6000000", "100"], ["B", "1000", "700"], ["B", "80000000", ""],
+                               ["1000", "0", "9000"], ["450", "200", "12000"]]);
+});
+t("A carrier trip's line in the cooldown and past it (#68), and who says it is over (#69)", () => {
+  const out = JSON.parse(ev(`(() => { const keep = data, now = Date.now(), o = [];
+    try {
+      const line = s => { const c = {carrier_id: "9", planned: {system: "B", departure: new Date(now - s * 1000).toISOString()}};
+        const x = document.createElement("div"); x.innerHTML = carrierTripLineHtml({at: 0, n: 2, next: {system: "B"}, sure: true}, c.planned, c); return x.textContent.replace(/\\d:\\d\\d/, "m:ss"); };
+      o.push(line(20), line(100), line(400));
+      const c = {carrier_id: "9", name: "Blue", system: "A", planned: null, jumped: {system: "A", departure: new Date(now - 310e3).toISOString()}};
+      for (const ready_at of [null, now / 1000 - 10]) { carrierStageSaid.clear(); data = Object.assign({}, data || {}, {carrier: c, squadron_carrier: null, carrier_trip: {trip: {next: {system: "C"}, ready_at}}});
+        o.push(Object.keys(carrierStageDue(now))); }
+      return JSON.stringify(o);
+    } finally { data = keep; carrierStageSaid.clear(); } })()`));
+  assert.deepStrictEqual(out, ["Leg 1/2 → B 📋 · jumping ✕", "Leg 1/2 → B 📋 · cooldown m:ss ✕", "Leg 1/2 → B 📋 · jumped? ✕", ["carrier_ready"], []]);
+});
+t("A survey plot you stop is cancelled, not failed (#106), and the carrier's 🛣 route is the one shown (#110)", () => {
+  assert.match(ev(`hEl("hwyClear").onclick.toString()`), /if \(rich && !r\.error\) R\.watch = false/);
+  assert.match(ev(`loadRich.toString()`), /p\.error === "cancelled" \? "The plot was cancelled\."/);
+  assert.match(ev(`plotExactTo.toString()`), /store\.set\("hwyShow", "hwy"\)/);
+});
 t("Plot route: a hidden plotter's field out of range never blocks a plot (#29: the trade hold at 0 t)", () => {
   // a ship with no cargo rack left the trade form's Hold at 0 (min 1): the browser refused the whole form, Exact included
   const pick = v => ev(`(() => { const x = hForm.querySelector('[name=hwyPlotter][value="${v}"]'); x.checked = true; hwyFormShow(); })()`);
@@ -370,6 +431,56 @@ later.push(["Hold full: the price answer is not said once you have left the ring
   ev(`alertOut = __ao; data = __d; MW.start = null`);
   assert.deepStrictEqual([gone, still], [0, 1]);
 }]);
+// ---- review 2026-12-23, batch 5: the voice ----
+t("A callsign is no amount (#79); one body is singular (#139); a moon's faint gravity is not 0 (#80)", () => {
+  eq(`["Docked at K7B-T3M.", "X9Z-42M", "42M-ABC", "2.3M, 45k and 12.6B"].map(spokenText)`,
+     ["Docked at K7B-T3M.", "X9Z-42M", "42M-ABC", "2.3 million, 45 thousand and 12.6 billion"]);
+  eq(`["FSS complete. 1 bodies. Nothing.", "All 1 bodies are in.", "Of all 1 bodies, none.", "11 bodies."].map(oneBody)`,
+     ["FSS complete. 1 body. Nothing.", "The one body is in.", "Of the one body, none.", "11 bodies."]);
+  eq(`[0.04, 0.34].map(g => destSpoken({name: "A 3 a", type: "Planet", gravity: g, genera: []}, {it: null, v: null}))`, ["A 3 a: under 0.1 g", "A 3 a: 0.3 g"]);
+});
+t("The jumponium line sent with the FSD charge is kept (#81); a dialogue's later lines may wait longer (#119)", () => {
+  eq(`(() => { const n = 1e6, j = (at, kind = "jumponium") => ({prio: 3, kind, at});
+    return speechForJump([j(n - 10), j(n - 5000), j(n - 10, "find")], n).length; })()`, 1);
+  eq(`(() => { const it = maxAge => ({notBefore: 0, sys: null, maxAge}); return speechExpire([it(null), it(90000)], 30000, null).map(x => x.maxAge); })()`, [90000]);
+});
+t("A honk that gave up says what it waited for (#111)", () => {
+  eq(`["the galaxy map is open", "the game is not live", "the comms panel is open", "still in the jump"].map(w => honkSkipped("gave up waiting: " + w))`,
+     ["Honk skipped. The map stayed open.", "Honk skipped.", "Honk skipped. A panel stayed open.", "Honk skipped."]);
+});
+t("Play on this PC does not count off the game PC (#82)", () => {
+  eq(`(() => { const d = data, was = store.get("speakOnServer", false); try { store.set("speakOnServer", true); data = {game_pc: false}; const off = serverPlay();
+    data = {game_pc: true}; return [off, serverPlay()]; } finally { data = d; store.set("speakOnServer", was); } })()`, [false, true]);
+});
+t("Back in contact is said once Outrider really answers and Piper is loaded (#129)", () => {
+  eq(`(() => { const keep = [disconnected, disconnectedAt, lostSaid, sayConnection, data, render, speechOn, isSpeaker], said = [];
+    try { sayConnection = () => said.push(data.tts.engine); render = () => {}; speechOn = isSpeaker = true;
+      const slow = {available: true, engine: null, voices: ["v"], status: "loading v"};
+      disconnected = "x"; lostSaid = true; data = {tts: {available: true, engine: "piper"}};
+      setConnected(true, false); said.push(!!disconnected);                    // starting: connected, nothing said
+      data = {tts: slow}; setConnected(true);   // its voice is still loading
+      said.push(lostSaid); data = {tts: {available: true, engine: "piper"}}; setConnected(true); setConnected(true);
+      // no voice on its way (none installed, one that would not load), or not spoken here: said at once
+      for (const [tts, on] of [[{...slow, voices: []}, true], [{...slow, status: "could not load v: x (browser speech is used)"}, true], [slow, false]]) {
+        lostSaid = true; speechOn = on; data = {tts}; setConnected(true); said.push(lostSaid); }
+      return said; } finally { [disconnected, disconnectedAt, lostSaid, sayConnection, data, render, speechOn, isSpeaker] = keep; } })()`, [false, true, "piper", null, false, null, false, null, false]);
+});
+t("The crew's samples: no danger line for a member that never says one, down to business where alerts are (#121)", () => {
+  eq(`(() => { const keep = [data, speechLib], prof = store.get("speechDangerBusiness", null);
+    try { store.set("speechDangerBusiness", true);
+      speechLib = {styles: {business: "B", pirate: "P"}, crew_roles: speechLib.crew_roles, lines: {fuel_low: {business: ["Fuel."], pirate: ["Arr."]}, find_bio: {pirate: ["Life."]}}};
+      const role = "science", d = (danger, rows) => ({crew: {on: true, danger, rows, members: {science: {personality: "pirate"}}}});
+      const texts = () => { const s = new Set(); for (let i = 0; i < 60; i++) { const x = crewSample(role); s.add(x && x.ln.text); } return [...s].sort(); };
+      data = d(true, {fuel: role, find: role}); const on = texts(); data = d(false, {fuel: role, find: role}); return [on.includes("Fuel."), texts().includes("Arr.")];
+    } finally { [data, speechLib] = keep; store.set("speechDangerBusiness", prof); } })()`, [false, false]);
+});
+later.push(["A speaker select shows the voice's kept speaker once its list is here (#117)", async () => {
+  ev(`window.__sp = speakersOf; speakersOf = async v => { await 0; speakerPicked[v] = 30; return [{id: 0, name: "0"}, {id: 30, name: "30"}]; }; window.__sel = document.createElement("select")`);
+  await ev(`fillSpeakers(__sel, "zz", () => speakerPicked.zz ?? 0)`);
+  const got = ev(`__sel.value`);
+  ev(`speakersOf = __sp; delete speakerPicked.zz`);
+  assert.strictEqual(got, "30");
+}]);
 // round 10's batch 7: S21's mining recap, S22's wanted line and S4's wrong suit (plain words; alertOut stubbed)
 const B7_STUB = `window.__ao = alertOut; window.__said = []; window.__d = data; linePlain = true;
   alertOut = (kind, title, body, o) => (__said.push([kind, title, body, o.tag, typeof o.say === "function" ? o.say() : o.say]), true)`;
@@ -432,15 +543,19 @@ later.push(["S21: the recap's one best-price follow-up: docked, still in the sys
   const jumped = await run({how: "jump"}, 9);                                   // a jump: never, whatever the position says
   const left = await run({}, 10);                                                // the answer came after you left
   const off = await run({}, 9, `async () => null`);                              // Spansh off or failing
-  ev(`holdSellSaid = "9"`);
+  ev(`holdSellSaid = "8|"`);
+  const before = await run({}, 9);                                               // it named one on an earlier visit elsewhere
+  assert.strictEqual(before.length, 2);
+  ev(`holdSellSaid = "9|"`);
   const sold = await run({}, 9);                                                 // Hold full named a place here
   ev(B7_UNSTUB);
   const recap = ["ring", "mining_recap", "4 B Ring: 86 tons in an hour and ten, 74 an hour, 3 motherlodes."];
   assert.deepStrictEqual(docked, [recap, ["ring", "mining_recap_sell", "Best price for Platinum within 100 light-years: Hub in Sys, 34 light-years, 182k credits a ton."]]);
   assert.deepStrictEqual([jumped, left, off, sold], [[recap], [recap], [recap], [recap]]);
 }]);
-t("S21: Hold full's place to sell is remembered for the system", () => {
-  assert.ok(/if \(best\) holdSellSaid = posId\(\)/.test(pageJs), "holdFullSell sets holdSellSaid");
+t("S21: Hold full's place to sell is remembered for the visit, not for good (#83)", () => {
+  eq(`(() => { const d = data; try { data = {position: {id64: 9, ts: "a"}}; const x = visitKey(); data = {position: {id64: 9, ts: "b"}}; return [x, visitKey()]; } finally { data = d; } })()`, ["9|a", "9|b"]);
+  assert.ok(/if \(best\) holdSellSaid = visitKey\(\)/.test(pageJs), "holdFullSell sets holdSellSaid");
 });
 later.push(["S22: wanted: the bounty as danger, the nearest Interstellar Factors in another system first; 'your offences' names it", async () => {
   ev(B7_STUB);
@@ -1088,7 +1203,7 @@ t("carrierStageDue: locked in and the cooldown over once each near their moment,
       sc.planned = null; sc.jumped = {system: "R", departure: "2026-12-12T12:15:00Z"}; sc.system = "R"; sc.assumed = true;
       r.cooling = due(200); r.ready = due(310); r.readyAgain = due(320);
       carrierStageSaid.clear(); r.readyLate = due(500);
-      carrierStageSaid.clear(); data.carrier_trip = {trip: {next: {system: "C"}, off: null, done: false}}; r.onTrip = due(310);
+      carrierStageSaid.clear(); data.carrier_trip = {trip: {next: {system: "C"}, off: null, done: false, ready_at: 1}}; r.onTrip = due(310);
       return JSON.stringify(r);
     } finally { data = keep; carrierStageSaid.clear(); } })()`));
   assert.deepStrictEqual(out.early, {});
@@ -1390,6 +1505,195 @@ later.push(["round 13 S: the body's data landing redraws the surface map (its le
                 renderOnBody = was.rob; obData = was.obData; obKey = was.obKey; } })()`));
   assert.deepStrictEqual(out, ["strip", "surface", "strip", "now", "strip"]);
 }]);
+// ---- review 2026-12-23, batch 6: the uploads ----
+t("The flight log import: each commander once, Remove always there when done (#42)", () => {
+  const html = (progress, more = {}) => ev(`importHtml(${JSON.stringify({edsm: {accounts: ["A", "B"].map(c => ({commander: c, set: true})),
+    import: Object.assign({progress, counted: null, stored: 0, gap_s: 10}, more)}})})`);
+  const done = html({state: "done", commander: "A", imported: ["A"]});
+  assert.ok(/data-imact="remove"/.test(done) && /nothing from before your journals/.test(done), done);
+  assert.deepStrictEqual([...done.matchAll(/<option[^>]*>(\w+)/g)].map(m => m[1]), ["B"]);
+  assert.ok(/>Import</.test(done));
+  const both = html({state: "done", commander: "B", imported: ["A", "B"]}, {stored: 3});
+  assert.ok(!/<select|save an EDSM key/.test(both) && (both.match(/data-imact="remove"/g) || []).length === 1, both);
+  assert.ok(!/<select|data-imact="remove"/.test(html({state: "running", commander: "A"})));
+});
+t("The flight log import: the commander picked outlives a redraw, an open list is not redrawn (#123)", () => {
+  eq(`(() => { const d = data, box = document.getElementById("uploadsBox"), keep = [IM.commander, uploadsDrawn, box.innerHTML];
+    try {
+      const up = n => ({edsm: {available: true, sent_24h: n, accounts: ["A", "B"].map(c => ({commander: c, set: true})), import: {progress: null, stored: 0}}});
+      const sel = () => box.querySelector("[data-im=commander]");
+      IM.commander = ""; data = {uploads: up(1)}; uploadsDrawn = ""; renderUploads();
+      sel().value = "B"; sel().dispatchEvent(new Event("input", {bubbles: true}));
+      data = {uploads: up(2)}; renderUploads(); const kept = sel().value;
+      const was = sel(); was.focus(); data = {uploads: up(3)}; renderUploads(); const held = sel() === was;
+      uploadsLetGo(); renderUploads(); return [kept, held, sel() !== was];
+    } finally { data = d; [IM.commander, uploadsDrawn] = keep; box.innerHTML = keep[2]; } })()`, ["B", true, true]);
+});
+// ---- review 2026-12-23, batch 8: Here, Now, Nearby and the maps ----
+// a snippet with the page's `data` (and what else it names) put back after it
+const kept = (names, body) => ev(`(() => { const keep = [${names}]; try { ${body} } finally { [${names}] = keep; } })()`);
+t("parsePinCoords: a comma between whole degrees, hemispheres written out (#75)", () => {
+  for (const [s, lat, lon] of [["-12,45.67", -12, 45.67], ["10,20", 10, 20], ["12,5, 45,25", 12.5, 45.25], ["12.34 South, 45.67 West", -12.34, -45.67],
+                               ["South 12.34 West 45.67", -12.34, -45.67], ["45.67° east 12.34° north", 12.34, 45.67], ["12.5,-3.25", 12.5, -3.25],
+                               ["12,5 / 45.25", 12.5, 45.25], ["12.34 S, 45.67 E on 3 a", -12.34, 45.67]])
+    eq(`parsePinCoords(${JSON.stringify(s)})`, {lat, lon});
+});
+t("surfLocal: the server's great-circle distance and bearing (#74)", () => {
+  const go = (lat, lon, la, lo, radius) => { const r = ev(`surfLocal({lat: ${lat}, lon: ${lon}, radius: ${radius}}, ${la}, ${lo})`); return [Math.round(r.dist / 100) / 10, Math.round(r.brg)]; };
+  assert.deepStrictEqual(go(80, 0, 82, 20, 300000), [19.3, 48]);
+  assert.deepStrictEqual(go(45, 179, 50, -173, 300000), [38.5, 44]);
+  const near = ev(`surfLocal({lat: 10, lon: 20, radius: 1e6}, 10.01, 20)`);
+  assert.ok(Math.abs(near.north - 174.5) < .1 && Math.abs(near.east) < 1e-6, JSON.stringify(near));
+});
+t("destVerdict: a body you skipped, one only someone else mapped, are not under your threshold (#73)", () => {
+  const go = (l, skip) => kept("data", `data = {plan_skip: {id64: "7", bodies: ${JSON.stringify(skip)}}};
+    return destVerdict(null, Object.assign({id64: "7"}, ${JSON.stringify(l)}), [], {name: "1 a", type: "Planet"}).v;`);
+  assert.deepStrictEqual([go({bio_pending: [{body: "1 a"}]}, ["1 a"]), go({bio_pending: [{body: "1 a"}]}, []), go({unmapped: [{body: "1 a", mapped_before: true}]}, []),
+    go({unmapped: [{body: "1 a"}]}, []), go({}, ["1 a"])], ["skipped", "under", "mapped", "under", "none"]);
+  assert.match(ev(`destSpoken({name: "1 a", type: "Planet"}, {it: null, v: "skipped"})`), /you skipped it/);
+});
+t("Now's arrival card is timed on this device's clock (#71)", () => {
+  kept("data", `const old = new Date(Date.now() - 300000).toISOString();   // the PC's clock is five minutes behind
+    data = {position: {id: "7"}, arrival: {id64: "7", ts: old, undiscovered: true, age_s: 2}, docking: null}; takeAge(data.arrival);
+    window.__a = nowHeadline(null, {}); data = {position: {id: "7"}, arrival: null, docking: {ts: old, words: "no", age_s: 30}}; takeAge(data.docking); window.__b = nowHeadline(null, {});`);
+  assert.match(ev("__a"), /Undiscovered/); assert.match(ev("__b"), /Docking denied/);
+});
+t("Now on a body: a species under your minimum is not the job (#72)", () => {
+  const go = genera => { kept("data, obData, bioSpeciesMinCfg", `bioSpeciesMinCfg = 2e6; data = {sampling: null, pins: null, surface: null, levels: null};
+    obData = {bodies: [{name: "1 a", bio: ${genera.length}, genera: ${JSON.stringify(genera.map(g => g.genus))}, organics: [], bio_guess: ${JSON.stringify(genera)}}]};
+    window.__n = nowBodyNext({body: "1 a"});`); return ev("__n").replace(/<[^>]+>/g, " ").replace(/\s+/g, " "); };
+  const small = {genus: "Bacterium", best: "Bacterium Cerbrus", species: ["Bacterium Cerbrus"], value: 1.69e6}, big = {genus: "Stratum", best: "Stratum Tectonicas", species: ["Stratum Tectonicas"], value: 19e6};
+  assert.match(go([small, big]), /Stratum 0\/3 .*Tectonicas/);
+  const one = go([small]);
+  assert.match(one, /nothing worth sampling left on this body/); assert.match(one, /small/);
+  assert.match(go([Object.assign({}, small, {codex_new: true}), big]), /Bacterium 0\/3/);
+});
+t("The legend's pin button goes to the pin already there (#77)", () => {
+  const go = pins => kept("data, pinsPost", `const sent = []; pinsPost = b => sent.push([b.action, b.id ?? null]);
+    data = {position: {id: "7", name: "Sys"}, pins: {here: {body: "Sys 1 a", pins: ${JSON.stringify(pins)}}}};
+    const b = document.createElement("button"); b.dataset.pingo = "1.5,2.5"; b.dataset.pinname = "Site U1"; pinLegendClick({target: b, preventDefault() {}}); return JSON.stringify(sent);`);
+  assert.deepStrictEqual([go([{id: 4, lat: 1.50001, lon: 2.5}]), go([{id: 4, lat: 1.6, lon: 2.5}])], ['[["activate",4]]', '[["add",null]]']);
+});
+t("Here: the system you jumped into is no longer \"viewing\" (#87), a found one's distance follows you (#88)", () => {
+  const sys = id => ({id64: id, name: "S" + id, bodies: [], leaving: null, value_now: 0, value_max: 0});
+  const go = (at, v, x = 0) => { kept("data, view, pinnedSystem, hereData, hereKey", `hereKey = "x"; view = "${v}"; data = {position: {id: "${at}", x: ${x}, y: 0, z: 0}, systems: [], bookmarks: [], scan_version: 0};
+    pinnedSystem = "222"; hereData = ${JSON.stringify(sys("222"))}; foundSys["222"] = {id: "222", x: 300, y: 0, z: 0, distance: 300};
+    renderHere(); window.__h = document.getElementById("hereHead").textContent; window.__l = document.getElementById("hereLeaving").textContent;`); return [ev("__h"), ev("__l")]; };
+  assert.match(go("111", "here")[0], /viewing.*300\.00 ly away/); assert.match(go("111", "here", 250)[0], /50\.00 ly away/);
+  const [h, l] = go("222", "near");
+  assert.ok(!/viewing|ly away/.test(h) && /Nothing of yours scanned/.test(l), h + l);
+  assert.match(String(ev("render")), /pinnedSystem === posId\(\)/);
+});
+t("Bookmarks: one removed loses its sweep tick, the button names the ticked (#89)", () => eq(`(() => { const keep = [[...SW.names], SW.bms, data];
+  try { const b = (id, name) => ({id, name, distance: 1, created: "", note: ""}); SW.names.clear(); SW.names.add("One"); SW.names.add("Two"); SW.names.add("Left");
+    data = {systems: [], bookmarks: []};
+    renderBookmarks({1: b("1", "One"), 2: b("2", "Two")}); renderBookmarks({2: b("2", "Two")});
+    return [[...SW.names], document.querySelector(".swbtn").title.split("\\n").slice(1)];
+  } finally { SW.names.clear(); keep[0].forEach(n => SW.names.add(n)); [, SW.bms, data] = keep; drawSweep(); } })()`, [["Two", "Left"], ["Two", "Left"]]));
+later.push(["The body panel drawn again keeps a half-typed pin and the opened list (#90)", async () => {
+  const got = JSON.parse(await ev(`(async () => { const keep = [data, bodyData, selectedBody, selectedSystem, apiJson, hereData], panel = document.getElementById("bodyPanel"), html = panel.innerHTML;
+    try { data = {position: {id: "7"}, systems: [], pins: null}; hereData = null; selectedBody = "1 a"; selectedSystem = "7"; bodyData = null; let bio = 1, draws = 0;
+      const answer = () => ({id64: "7", full_name: "Sys 1 a", name: "1 a", system: "Sys", own: {PlanetClass: "Icy body", ReserveLevel: "PristineResources"}, spansh: null,
+        row: {name: "1 a", type: "Planet", bio, genera: ["Stratum"], organics: [], bio_guess: [], ruled_out: [{genus: "Tussock", why: "too cold"}]}, rings: []});
+      apiJson = async () => answer();
+      await reloadBody(); const i = () => panel.querySelector("input[data-pinin]"), why = () => panel.querySelector("details.ruledout");
+      const o = {reserves: /Reserves\\s*Pristine(?!Res)/.test(panel.textContent)};
+      i().value = "12.3"; why().open = true; const el = i();
+      await reloadBody(); o.same = i() === el;
+      data.codex_types = {"Orion Spur": ["x"]}; await reloadBody(); o.codex = i() !== el;
+      bio = 2; await reloadBody(); o.drawn = i() !== el; o.kept = [i().value, why().open];
+      return JSON.stringify(o);
+    } finally { [data, bodyData, selectedBody, selectedSystem, apiJson, hereData] = keep; panel.innerHTML = html; } })()`));
+  assert.deepStrictEqual(got, {reserves: true, same: true, codex: true, drawn: true, kept: ["12.3", true]});
+}]);
+later.push(["Boxel and the route pane: asked only while Nearby shows (#91), a failed ask is made again (#86)", async () => {
+  const got = JSON.parse(await ev(`(async () => { const keep = [data, view, fetch, boxelKey, boxelNearKey, boxelGridKey, RT.key, boxelData, drawBoxel, drawRouteList], asked = [], o = {};
+    try { store.set("nearMode", "boxel"); store.set("routePane", true); drawBoxel = drawRouteList = () => {}; let up = false;
+      data = {position: {id: "7"}, boxel: {key: "k"}, route_lists: {key: "r", choices: [{id: "game"}]}, bookmarks: [], systems: []};
+      boxelKey = boxelNearKey = boxelGridKey = RT.key = null;
+      fetch = async u => { asked.push(String(u).split("?")[0]); if (!up) throw new Error("down"); return {ok: true, json: async () => ({})}; };
+      const go = async v => { view = v; asked.length = 0; renderBoxelMode(); renderRoutePane(); await new Promise(r => setTimeout(r, 20)); return asked.length; };
+      o.now = await go("now"); o.near = await go("near"); up = true; o.again = await go("near"); o.done = await go("near");
+      return JSON.stringify(o);
+    } finally { store.set("nearMode", "standard"); store.set("routePane", false); [data, view, fetch, boxelKey, boxelNearKey, boxelGridKey, RT.key, boxelData, drawBoxel, drawRouteList] = keep; } })()`));
+  assert.deepStrictEqual(got, {now: 0, near: 4, again: 4, done: 0});
+}]);
+later.push(["The maps: one retry at a time (#101), Galaxy asks again after a failure (#100)", async () => {
+  const got = JSON.parse(await ev(`(async () => { const keep = [data, view, apiJson, setTimeout, clearTimeout, drawMap, gxKey, GX.rows, GX.key, GX.failedAt, M.key, M.data], o = {}, waiting = new Set(); let n = 0;
+    try { data = {position: {id: "7", x: 0, y: 0, z: 0}}; drawMap = () => {}; store.set("mapMode", "nearby");
+      setTimeout = (f, ms) => { if (ms === 30000) { waiting.add(++n); return n; } return keep[3](f, ms); }; clearTimeout = h => { waiting.delete(h); };
+      apiJson = async () => ({points: [], radius: 50, partial: true});
+      for (let i = 0; i < 3; i++) { M.key = null; await loadMap(); }
+      o.retries = waiting.size;
+      let asked = 0; apiJson = async () => { asked++; return {error: "x"}; }; gxKey = () => "k"; GX.rows = []; GX.key = "k"; GX.failedAt = Date.now() - 31000;
+      await loadGalaxy(); await loadGalaxy(); o.galaxy = asked;
+      return JSON.stringify(o);
+    } finally { [data, view, apiJson, setTimeout, clearTimeout, drawMap, gxKey, GX.rows, GX.key, GX.failedAt, M.key, M.data] = keep; } })()`));
+  assert.deepStrictEqual(got, {retries: 1, galaxy: 1});
+}]);
+t("Now: a double click on a control does not leave it (#76); the stacked layout's hint has its id (#136)", () => {
+  eq(`(() => { const keep = [view, viewBeforeNow, render]; let left = 0;
+    try { render = () => { left++; }; const v = document.getElementById("nowView"), out = [];
+      for (const h of ["<button>Auto</button>", "<label>x</label>", "<p>empty</p>"]) { view = "now"; left = 0; const d = document.createElement("div"); d.innerHTML = h; v.appendChild(d);
+        d.firstChild.dispatchEvent(new MouseEvent("dblclick", {bubbles: true})); out.push(left); d.remove(); }
+      return [out, !!document.getElementById("ovHint")];
+    } finally { [view, viewBeforeNow, render] = keep; saveView(); } })()`, [[0, 0, 1], true]);
+});
+// ---- review 2026-12-23, batch 9: the other tabs, Settings, the tablet ----
+t("Left behind: a run under way keeps its worth with a per-species minimum (#92)", () => {
+  const r = {maps: [], bio: [{body: "A 1", value: 20e6, genera: ["Bacterium", "Stratum"], started: ["Stratum"], left: [{genus: "Bacterium", value: 1e6}]}]};
+  kept("bioSpeciesMinCfg, data", `data = {levels: null}; bioSpeciesMinCfg = 2e6; window.__w = leftWorth(${JSON.stringify(r)});`);
+  assert.deepStrictEqual([ev("__w.worth"), ev("__w.bio[0].value")], [19e6, 19e6]);
+});
+t("A checklist region with nothing reported shows no empty figure (#94)", () => {
+  const keep = ev("[CL.data, CL.open]"); w.__k = keep;
+  ev(`CL.open = null; CL.data = {kind: "phen", region: 13, here: 13, region_name: "Izanami", completion_all: null, regions: [{id: 13, name: "Izanami", completion: null}],
+    genera: [], summary: {possible: 0, completion: null}}; renderChecklist()`);
+  const st = ev(`document.getElementById("clStatus").textContent`), opts = ev(`[...clRegionEl.options].slice(0, 2).map(o => o.textContent)`);
+  ev("[CL.data, CL.open] = __k");
+  assert.ok(st.includes("logged · reported sites") && !/complete/.test(st), st);
+  assert.deepStrictEqual([...opts], ["Where you are (Izanami)", "All regions"]);
+});
+later.push(["An open checklist species follows your scans, without blanking meanwhile (#97)", async () => {
+  const got = JSON.parse(await ev(`(async () => { const keep = [data, apiJson, CL.data, CL.open, CL.species, CL.key, CL.shotKey], o = {seen: []}; let n = 1;
+    try { data = {scan_version: 1, position: {id: "7"}}; CL.open = "sp"; CL.species = {id: "sp", runs: [], n: 0, images: {red: {own: true, file: "a"}}}; CL.key = null; CL.shotKey = undefined;
+      apiJson = async u => { if (!/species=/.test(u)) return {kind: "bio", regions: [], genera: [], summary: {possible: 0, completion: null}, region: null};
+        o.seen.push(CL.species && CL.species.n); return n < 0 ? {error: "x"} : {id: "sp", runs: [], n, images: {red: {own: true, file: "b"}}}; };
+      await loadChecklist(); data.scan_version = 2; await loadChecklist(); await new Promise(r => setTimeout(r, 5)); o.after = CL.species.n; o.pic = CL.species.images.red.file;
+      n = -1; data.scan_version = 3; await loadChecklist(); await new Promise(r => setTimeout(r, 5)); o.failed = CL.species.n;
+      n = 2; data.scan_version = 4; CL.picKey = "new"; await loadChecklist(); await new Promise(r => setTimeout(r, 5)); o.newPic = CL.species.images.red.file; CL.picKey = null;
+      return JSON.stringify(o);
+    } finally { [data, apiJson, CL.data, CL.open, CL.species, CL.key, CL.shotKey] = keep; } })()`));
+  assert.deepStrictEqual(got, {seen: [0, 1, 1], after: 1, pic: "a", failed: 1, newPic: "b"});
+}]);
+t("toast: the last one's timer does not hide the next (#113)", () => eq(`(() => { const keep = [setTimeout, clearTimeout], live = new Map(); let n = 0;
+  try { setTimeout = f => { live.set(++n, f); return n; }; clearTimeout = h => { live.delete(h); }; toast("one"); toast("two"); return live.size; }
+  finally { [setTimeout, clearTimeout] = keep; document.getElementById("toast").classList.remove("show"); } })()`, 1));
+t("CMDR: a data sale asks the Profile again, a bounty does not ask Earnings again (#184, #126)", () => eq(`(() => { const keep = data;
+  try { const k = (tab, d) => { data = Object.assign({commander_version: 1, history_version: 1, earnings_version: 1, materials: {version: 1}}, d); return cmKey(tab); };
+    return [k("profile", {}) !== k("profile", {history_version: 2}), k("earnings", {}) === k("earnings", {commander_version: 2}), k("earnings", {}) !== k("earnings", {earnings_version: 2}),
+            k("earnings", {}) !== k("earnings", {history_version: 2}), k("missions", {}) !== k("missions", {commander_version: 2})];
+  } finally { data = keep; } })()`, [true, true, true, true, true]));
+t("Every CMDR table with short forms is fitted (#128)", () => {
+  const ids = [...pageJs.matchAll(/"(cm(?:Earn)?[A-Z]\w+)"\)/g)].map(m => m[1]).filter(id => new RegExp(`cmTable\\([^\\n]*|"${id}"`).test(pageJs) && ev(`document.getElementById("${id}")`) === null);
+  const fit = ev("FIT_TABLES");
+  assert.ok(ids.includes("cmHotspots"), ids.join());
+  assert.deepStrictEqual(ids.filter(id => !fit.includes(id)), []);
+});
+t("Import settings: a shared level it takes away goes from the server too (#132)", () => {
+  const stored = ev("JSON.stringify(Object.fromEntries(Object.entries(localStorage)))");
+  eq(`(() => { const keep = [data, shareLevels, window.SERVER_DEFAULTS]; let sent = null;
+    try { shareLevels = b => { sent = b; }; window.SERVER_DEFAULTS = {settings: {bioSpeciesMinCfg: 3}};
+      data = {levels: {bioMinCfg: 20e6, bioSpeciesMinCfg: 2, unsoldCfg: {warn: 1}, fuelJumps: null, codexNewCounts: true}};
+      applySettings({version: 1, settings: {codexNewCounts: false}}); return sent;
+    } finally { [data, shareLevels, window.SERVER_DEFAULTS] = keep; } })()`, {unsoldCfg: {}, bioMinCfg: null, bioSpeciesMinCfg: 3});
+  w.__s = stored; ev("localStorage.clear(); for (const [k, v] of Object.entries(JSON.parse(__s))) localStorage.setItem(k, v)");
+});
+t("Backups: the command follows the newest zip until a row is clicked (#130)", () => eq(`(() => { const keep = [bk.pick, bk.list], z = (...n) => n.map(name => ({name, ts: 1, size: 1, command: "restore " + name}));
+  const box = document.getElementById("srvBackupsBody"), html = box.innerHTML, cmd = () => document.getElementById("bkCmd").textContent;
+  try { bk.pick = null; bk.list = {backups: z("a")}; renderBackups(); const o = [cmd()]; bk.list = {backups: z("b", "a")}; renderBackups(); o.push(cmd());
+    box.querySelector('[data-bk="a"]').click(); bk.list = {backups: z("c", "b", "a")}; renderBackups(); o.push(cmd()); return o;
+  } finally { [bk.pick, bk.list] = keep; box.innerHTML = html; } })()`, ["restore a", "restore b", "restore a"]));
 (async () => {
   for (const [name, fn] of later) {
     try { await fn(); ok++; console.log("OK |", name); }

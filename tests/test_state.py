@@ -2077,9 +2077,9 @@ class BatchAIntegrity(unittest.TestCase):
         import re
         import types
         # every *_task the State keeps (complete review 2026-10-30: the carrier trip's plot, the Boxel view's asks, the
-        # colours' Retry and the screenshot converter were missed), but the backup's: finish_backup waits for those
+        # colours' Retry were missed), but the backup's and the screenshots': finish_backup and finish_shot wait for those
         src = inspect.getsource(ed_outrider.State)
-        names = set(re.findall(r"self\.(\w+_task)\s*=", src)) - {"backup_task", "backup_wait_task"}
+        names = set(re.findall(r"self\.(\w+_task)\s*=", src)) - {"backup_task", "backup_wait_task", "shots_task"}
         self.assertGreater(len(names), 20)
         for n in names:
             setattr(self.state, n, n)
@@ -3674,6 +3674,7 @@ class JournalsRegistry(unittest.TestCase):
         "bio_sales_changed": "a flag set by handling, consumed after the commit",
         "materials_changed": "a flag set by handling, consumed after the commit",
         "cmdr_changed": "a flag set by handling, consumed after the commit",
+        "earnings_version": "a counter as commander_version",
         "commander_version": "a counter the Commander view's lines bump (the page's cue to ask again): a retry only bumps it more",
         "status_json": "the latest Status.json reading: live, re-read from the file, nothing in the database",
         "_newest": "the folder's newest journal, set at the top of each scan: the retry's scan sets it again",
@@ -3717,6 +3718,7 @@ class JournalsRegistry(unittest.TestCase):
         "next_stop": "live-only: the player's chosen next stop (stamp_next_stop keeps it through the re-read)",
         "plan_first": "live-only: the first stop picked where you are (S30); an arrival elsewhere after it clears it, "
                       "the re-read's older ones do not (stamp_next_stop)",
+        "docked_ship": "with docked: where your ship stands while a shuttle has taken you away from it",
         "docked": "kept so the docked state is not blank while the re-read runs: older Docked/Undocked lines leave it "
                   "(fresh()), but an older Docked at your carrier still sets the carrier's services",
         "last_event_ts": "only ever raised (written when a line is newer), so replayed older lines leave it right",

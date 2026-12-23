@@ -2799,6 +2799,7 @@ class FullScanBonus(unittest.TestCase):
         base = res["exploration"]["estimated_value"]
         self.assertIn("full-scan bonus: 3,000", text.replace(" cr", ""))
         self.assertIn(f"ESTIMATED     : {outrider.unsold.cr(base + 3000)}", text)
+        self.assertIn(f"at a carrier  : {round((base + 3000) * 0.75):,} ", text)   # whole credits (review 2026-12-23)
 
 
 class BioforgeLink(unittest.TestCase):

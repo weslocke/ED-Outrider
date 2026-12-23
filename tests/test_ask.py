@@ -157,6 +157,7 @@ class Phrases(unittest.TestCase):
         self.assertEqual(go("nearest_scoop"), "Nearest known scoopable star: Far Rich, a K star, 20.5 light years, within one jump.")
         self.assertEqual(go("nearest_ggg"), "Nearest potential green gas giant: B 3 in Far Green, 30.0 light years. "
                                             "A guess from the ladder model: check it in the system map.")   # S27
+        go = lambda c: asyncio.run(ask.fixed_answer(c, fake_get(), limits=(100_000, 0, 0, True, False)))   # noqa: E731
         self.assertEqual(go("whats_left"), "Still to do here: find 1 more body in the FSS; biology on A 1; map A 2.")
         self.assertEqual(go("status_report"), "Start. Fuel 41 percent, 6 jumps. 1.2 million credits unsold. Highway: next Neu, 42 jumps left.")
         self.assertEqual(asyncio.run(ask.fixed_answer("fuel", fake_get(down=True))), "Outrider isn't running (start it, then ask again)")
