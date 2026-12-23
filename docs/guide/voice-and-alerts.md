@@ -187,10 +187,10 @@ Walking about a station counts as docked.
   and a spoken line (the Quartermaster) only once you tick its row, **Carrier upkeep low**.
 - **The game's start and exit:** see Greeting and goodbye under [What it says](#-what-it-says).
 - **Players' chat:** other players' messages read aloud (see [Chat read aloud](#-chat-read-aloud)).
-- **Uploads failing:** an upload (EDDN, EDSM, Inara) failing for 15 minutes with messages waiting, and sending again.
+- **Uploads failing:** an upload (EDDN, EDSM, Inara, EDDB2) failing for 15 minutes with messages waiting, and sending again.
   A card at the top of the page and a notification, never spoken (see [Uploads](uploads.md#status)).
 - **Upload on hold:** an upload going on hold until you act (a key refused or not saved, a kind of EDDN message
-  refused). The card at the top of the page comes always; the notification and a spoken line (Comms) only once you tick
+  refused, a version EDDB2 no longer takes). The card at the top of the page comes always; the notification and a spoken line (Comms) only once you tick
   its row, **Upload on hold**.
 
 ### Ring mining

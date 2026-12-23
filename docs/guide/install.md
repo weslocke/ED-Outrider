@@ -182,7 +182,7 @@ Once a day Outrider asks GitHub whether a newer release is out. Only that reques
 - **Skip this version** hides it until the next one (per browser).
 
 Everything of yours stays in two places an update never touches:
-- the **`data`** folder (the database, which holds your EDSM and Inara keys, your history and bookmarks, backups,
+- the **`data`** folder (the database, which holds your EDSM, Inara and EDDB2 keys and commander IDs, your history and bookmarks, backups,
   downloaded voices, banned lines, your own personalities);
 - **`ed_outrider.toml`** (your config: the page password, the AI key, journal folders and the rest).
 
@@ -278,7 +278,7 @@ folder from a network share, and serve the pages and the tablet from there.
 > - **Auto-target** on the Neutron Highway, and its 🎯 Target next and ⟳ Retry
 > - **The tablet's control rail** (the game buttons)
 > - **The co-pilot button** (and marking Rhino rigs with it)
-> - **The Highway's clipboard copy** of the next system
+> - **The Highway's clipboard copy** of the next system, and EDDB2's **Copies from EDDB2**
 > - **Play speech and sounds on this PC**
 > - **The [in-game overlay](overlay.md)**, and with it its panels on an [OBS stream](overlay.md#obs)
 > - **[Screenshots](automation.md#-screenshots)** converted as you take them (the game's Pictures folder is on the
@@ -394,7 +394,7 @@ The page's **⬆ Update** pill says when a new release is out ([Updating](#updat
 - **Also on the game PC?** If you also run Outrider on the game PC, set `[spansh] watch_firsts = false` on one of
   them, or both check the same firsts on Spansh.
 - **An AI client:** to ask one about the server, give the MCP bridge `[mcp] url` and `password`.
-- **Uploads:** to upload to EDDN, EDSM or Inara from the server, read [Uploads](uploads.md) first: one uploader at a
+- **Uploads:** to upload to EDDN, EDSM, Inara or EDDB2 from the server, read [Uploads](uploads.md) first: one uploader at a
   time, and the server's note folder in the journal share.
 
 ## 🌐 Other devices on your network
@@ -432,7 +432,7 @@ It does not stop people on your network, so set **`[server] password`** as well.
 - **Plain http:** the page is plain http, so the password crosses your network unencrypted. Pick one you use nowhere
   else.
 - **Without one,** anything on your network can do whatever the page does: read it, change bookmarks and the settings
-  (the password and journal folders included), restart Outrider, use your stored EDSM and Inara keys and, on the game
+  (the password and journal folders included), restart Outrider, use your stored EDSM, Inara and EDDB2 keys and, on the game
   PC, press keys in the game (the control rail, the tests of auto honk and auto-target). Outrider says so at start.
 
 ### Behind an HTTPS reverse proxy

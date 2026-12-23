@@ -1694,6 +1694,14 @@ t("Backups: the command follows the newest zip until a row is clicked (#130)", (
   try { bk.pick = null; bk.list = {backups: z("a")}; renderBackups(); const o = [cmd()]; bk.list = {backups: z("b", "a")}; renderBackups(); o.push(cmd());
     box.querySelector('[data-bk="a"]').click(); bk.list = {backups: z("c", "b", "a")}; renderBackups(); o.push(cmd()); return o;
   } finally { [bk.pick, bk.list] = keep; box.innerHTML = html; } })()`, ["restore a", "restore b", "restore a"]));
+t("The Log's \"not sent\" box with EDDB2 the only upload; its version hold has no Try again (review 2026-12-23)", () => {
+  eq(`(() => { const keep = [data, lUnsent.checked], box = document.getElementById("lUnsentBox");
+    try { lUnsent.checked = false; data = {uploads: {eddb2: {wanted: true}}}; logUnsentShow(); const on = !box.hidden;
+      data = {uploads: {eddb2: {}}}; logUnsentShow();
+      return [on, box.hidden, uploadHoldsHtml("eddb2", {key_held: "x", supported: false}).includes("data-uretry"),
+              uploadHoldsHtml("eddb2", {key_held: "x", supported: true}).includes("data-uretry")];
+    } finally { [data, lUnsent.checked] = keep; } })()`, [true, true, false, true]);
+});
 (async () => {
   for (const [name, fn] of later) {
     try { await fn(); ok++; console.log("OK |", name); }

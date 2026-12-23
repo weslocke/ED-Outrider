@@ -196,7 +196,7 @@ EDSM or Inara refused, the beta or Legacy game) and the last message (a refusal,
 - **At start**: what it did when Outrider started: "12 messages from while Outrider was off", "nothing missed", "EDMC
   was sending EDSM" (then nothing of that stretch is sent), or "nothing from before" (no earlier mark: it starts from
   your journals' end).
-- **On hold**, with **Try again**: a key EDSM or Inara refused (Try again sends with the stored key now), or a kind of
+- **On hold**, with **Try again**: a key EDSM, Inara or EDDB2 refused (Try again sends with the stored key now), or a kind of
   EDDN message (below).
 
 **A kind of EDDN message refused.** If EDDN refuses one kind of message (markets, say) three times within an hour, or
@@ -207,7 +207,8 @@ again lets new ones go.
 **When an upload goes on hold** (a key refused or not saved, a kind of EDDN message refused), a card says so at the
 top of the page ("EDSM uploads on hold (CMDR …): …"), once per hold.
 
-- It goes when the hold ends (Try again, a new key, the upload switched off and on).
+- It goes when the hold ends (Try again, a new key, the upload switched off and on). A version EDDB2 no longer takes has
+  no Try again: its hold ends by itself once EDDB2 takes the version you run (asked once an hour).
 - The **Upload on hold** row in Settings → Alerts adds a desktop notification and a spoken line (said by Comms). It is
   off until you tick it.
 

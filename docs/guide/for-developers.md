@@ -69,6 +69,7 @@ What each file and folder in the box does.
 | `outrider/eddn.py` | EDDN: the messages a journal event becomes, and what EDDN's answer means |
 | `outrider/edsm.py` | EDSM's journal upload: what a line sends to your own EDSM account, and what EDSM's answer means |
 | `outrider/inara.py` | Inara: what a line sends to your own Inara profile (only what changed), and what Inara's answer means |
+| `outrider/eddb2.py` | EDDB2: the reports to your own EDDB2 account, its live link and its flight plans |
 | `outrider/readclient.py` | Reading your own EDSM and Inara accounts (the key Checks, EDSM's flight log), never an upload |
 | `outrider/backfill.py` | Filling a gap in your EDSM flight log from your journals |
 | `outrider/edsmlog.py` | Your EDSM flight log from before your journals, imported and counted as visits |

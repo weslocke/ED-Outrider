@@ -1259,11 +1259,12 @@ upstream project's choices, not rules of the game.
 - **A hold is not an outage: it has its own card and alerts row, which may speak** (S9-S20, `upload_hold_said` /
   `upload_hold_gone`): a hold waits on the player (a key refused or not saved, a kind of EDDN message refused), so
   unlike an outage it is worth hearing. A card at the top of the page once per hold (notice `upload_held:<key>`, the
-  key the service or `eddn:<schema>`), gone when the hold ends (Try again, a new key, the switch), and an
+  key the service or `eddn:<schema>`), gone when the hold ends (Try again, a new key, the switch; EDDB2's
+  version hold only by `eddb2_check` or the switch), and an
   `upload_held` moment under its own row, **Upload on hold** (`uploadheld`, the Comms Officer's), off until ticked:
   ticked, it notifies and speaks (speech key `upload_held`). The card comes either way.
-- **The upload switches live only in Settings → Uploads**, written to `[eddn]`/`[edsm] enabled` (hidden from the Server
-  settings).
+- **The upload switches live only in Settings → Uploads**, written to `enabled` in `[eddn]`, `[edsm]`, `[inara]` and
+  `[eddb2]` (EDDB2's option switches too), hidden from the Server settings.
 - **An upload outage gets a card and a notification, never speech** (S3, the author's default, 2026-10-12): an upload
   that is on, has messages waiting and has failed for 15 minutes (`UPLOAD_DOWN_S`; checked each minute by
   `watch_leases`) puts a card on the notices banner and a moment the page notifies under its own alerts row
@@ -2216,8 +2217,8 @@ enabled`, off by default) and one key; with the switch off nothing is sent, no l
   itself. A plan stopped on the site clears it from the slot; a done plan stays until you clear it. The plan's own
   progress changes nothing (`plan_fingerprint` ignores it), `skipped` included: EDDB2's API says it means "Not visited;
   a later stop was reached", so it is set as you fly past and Outrider's tracker has moved on already. Polled every
-  `PLAN_POLL_S` with its ETag, at once on the live link's flight-plan event, and each time the link opens (no event
-  comes for what changed while it was closed). The ETag is kept only once the plan was dealt with, and forgotten on
+  `PLAN_POLL_S` with its ETag while the live link is not connected; with it, on its flight-plan event, an events answer
+  naming another plan, a look that failed, and each time it opens (no event comes for what changed while it was closed). The ETag is kept only once the plan was dealt with, and forgotten on
   the switches and once a plan was dismissed (`etag_for`), so a plan is judged anew then, not answered 304; a failed look
   is taken again after `PLAN_RETRY_S`. A plan loaded part-way starts from its own progress (`plan_progress`: a loop has
   its start twice), then Outrider's tracker goes on. A plan deleted on the site (404) counts as stopped. Profit per hop is units × (sell − the buy at the stop

@@ -89,10 +89,10 @@ const releasePayloads = async () => {
       w.fetch = (u, o) => {
         const poll = /api\/nearby\?since=/.test(String(u));
         if (poll) return fetch(new URL(u, base), o).then(async r => {
-          if (!held) return r;
-          // the body read now: the page's poll timeout (40 s) would cut one left unread while it is held
-          const body = await r.arrayBuffer(); heldAnswers++;
-          while (held) await sleep(25);
+          // the body read now, before looking: one whose headers beat the hold and whose body did not slipped through
+          // (the route pane's block, 2026-12-23); and the page's poll timeout (40 s) would cut one left unread
+          const body = await r.arrayBuffer();
+          if (held) { heldAnswers++; while (held) await sleep(25); }
           return new Response([204, 304].includes(r.status) ? null : body, {status: r.status, statusText: r.statusText, headers: r.headers});
         });
         inflight++; lastNet = Date.now();

@@ -3457,8 +3457,8 @@ const ALERTS = [["discovery", "a fanfare when you target a system nobody has rep
   ["upkeep", "your carrier's upkeep, counted down from its last stats, drops under 4 weeks", "alert"],
   ["game", "loading into the game and quitting it", null],
   ["chat", "other players' messages read aloud (channels in Settings → Voice → Chat), never an NPC's", null],
-  ["uploads", "EDDN, EDSM or Inara failing for 15 minutes, and sending again", null],
-  ["uploadheld", "an upload stopped until you act: a key refused or not saved, a kind of EDDN message refused", null],
+  ["uploads", "EDDN, EDSM, Inara or EDDB2 failing for 15 minutes, and sending again", null],
+  ["uploadheld", "an upload stopped until you act: a key refused or not saved, an EDDN message kind or this version refused", null],
   ["ring", "a scanned ring of a type ticked above; your record at a hotspot you mined before; a recap as you leave or dock", "find"],
   ["limpets", "no limpets as you undock a mining ship; while mining, limpets low, the hold nearly full and full, then where to sell", "alert"],
   ["prospect", "a prospected rock with your threshold of the minerals ticked above, and motherlodes", null],
@@ -8276,7 +8276,7 @@ function saveLog() {
 // ticked, it shows every category (some "noise" goes to EDDN), so the category boxes are dimmed
 function logUnsentShow() {
   const u = data && data.uploads;
-  const inUse = !!u && ["eddn", "edsm", "inara"].some(s => u[s] && (u[s].wanted || u[s].queued));
+  const inUse = !!u && Object.keys(UP_LABEL).some(s => u[s] && (u[s].wanted || u[s].queued));
   document.getElementById("lUnsentBox").hidden = !(inUse || lUnsent.checked);
   document.getElementById("lCats").classList.toggle("dim", lUnsent.checked);
 }
@@ -13453,7 +13453,7 @@ function onData() {
       else if ((m.kind === "upload_down" || m.kind === "upload_back") && m.text)   // S3: the banner has the card; this notifies
         alertOut("uploads", m.text, m.kind === "upload_down" ? "Settings → Uploads has the detail" : "", {tag: m.kind});
       else if (m.kind === "upload_held" && m.text)   // S9-S20: stopped until you act (the banner has the card)
-        alertOut("uploadheld", m.text, "Settings → Uploads: Try again once it is fixed", {tag: "upload_held",
+        alertOut("uploadheld", m.text, "Settings → Uploads has the reason", {tag: "upload_held",
                  say: () => line("upload_held", {service: m.name || "an upload"}, `${m.name || "An upload"} is on hold. Settings, Uploads has the reason.`)});
       else if (m.kind === "ring" && m.body) ringHits.push(m);
       else if (m.kind === "prospect") prospectOut(m);
@@ -16166,7 +16166,9 @@ function uploadCatchupLine(c, name) {
 function uploadHoldsHtml(s, x) {
   const out = [];
   // a key EDSM or Inara refused: nothing is tried until a new key or this (the recording goes on meanwhile)
-  if (x.key_held) out.push(`<div class="uprow">On hold: <span class="bad">${esc(x.key_held)}</span> ` +
+  if (x.key_held && s === "eddb2" && x.supported === false)   // its version hold: no key or press lifts it
+    out.push(`<div class="uprow">On hold: <span class="bad">${esc(x.key_held)}</span> (asked again once an hour)</div>`);
+  else if (x.key_held) out.push(`<div class="uprow">On hold: <span class="bad">${esc(x.key_held)}</span> ` +
     `<button type="button" class="try" data-uretry="${s}" title="send again now with the stored key (what you played meanwhile is waiting)">Try again</button></div>`);
   for (const h of (s === "eddn" && x.holds) || []) {
     const n = h.refusals > 1 ? `refused ${h.refusals} times in an hour` : "refused";
@@ -16538,9 +16540,10 @@ async function eddb2LoadPlan() {
   try {
     const j = await apiJson("api/uploads/eddb2/plan", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
     uploadsNote = j.error || "EDDB2's flight plan is your trade route now";
+    if (j.error) toast(j.error);   // pressed on the banner's card, with Settings closed
     if (!j.error && data.uploads) data.uploads.eddb2 = Object.assign({}, data.uploads.eddb2 || {}, j);
   } catch (err) {
-    uploadsNote = `could not reach Outrider: ${err.message}`;
+    toast(uploadsNote = `could not reach Outrider: ${err.message}`);
   } finally {
     uploadsDrawn = ""; renderUploads();
   }

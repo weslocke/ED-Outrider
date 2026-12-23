@@ -10080,7 +10080,7 @@
       ]
     },
     "upload_held": {
-      "when": "an upload went on hold and stays stopped until you act (a card at the top of the page says why; Settings -> Uploads has Try again): {service} (EDDN, EDSM or Inara)",
+      "when": "an upload went on hold and stays stopped until you act (a card at the top of the page says why; Settings -> Uploads has the reason): {service} (EDDN, EDSM, Inara or EDDB2)",
       "business": [
         "Uploads to {service} are on hold. Please check Settings, Uploads.",
         "{name}, uploads to {service} have stopped. The uploads settings need a look.",

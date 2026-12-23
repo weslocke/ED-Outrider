@@ -2,6 +2,21 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 11: EDDB2
+- **Why:** twelve bugs and nine wrong or missing doc lines on this branch.
+  - A plan stopped on the site cancelled the route you were plotting; one loading while Spansh was slow replaced a route of
+    yours that came in meanwhile. A slow Spansh held a plan up for a minute per stop.
+  - A plan loaded on its first hop pointed back at the start. One offered kept its first copy's progress.
+  - A plan look that failed half-way was not repeated while the live link was open.
+  - The version hold went with Try again or a new key, and Outrider asked on. A removed key left its hold and card.
+  - A last jump could be reported after the docking that followed it. A link closed at once was reopened every 1-2 s; a site
+    that did not answer was called "no ping for 45 s". The Log's "not sent" box never came with EDDB2 as the only upload.
+- **The change:** `eddb2_coords` asks all at once, `COORDS_S` at most, and the slot is judged again after it.
+  `plan_progress` is None before the first stop. `clear_key_hold` leaves the version hold, which only `eddb2_check` lifts.
+  `request` sorts by the lines' own times. The guides name EDDB2 wherever they list the uploads.
+- **Tests:** test_eddb2 (the `review 2026-12-23` tests) and tests/page_unit.js. The smoke test's `holdPayloads` holds an
+  answer whose headers came just before it too (the route pane's block failed once). Still untried against eddb2.io.
+
 ## 2026-12-23 · Whole-codebase review, batch 10: docs and a picture
 - **Why:** ten false statements from the same review.
 - **The change:** the README's Linux step enters the folder it cloned. The guides no longer say that a planet mapped is spoken

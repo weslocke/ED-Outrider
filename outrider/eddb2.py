@@ -32,6 +32,8 @@ import json
 import re
 import secrets
 
+from .core import not_a_ship
+
 BASE_URL = "https://eddb2.io"   # verify.sh points it at a closed port: a scratch server never reaches EDDB2
 APP = "ED-Outrider"             # the User-Agent's name (EDDB2's /check names programs by it)
 CHECK_PATH = "/api/v1/plugin/check"
@@ -68,6 +70,7 @@ STATUS_EVERY_S = 60     # plugin/status: at start, then once a minute (EDDB2's r
 CHECK_EVERY_S = 3600    # plugin/check again after `supported` false: at most hourly
 PLAN_POLL_S = 60        # the active plan without the live link (EDDB2 allows every 15 s or slower)
 PLAN_RETRY_S = 30       # a look at the plan that failed: again after this
+COORDS_S = 8            # a plan's systems looked up at Spansh: at most this, then it loads without the rest's places
 FIRST_STATUS_S = 60     # at start (or switched on, a new key): reports and the live link wait at most this for the first
                         # plugin/status, which says whether EDDB2's own plugin reports (Fable round 14)
 MARK_LATE_S = 60        # an EDDN message sent later than this after its event is not marked: EDDB2 looks for it up to 30 s
@@ -162,7 +165,8 @@ def build(ev, session, opts):
     if name in POSITION:
         return [(name, strip(ev, opts))] if opts.get("location") else []
     if name in SHIP:
-        return [(name, strip(ev, opts))] if opts.get("ship") else []
+        # an Apex shuttle's or a suit's Loadout is not your ship's
+        return [(name, strip(ev, opts))] if opts.get("ship") and not not_a_ship(ev.get("Ship")) else []
     if name in ROUTE and opts.get("route"):
         if name == "NavRouteClear":
             session.pending.pop("eddb2_route", None)
@@ -244,8 +248,10 @@ def same_batch(rows):
 
 
 def request(rows, cmdr_id, cmdr=None):
-    """POST plugin/events' body for a batch (its messages are the lines, oldest first)."""
-    body = {"cmdr_id": cmdr_id, "events": [json.loads(r["message"]) for r in rows]}
+    """POST plugin/events' body for a batch: its messages are the lines, oldest first (EDDB2's rule) by their own times:
+    eddb2_resync can queue a jump after the docking that followed it (review 2026-12-23)."""
+    events = sorted((json.loads(r["message"]) for r in rows), key=lambda ev: str(ev.get("timestamp") or ""))
+    body = {"cmdr_id": cmdr_id, "events": events}
     if cmdr and len(str(cmdr).encode("utf-8")) <= CMDR_MAX_BYTES:   # longer: left out (a cut name is a wrong one)
         body["cmdr"] = str(cmdr)
     return body
@@ -429,12 +435,13 @@ def plan_stops(plan):
 
 
 def plan_progress(plan):
-    """The last stop of the plan reached, as an index in plan_stops: where you are docked, else the one before the next.
+    """The last stop of the plan reached, as an index in plan_stops: where you are docked, else the one before the next;
+    None before the first (0 is the first one reached: the second is next).
     Only for placing a plan as it is loaded (a loop has its start's system twice); Outrider's tracker goes on from there."""
     docked, nxt = (plan or {}).get("docked_at_stop"), (plan or {}).get("next_stop")
-    at = docked if type(docked) is int else nxt - 1 if type(nxt) is int else 0
+    at = docked if type(docked) is int else nxt - 1 if type(nxt) is int else -1
     good = [isinstance(s, dict) and bool(s.get("system_name")) for s in (plan or {}).get("stops") or []]
-    return max(0, sum(good[:at + 1]) - 1) if at > 0 else 0
+    return sum(good[:at + 1]) - 1 if at >= 0 and any(good[:at + 1]) else None
 
 
 def plan_fingerprint(plan):

@@ -140,7 +140,7 @@ KEYS = {
                 "that dying would lose (a danger line, once each time it drops low): {what} ('oxygen' or 'health'), {value} "
                 "(what a death would lose, in credits, e.g. '412M'), {distance} (how far the ship is, e.g. '640 metres')",
     "upload_held": "an upload went on hold and stays stopped until you act (a card at the top of the page says why; "
-                   "Settings -> Uploads has Try again): {service} (EDDN, EDSM or Inara)",
+                   "Settings -> Uploads has the reason): {service} (EDDN, EDSM, Inara or EDDB2)",
     "carrier_departs": "your carrier leaves in under five minutes without you: {minutes}, {carrier}",
     "carrier_arrived": "your carrier arrived: {carrier}, {system}",
     "carrier_locked": "your carrier's booked jump can no longer be cancelled: ten minutes to departure (the game writes "

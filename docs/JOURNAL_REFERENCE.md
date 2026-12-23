@@ -14,7 +14,7 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   added to one must also be in `WANTED`.
   `outrider/unsold.py` has its own list (`INTERESTING`); `outrider/log.py` reads every line for the Log. The uploads
   (`outrider/uploads.py`) see every line of a live folder before this filter (`self.uploads.line(...)` in
-  `read_file`), so EDDN, EDSM and Inara get events Outrider itself never parses.
+  `read_file`), so EDDN, EDSM, Inara and EDDB2 get events Outrider itself never parses.
 - Only complete lines are consumed (the game may be mid-write). Offsets are stored per file in
   `journal_files`; the same file seen in two folders (a copied legacy folder, two Proton prefixes) is read
   once (`twins`).
@@ -318,7 +318,8 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   fuel model does; `fleet_loadouts` rows stay as of their Loadout).
   Jet-cone boosts wear modules but health only updates at the next `Loadout`.
 
-**Uploads** (EDDN, EDSM and Inara: `outrider/uploads.py`, `outrider/eddn.py`, `outrider/inara.py`)
+**Uploads** (EDDN, EDSM, Inara and EDDB2: `outrider/uploads.py`, `outrider/eddn.py`, `outrider/inara.py`,
+`outrider/eddb2.py`)
 - Logged in docked, `Location` names the station as its `Body` (`BodyType` "Station"): the session takes a body from
   it only when it is a planet or a star (or the line has no `BodyType`), as EDMC does.
 - `Docked` names no body. A station on a planet's surface (`eddn.PLANETARY_STATIONS`) gets the body you approached as
@@ -339,6 +340,9 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   from 5 s before the event's to `FILE_LATE_S` (30 s) after it and their `MarketID` is the event's (`_wait_check`): NFS
   can serve an older file, and the game can write the file well after its line (a fleet carrier's first market of a
   docking, 2026-10-11: no commodity went with the old 5 s window). A live wait ends after `FILE_WAIT_S` and says so.
+- EDDB2 gets the position lines, `Loadout`, `NavRoute` and `NavRouteClear` as the game wrote them (less the ship's names,
+  unless shared). NavRoute.json is matched within 10 s of its line (`ROUTE_WINDOW_S`); after 30 s (`ROUTE_WAIT_S`) the line
+  goes without a route, and the file is still looked for up to 300 s (`ROUTE_LATE_S`): found, the line goes again with it.
 - Inara: a login's start-up lines (ranks, inventory, the ship...) end with the ship's `Cargo`, which sends them as one
   batch. A login docked (`Location` with `Docked`) or a ship swap may be followed by a `Docked` that is no new
   docking, and docking again where you undocked without leaving is none either; a hyperspace jump can start from

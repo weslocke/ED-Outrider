@@ -192,13 +192,16 @@ class Pure(unittest.TestCase):
         self.assertIn("Next stop: Beta Hub in Sys B", C.trade_done_text(rows, 0))
 
     def test_plan_progress(self):
-        self.assertEqual(E.plan_progress(plan()), 0)
+        self.assertIsNone(E.plan_progress(plan()))                                    # none reached yet
+        self.assertEqual(E.plan_progress(plan(next_stop=1)), 0)                       # the first one left
         self.assertEqual(E.plan_progress(plan(next_stop=2)), 1)                       # on the way to the last
         self.assertEqual(E.plan_progress(plan(next_stop=3, docked_at_stop=2)), 2)
         self.assertEqual(E.plan_progress(plan(next_stop=1, docked_at_stop=0)), 0)
         p = plan(next_stop=3, docked_at_stop=2)
         p["stops"][1] = dict(p["stops"][1], system_name=None)                         # left out of the rows
         self.assertEqual(E.plan_progress(p), 1)
+        p["stops"][0] = dict(p["stops"][0], system_name=None)
+        self.assertIsNone(E.plan_progress(dict(p, next_stop=1, docked_at_stop=None)))
 
     def test_no_mark_of_a_position_or_a_route(self):
         """EDDB2 reads those marks as reports (Denoik, 2026-12-22): a NavRoute without its Route cleared the route just
@@ -700,7 +703,7 @@ class Server(unittest.TestCase):
                                "Count": 100}, "2999-01-01T00:00:00Z")
         self.assertTrue(ed_outrider.meta_get(self.db, "riches")["done_ts"])
         self.j.pos = {"id64": 5, "name": "Elsewhere", "x": 0, "y": 0, "z": 0}   # between stops: the progress stays
-        asyncio.run(self.state.eddb2_load_plan(dict(loop, next_stop=2, docked_at_stop=None)))
+        self.state.eddb2_load_plan(dict(loop, next_stop=2, docked_at_stop=None), {})
         rc = ed_outrider.meta_get(self.db, "riches")
         self.assertEqual((rc["at"], rc["furthest"]), (None, 1))
 
@@ -1093,6 +1096,215 @@ class Server(unittest.TestCase):
         self.assertIn("EDMC plugin", out["text"])
         self.assertEqual(asyncio.run(self.state.eddb2_key_check(KEY))[1], 429)   # one every KEY_CHECK_S
         self.assertEqual(self.state.upload_session.calls[0][0], "GET")
+
+    # ---- review 2026-12-23 ----
+
+    MINE = [{"system": "Sys X", "id64": 5, "x": 0, "y": 0, "z": 0, "jumps": 1, "bodies": []}] * 2
+
+    def test_a_plan_on_its_first_hop(self):
+        """An edit on the site between the first two stops: the route pointed back at the start."""
+        self.j.pos = {"id64": 5, "name": "Between", "x": 0, "y": 0, "z": 0}
+        asyncio.run(self.state.eddb2_take_plan(plan(next_stop=1), KEY))
+        self.assertEqual(self.state.survey_summary()["next"]["name"], "Sys B")
+        self.state.riches_clear()
+        self.state.eddb2_load_plan(plan(), {})                         # none reached: the start
+        self.assertEqual(self.state.survey_summary()["next"]["name"], "Sys A")
+
+    def test_a_stopped_plan_leaves_your_plot(self):
+        asyncio.run(self.state.eddb2_take_plan(plan(), KEY))
+        self.state.upload_session = Session({})                       # deleted there: 404
+
+        async def go():
+            self.state.riches_task = t = asyncio.get_running_loop().create_task(asyncio.sleep(30))
+            self.state.riches_plotting = {"state": "working"}
+            got = await self.state.eddb2_take_plan(None, KEY)
+            await asyncio.sleep(0)
+            alive = not t.done()
+            t.cancel()
+            return got, alive
+        self.assertEqual(asyncio.run(go()), ("cleared", True))
+        self.assertEqual(self.state.riches_plotting["state"], "working")
+        self.assertEqual(self.slot(), ({}, []))
+
+    def test_your_route_landing_while_a_plan_loads(self):
+        async def coords(p):
+            self.state.riches_store(self.MINE, {"kind": "exo", "options": {}})
+            return {}
+        with unittest.mock.patch.object(self.state, "eddb2_coords", coords):
+            self.assertEqual(asyncio.run(self.state.eddb2_take_plan(plan(), KEY)), "offer")
+            self.assertEqual(self.slot()[0]["kind"], "exo")
+            self.assertTrue(self.state.eddb2["offer"])
+            self.assertEqual(asyncio.run(self.state.eddb2_load_offer())[1], 409)   # changed again under the button
+            self.assertEqual(self.slot()[0]["kind"], "exo")
+
+    def test_load_pressed_twice_or_on_an_edited_offer(self):
+        self.state.riches_store(self.MINE, {"kind": "exo", "options": {}})
+        asyncio.run(self.state.eddb2_take_plan(plan(), KEY))
+        edited, asked = plan(), []
+        edited["stops"][2] = dict(edited["stops"][2], system_name="Sys D", system_id64=111)
+
+        async def coords(p):
+            asked.append(p["stops"][2]["system_id64"])
+            if len(asked) == 1:
+                self.state.eddb2["offer"] = edited                     # edited on the site meanwhile
+            await asyncio.sleep(0.01)
+            return {s["system_id64"]: (1, 2, 3) for s in p["stops"]}
+
+        async def go():
+            return await asyncio.gather(self.state.eddb2_load_offer(), self.state.eddb2_load_offer())
+        with unittest.mock.patch.object(self.state, "eddb2_coords", coords):
+            self.assertEqual([s for _, s in asyncio.run(go())], [200, 200])
+        self.assertIn(111, asked)
+        self.assertEqual(self.db.execute("SELECT x FROM riches_route WHERE id64 = 111").fetchone()[0], 1)
+
+    def test_switched_off_while_a_plan_loads(self):
+        async def coords(p):
+            self.state.upload_cfg["eddb2"]["plans"] = False
+            return {}
+        with unittest.mock.patch.object(self.state, "eddb2_coords", coords):
+            self.assertEqual(asyncio.run(self.state.eddb2_take_plan(plan(), KEY)), "unsure")
+        self.assertEqual(self.slot(), ({}, []))
+
+    def test_switched_off_while_the_plan_is_asked_for(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        s = Session({("GET", E.PLAN_PATH.format(id="active")): Resp(200, {"plan": plan()})})
+        real = s.get
+
+        def get(url, **kw):
+            self.state.upload_cfg["eddb2"]["plans"] = False
+            return real(url, **kw)
+        s.get = get
+        self.state.upload_session = s
+        self.assertEqual(asyncio.run(self.state.eddb2_plan_sync(KEY)), "unsure")
+        self.assertEqual(self.slot(), ({}, []))
+
+    def test_the_commander_playing_beside_the_journals_one(self):
+        self.live_login()
+        self.j.other_playing = "Alt"
+        self.assertEqual([i["commander"] for i in self.state.uploads_summary()["eddb2"]["ids"]], ["Briadin", "Alt"])
+
+    def test_a_shuttle_is_not_your_ship(self):
+        opts = E.options({})
+        s = types.SimpleNamespace(pending={}, now=0)
+        self.assertEqual(E.build(dict(loadout("2026-12-23T10:00:00Z"), Ship="adder_taxi"), s, opts), [])
+        self.assertEqual(len(E.build(loadout("2026-12-23T10:00:00Z"), s, opts)), 1)
+
+    def test_a_round_under_way_does_not_end_the_version_hold(self):
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        self.state.eddb2_unsupported("EDDB2 no longer takes this version of Outrider: update Outrider")
+        self.state.upload_report("eddb2", {"results": [], "error": None, "at": time.time()})
+        self.state.upload_session = Session({("GET", E.CHECK_PATH): Resp(200, {"supported": True})})
+        asyncio.run(self.state.eddb2_check())
+        self.assertFalse([n for n in self.state.notices.active() if n["key"] == "upload_held:eddb2"])
+
+    def test_a_slow_spansh_holds_no_plan_up(self):
+        asked = []
+
+        async def lookup(id64):
+            asked.append(id64)
+            await asyncio.sleep(0 if id64 == 88 else 30)
+            return {"system": {"coords": {"x": 1, "y": 2, "z": 3}}}
+        self.state.spansh.lookup = lookup
+        t = time.monotonic()
+        with unittest.mock.patch.object(E, "COORDS_S", 0.1), unittest.mock.patch.object(self.state, "locate", lambda i: None):
+            self.assertEqual(asyncio.run(self.state.eddb2_coords(plan())), {88: (1, 2, 3)})
+        self.assertLess(time.monotonic() - t, 5)
+        self.assertEqual(sorted(asked), [77, 88, 99])
+
+    def test_an_offers_progress_is_the_newest(self):
+        self.state.riches_store(self.MINE, {"kind": "exo", "options": {}})
+        loop = plan()
+        loop["stops"][2] = stop("Sys A", 77, "Alpha Port", 1001, sell=good("Silver", 100, 19_000))
+        asyncio.run(self.state.eddb2_take_plan(loop, KEY))
+        asyncio.run(self.state.eddb2_take_plan(dict(loop, next_stop=3, docked_at_stop=2), KEY))
+        self.j.pos = {"id64": 77, "name": "Sys A", "x": 0, "y": 0, "z": 0}
+        self.assertEqual(asyncio.run(self.state.eddb2_load_offer())[1], 200)
+        self.assertEqual((self.slot()[0]["at"], self.slot()[0]["furthest"]), (2, 2))
+
+    def test_a_plan_look_that_fails_half_way(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        asyncio.run(self.state.eddb2_take_plan(plan(), KEY))
+        active, one = ("GET", E.PLAN_PATH.format(id="active")), ("GET", E.PLAN_PATH.format(id="p-1"))
+        s = Session({("GET", E.STATUS_PATH): Resp(200, {"programs": []}), active: Resp(200, {"plan": None}, {"ETag": '"v2"'}),
+                     one: Resp(200, {"plan": plan(status="stopped")})})
+        real, fail = s.get, [True]
+
+        def get(url, **kw):
+            if url.endswith("/p-1") and fail:
+                fail.clear()
+                raise asyncio.TimeoutError
+            return real(url, **kw)
+        s.get = get
+        self.state.upload_session = s
+        self.state.eddb2.update(supported=True, live={"state": "connected", "since": 0, "error": None}, plan_due=True)
+        self.watch()
+        self.assertTrue(self.state.eddb2["plan_due"])
+        self.state.eddb2["plan_wait"] = 0
+        self.watch()
+        self.assertEqual(self.slot(), ({}, []))
+
+    def test_the_version_hold_outlasts_a_key(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        self.state.eddb2["asked"] = True
+        self.state.eddb2_unsupported("EDDB2 no longer takes this version of Outrider: update Outrider")
+        out, status = self.state.retry_upload("eddb2")
+        self.assertEqual((status, "once an hour" in out["error"]), (409, True))
+        self.state.set_eddb2({"api_key": KEY + "x"})
+        self.state.set_eddb2({"remove": True})
+        self.assertTrue(self.state.uploads_summary()["eddb2"]["key_held"])
+        self.assertTrue([n for n in self.state.notices.active() if n["key"] == "upload_held:eddb2"])
+        self.state.eddb2["asked"] = True
+        self.state.upload_status.clear()
+        self.assertFalse(self.state.upload_on("eddb2"))                # whatever happened to the hold
+
+    def test_a_removed_key_takes_its_hold_along(self):
+        self.state.set_eddb2({"api_key": KEY})
+        self.state.upload_cfg["eddb2"]["enabled"] = True
+        self.state.eddb2_refused(KEY)
+        self.assertTrue(self.state.uploads_summary()["eddb2"]["key_held"])
+        self.state.set_eddb2({"remove": True})
+        self.assertFalse(self.state.uploads_summary()["eddb2"]["key_held"])
+        self.assertFalse([n for n in self.state.notices.active() if n["key"] == "upload_held:eddb2"])
+        self.assertIsNone(self.state.eddb2["refused"])
+
+    def test_a_batch_is_oldest_first(self):
+        rows = [{"message": json.dumps(e)} for e in (dict(jump("2026-12-23T10:05:00Z"), event="Docked"), loadout("2026-12-23T09:00:00Z"),
+                                                     jump("2026-12-23T08:00:00Z"))]
+        self.assertEqual([e["event"] for e in E.request(rows, "0" * 16)["events"]], ["FSDJump", "Loadout", "Docked"])
+
+    def live(self, once, rounds):
+        """watch_eddb2_live's waits (the failures it counts) and the link's error, over `rounds` links."""
+        waits, st, n = [], self.state, [0]
+
+        async def link(gen):
+            n[0] += 1
+            if n[0] > rounds:
+                raise asyncio.CancelledError
+            return once()
+
+        def live_wait(status, fails, retry=None):
+            waits.append(fails)
+            return 0
+        with unittest.mock.patch.object(st, "eddb2_live_wanted", lambda: True), unittest.mock.patch.object(st, "eddb2_live_once", link), \
+                unittest.mock.patch.object(E, "live_wait", live_wait), unittest.mock.patch.object(ed_outrider.random, "random", lambda: -1):
+            with self.assertRaises(asyncio.CancelledError):
+                asyncio.run(st.watch_eddb2_live())
+        return waits, st.eddb2["live"]["error"]
+
+    def test_a_link_closed_at_once_backs_off(self):
+        self.assertEqual(self.live(lambda: 200, 4)[0], [1, 2, 3])      # the first closing is nothing
+
+    def test_a_link_that_never_opened_was_not_silent(self):
+        def silent(state):
+            def once():
+                self.state.eddb2_live_set(state)
+                raise asyncio.TimeoutError
+            return once
+        self.assertEqual(self.live(silent("connecting"), 1)[1], "timeout")
+        self.assertEqual(self.live(silent("connected"), 1)[1], "no ping for 45 s")
 
 
 class Live(unittest.TestCase):
