@@ -2,6 +2,14 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Cancel plot under the route's list
+- **Why:** the only way to drop a route or an EDDB2 flight plan was Clear route, in the plot form that is folded while a
+  route is followed (the author's ask).
+- **The change:** Plot Route has **Cancel plot** under the list of the route shown, of either kind. `clearRoute` serves
+  both buttons: a second click within 4 s, on the same button and route. Cancel plot never touches a plot under way for the
+  other kind. A clear that failed is a toast while the form is folded. Its hover says that EDDB2 keeps its plan.
+- **Tests:** page_smoke (`plot_route_clear_during_a_survey_plot`, the Highway's and Road to Riches' blocks), page_unit.
+
 ## 2026-12-23 · The Data tile's uploads in two columns
 - **Why:** with EDDB2 the tile had four upload lines and was the tallest (the author's ask).
 - **The change:** `#uploadLine` puts them two by two; one with more to say than fits half the tile (refused, held) takes a

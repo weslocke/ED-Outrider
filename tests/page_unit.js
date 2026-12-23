@@ -254,7 +254,7 @@ t("A carrier trip's line in the cooldown and past it (#68), and who says it is o
   assert.deepStrictEqual(out, ["Leg 1/2 → B 📋 · jumping ✕", "Leg 1/2 → B 📋 · cooldown m:ss ✕", "Leg 1/2 → B 📋 · jumped? ✕", ["carrier_ready"], []]);
 });
 t("A survey plot you stop is cancelled, not failed (#106), and the carrier's 🛣 route is the one shown (#110)", () => {
-  assert.match(ev(`hEl("hwyClear").onclick.toString()`), /if \(rich && !r\.error\) R\.watch = false/);
+  assert.match(ev(`clearRoute.toString()`), /if \(rich && !r\.error\) R\.watch = false/);
   assert.match(ev(`loadRich.toString()`), /p\.error === "cancelled" \? "The plot was cancelled\."/);
   assert.match(ev(`plotExactTo.toString()`), /store\.set\("hwyShow", "hwy"\)/);
 });

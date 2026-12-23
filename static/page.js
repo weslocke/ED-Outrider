@@ -11313,26 +11313,35 @@ hForm.addEventListener("submit", async e => {
   drawHwyStatus();
   hwyPoll();
 });
-hEl("hwyClear").onclick = async () => {
-  const btn = hEl("hwyClear");
-  if (!H.clearArmed) {   // a second click within 4 s clears (a route takes a network plot to get back)
-    H.clearArmed = setTimeout(() => { H.clearArmed = null; btn.textContent = "Clear route"; }, 4000);
-    btn.textContent = "Click again to clear"; return;
+// Clear route in the form, and Cancel plot under the list of the route shown (the author, 2026-12-23: the form is folded
+// while a route is followed). A second click within 4 s, on the same button and route, clears: a route takes a network
+// plot to get back. `shown`: always the route on the tab, never a plot under way for the other kind
+async function clearRoute(btn, words, shown) {
+  const on = `${btn.id}|${H.routeId}`;
+  if (H.clearArmed) { clearTimeout(H.clearArmed.timer); H.clearArmed.disarm(); }
+  if (!H.clearArmed || H.clearArmed.on !== on) {
+    const disarm = () => { btn.textContent = words.name; };
+    H.clearArmed = {on, disarm, timer: setTimeout(() => { H.clearArmed = null; disarm(); }, 4000)};
+    btn.textContent = words.again; return;
   }
-  clearTimeout(H.clearArmed); H.clearArmed = null; btn.textContent = "Clear route";
+  H.clearArmed = null;
   // the slot's route when it has one (and it is the one shown); with none, its plot while that is the one running
   // (routeKind() is "rich" only with a route: a trade plot into an empty slot could not be stopped, review 2026-10-11)
   const running = d => !!(d && d.plotting && d.plotting.state === "running");
-  const rich = R.data && R.data.route ? routeKind() === "rich" : running(R.data) && !running(H.data);
+  const rich = shown || R.data && R.data.route ? routeKind() === "rich" : running(R.data) && !running(H.data);
   let r;
   try { r = await apiJson(rich ? "api/riches/clear" : "api/highway/clear", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}); }
   catch (err) { r = {error: err.message}; }
   const only = rich && !(R.data && R.data.route);   // no route yet: its plot was stopped
   if (rich && !r.error) R.watch = false;   // stopped by you: not said as a plot that failed
-  setHwyStatus(r.error ? `Could not clear the route: ${hwyErr(r.error)}.` : only ? "The plot was cancelled." : "Route cleared.", r.error ? "err" : "");
+  const said = r.error ? `Could not clear the route: ${hwyErr(r.error)}.` : only ? "The plot was cancelled." : "Route cleared.";
+  setHwyStatus(said, r.error ? "err" : "");
+  if (r.error && !hEl("hwyPlot").open) toast(said);   // the status line is in the folded form
   store.set("hwyShow", "");
   await (rich ? loadRich(true) : loadHwy(true));
-};
+}
+hEl("hwyClear").onclick = () => clearRoute(hEl("hwyClear"), {name: "Clear route", again: "Click again to clear"}, false);
+hEl("hwyCancel").onclick = () => clearRoute(hEl("hwyCancel"), {name: "Cancel plot", again: "Click again to cancel"}, true);
 document.addEventListener("click", e => {
   if (!e.target.closest || !e.target.closest("#hwyDoneBtn")) return;
   H.doneOpen = !H.doneOpen; store.set("hwyDoneOpen", H.doneOpen);
@@ -11560,6 +11569,8 @@ function renderHwy() {
   // no route: no empty list, the form right under the heading
   hEl("hwyPanes").classList.toggle("noroute", !r && !rr); hEl("hwyPane").hidden = !r || rich; hEl("richPane").hidden = !rich;
   hEl("hwyClear").disabled = !(rich ? rr : r) && !busy;
+  hEl("hwyCancelBar").hidden = !r && !rr;
+  hEl("hwyCancel").title = rich && (rr.options || {}).source === "eddb2" ? "forget this route here (EDDB2 keeps its flight plan, and offers it again until you stop it there)" : "forget this route";
   renderHwyList(hd);
   renderRichList(rich ? rd : null);
   fillHwyForm(hd);

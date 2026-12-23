@@ -887,7 +887,7 @@ td.name .nearaim { display: inline-block; width: 2.1em; } td.name .nearaim .hwya
 #hwyConsNote { font-size: calc(12px * var(--text-scale)); }
 #hwyView { margin-top: 12px; }
 #hwyPanes { display: flex; flex-direction: column; gap: 8px; }
-#hwyHead { order: 1; font-size: calc(13px * var(--text-scale)); } #hwyMapBox { order: 2; } #hwyPlot { order: 3; } #hwyAuto { order: 4; } #hwyPane { order: 5; }
+#hwyHead { order: 1; font-size: calc(13px * var(--text-scale)); } #hwyMapBox { order: 2; } #hwyPlot { order: 3; } #hwyAuto { order: 4; } #hwyPane { order: 5; } #hwyCancelBar { order: 6; }
 #hwyHead .hwyttl { font-size: calc(16px * var(--text-scale)); font-weight: 600; } #hwyHead .hwyttl .unk { font-size: calc(13px * var(--text-scale)); font-weight: 400; }
 #hwyHead .hwystats b { font-variant-numeric: tabular-nums; }
 #hwyHead .hwystate { margin: 2px 0; } #hwyHead .hwystate b.copy { color: var(--accent); }
@@ -921,6 +921,9 @@ td.name .nearaim { display: inline-block; width: 2.1em; } td.name .nearaim .hwya
 #hwyForm button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
   padding: 4px 12px; cursor: pointer; font: inherit; }
 #hwyForm button:disabled { opacity: .5; cursor: default; }
+#hwyCancel { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 12px;
+  font: inherit; font-size: calc(13px * var(--text-scale)); cursor: pointer; }
+#hwyCancel:hover { border-color: var(--accent); }
 #hwyForm button.go { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 #hwyForm button.mini { padding: 0 6px; font-size: calc(11px * var(--text-scale)); color: var(--info); }
 #hwyStatus { color: var(--muted); } #hwyStatus.err { color: var(--bad); } #hwyStatus.ok { color: var(--good); }
@@ -1482,11 +1485,12 @@ body.app #sBodyPanel { top: 0; max-height: calc(100vh - var(--head-h, 130px) - 4
 body.app #bmTools { margin-top: 0; }
 /* the Highway: the header, the jump list (its pane) and the plot form on the left, the map filling the right */
 body.app #hwyPanes { flex: 1 1 0; min-height: 0; display: grid; gap: 0 16px;
-  grid-template-columns: minmax(380px, min(44%, 860px)) minmax(0, 1fr); grid-template-rows: auto minmax(120px, 1fr) auto auto; }
+  grid-template-columns: minmax(380px, min(44%, 860px)) minmax(0, 1fr); grid-template-rows: auto minmax(120px, 1fr) auto auto auto; }
 body.app #hwyHead { grid-column: 1; grid-row: 1; }
 body.app #hwyPane { grid-column: 1; grid-row: 2; }
-body.app #hwyPlot { grid-column: 1; grid-row: 3; margin-top: 8px; max-height: 45vh; overflow: auto; }
-body.app #hwyAuto { grid-column: 1; grid-row: 4; margin-top: 8px; max-height: 35vh; overflow: auto; }
+body.app #hwyCancelBar { grid-column: 1; grid-row: 3; margin-top: 6px; }
+body.app #hwyPlot { grid-column: 1; grid-row: 4; margin-top: 8px; max-height: 45vh; overflow: auto; }
+body.app #hwyAuto { grid-column: 1; grid-row: 5; margin-top: 8px; max-height: 35vh; overflow: auto; }
 body.app #hwyMapBox { grid-column: 2; grid-row: 1 / -1; min-height: 0; display: flex; flex-direction: column; }
 body.app #hwyMapWrap { flex: 1 1 0; min-height: 0; height: auto; }
 body.app #hwyPanes.noroute { grid-template-rows: auto auto auto minmax(0, 1fr); }

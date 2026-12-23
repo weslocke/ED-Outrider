@@ -1903,7 +1903,7 @@ const releasePayloads = async () => {
     w.eval(`H.data = Object.assign({}, H.data, {route: {id: "h1", plotter: "neutron", from: "Hw A", to: "Hw Z", count: 2, created_ts: "2026-10-06T09:00:00Z",
       points: [[0, 0], [100, 100]], summary: {jumps_total: 1}, done: [], ahead: [{i: 1, system: "Hw Z", x: 100, z: 100}], options: {}}}); renderHwy()`);
     const kinds = () => [...d.querySelectorAll("[name=hwyKind]")].map(e => e.value + (e.checked ? "*" : "")).join();
-    got.both = [kinds(), !d.getElementById("richPane").hidden];
+    got.both = [kinds(), !d.getElementById("richPane").hidden, !d.getElementById("hwyCancelBar").hidden];
     const hw = d.querySelector('[name=hwyKind][value="hwy"]'); hw.checked = true; hw.dispatchEvent(new w.Event("change", {bubbles: true}));
     got.picked = [kinds(), !d.getElementById("hwyPane").hidden, d.getElementById("richPane").hidden, w.localStorage.getItem("hwyShow")];
     const rc = d.querySelector('[name=hwyKind][value="rich"]'); rc.checked = true; rc.dispatchEvent(new w.Event("change", {bubbles: true}));
@@ -1929,7 +1929,7 @@ const releasePayloads = async () => {
       aims: "survey:0,survey:2", aimLook: "[destination]|target Rich A,[destination]|target Rich C", formFolded: true, form: ["true,true", "false,false", "false", "false", "optional: where to end"],
       plotBody: {to: "Far Away", range: 61.5, radius: 25, max_results: 25, max_distance: 50000, min_value: 100000,
                  use_mapping_value: true, avoid_thargoids: true, loop: false, kind: "riches"},
-      both: ["hwy,rich*", true], picked: ["hwy*,rich", true, true, '"hwy"'], clearFirst: [0, "Click again to clear"],
+      both: ["hwy,rich*", true, true], picked: ["hwy*,rich", true, true, '"hwy"'], clearFirst: [0, "Click again to clear"],
       cleared: "api/riches/clear POST,api/riches GET", nav: true};
     const bad = Object.keys(want).filter(k => JSON.stringify(got[k]) !== JSON.stringify(want[k]));
     if (!(/To Rich C/.test(got.head) && /you are at system 2 of 3/.test(got.head) && /Next: Rich C/.test(got.head))) bad.push("head");
@@ -4990,7 +4990,7 @@ const releasePayloads = async () => {
     d.getElementById("hwyClear").click(); await sleep(50);
     got.clearFirst = [calls.length, d.getElementById("hwyClear").textContent];
     d.getElementById("hwyClear").click(); await sleep(400);
-    got.cleared = [calls.map(c => c[0] + " " + c[1]).join(), d.querySelector("#hwyRows").textContent.trim(), d.getElementById("hwyPlot").open];
+    got.cleared = [calls.map(c => c[0] + " " + c[1]).join(), d.querySelector("#hwyRows").textContent.trim(), d.getElementById("hwyPlot").open, d.getElementById("hwyCancelBar").hidden];
     // the map's pure projection: fit with padding, north (+Z) up, zoom about a point, the scale bar's lengths
     got.proj = JSON.parse(w.eval(`(() => { const v = hwyFit([[0, 0], [100, 50], [null, 3]], 220, 120, 10);
       const one = hwyFit([[5, 5]], 100, 100), none = hwyFit([], 100, 100);
@@ -5023,7 +5023,7 @@ const releasePayloads = async () => {
       exactFields: [true, false], failed: "Could not plot the route: Spansh found no route between those systems.",
       suggest: "Colonia|Col 285 Sector AA-A c1", suggestFrom: ["hwyFromNames", "Sol|Solati", "Colonia|Col 285 Sector AA-A c1"],
       clearFirst: [0, "Click again to clear"],
-      cleared: ["api/highway/clear POST,api/highway GET", "No route yet.", true],
+      cleared: ["api/highway/clear POST,api/highway GET", "No route yet.", true, true],
       lineNext: "🛣 [waypoint]Next: Hwy Stop 38 [destination]target · 4.2 ly · 38 of 399 · refuel in 3 jumps", lineOnMap: "🛣 [waypoint]Next: Hwy Stop 38 [destination]target · 4.2 ly · 38 of 399 · refuel in 3 jumps",
       lineOff: "🛣 Off Route: Detour · nearest Hwy Stop 39 12.0 ly [destination]target", lineDone: "🛣 Highway complete", opened: "hwy", lineGone: "",
       copied: ["Hwy Stop 38"], exactRefuel: [true, true, false], neutronRefuel: [false, false, true],
@@ -6940,11 +6940,20 @@ const releasePayloads = async () => {
     const btn = d.getElementById("hwyClear");
     btn.click(); await sleep(50); btn.click(); await sleep(300);
     const got = {posted: posted.slice()};
+    // Cancel plot under the list: always the route shown, two clicks, and a click on the other button only asks again
+    w.eval(`H.data = {route: {created_ts: "2026-01-01T00:00:00Z", rows: []}, plotting: {state: "idle"}};
+            R.data = {route: null, plotting: {state: "running", kind: "trade"}};`);
+    posted.length = 0; const can = d.getElementById("hwyCancel");
+    btn.click(); can.click(); await sleep(50);
+    got.asks = [posted.length, btn.textContent, can.textContent];
+    can.click(); await sleep(300);
+    got.cancel = [posted.join(), can.textContent];
     w.fetch = real;
     w.eval(`[H.data, R.data] = JSON.parse(${JSON.stringify(saved)});`);
-    const ok = JSON.stringify(got) === JSON.stringify({posted: ["riches/clear"]}) && errors.length === before;
+    const ok = JSON.stringify(got) === JSON.stringify({posted: ["riches/clear"],
+      asks: [0, "Clear route", "Click again to cancel"], cancel: ["highway/clear", "Cancel plot"]}) && errors.length === before;
     allOk = allOk && ok;
-    console.log(ok ? "OK" : "FAIL", "| plot route: clear during a survey plot |", ok ? "the running plot is stopped, the Highway kept" : JSON.stringify(got), errors.slice(before));
+    console.log(ok ? "OK" : "FAIL", "| plot route: clear during a survey plot |", ok ? "the running plot is stopped, the Highway kept; Cancel plot takes the route shown" : JSON.stringify(got), errors.slice(before));
   }
   // notable stellar phenomena (the author's three rings, 2026-10-11): counted in words, Nearby's 🌀 with the count, a line
   // in Now, and the alert said with delight from its own lines

@@ -7,8 +7,8 @@ in the tab, under the tiles and on Now, its name on the clipboard and a 🎯 to 
 survey routes, sweeps, trade routes and carrier trips. Following a route needs no network.
 
 Two routes are kept: one Highway route (Exact or Neutron) and one survey route (any of the others but Carrier). Each
-stays until you plot another of its kind, press **Clear route**, or jump out of the system where it finished. A
-carrier trip is kept apart from both.
+stays until you plot another of its kind, press **Cancel plot** under its list (or **Clear route** in the form; both
+ask for a second click), or jump out of the system where it finished. A carrier trip is kept apart from both.
 
 <p align="center">
   <img src="../images/highway.png" alt="The Plot Route tab: the jump list, and the route on a map of the galaxy's regions" width="900">
