@@ -3717,6 +3717,7 @@ class JournalsRegistry(unittest.TestCase):
         "next_stop": "live-only: the player's chosen next stop (stamp_next_stop keeps it through the re-read)",
         "plan_first": "live-only: the first stop picked where you are (S30); an arrival elsewhere after it clears it, "
                       "the re-read's older ones do not (stamp_next_stop)",
+        "docked_ship": "with docked: where your ship stands while a shuttle has taken you away from it",
         "docked": "kept so the docked state is not blank while the re-read runs: older Docked/Undocked lines leave it "
                   "(fresh()), but an older Docked at your carrier still sets the carrier's services",
         "last_event_ts": "only ever raised (written when a line is newer), so replayed older lines leave it right",

@@ -3,10 +3,14 @@ import argparse
 import asyncio
 import contextlib
 import io
+import json
 import os
+import shutil
 import socket
 import sqlite3
 import sys
+import tempfile
+import time
 import types
 import unittest
 import unittest.mock
@@ -14,7 +18,11 @@ import unittest.mock
 from support import ed_outrider  # also puts the repository root on sys.path
 
 import outrider.auth  # noqa: E402
+import outrider.cargo  # noqa: E402
+import outrider.log  # noqa: E402
+import outrider.materials  # noqa: E402
 import outrider.serverlog  # noqa: E402
+from test_cargo import trade_answer  # noqa: E402
 from test_settings import TempConfig  # noqa: E402
 
 
@@ -37,7 +45,7 @@ class Config(TempConfig):
                 self.assertEqual((status, "folder the page serves" in out["error"]), (400, True), (key, v))
         self.assertEqual(self.read(), before)
         self.assertEqual(self.state.config_save({"server": {"backup_dir": os.path.join(self.tmp, "static")}})[1], 200)
-        # the same folder by a spelling the text does not show (Windows' \\\\?\\, a disk that ignores case)
+        # the same folder by a spelling the text does not show (a long-path name on Windows, a disk that ignores case)
         other = os.path.join(self.tmp, "Static")
         os.makedirs(os.path.join(other, "x"))
         real = os.path.samefile
@@ -174,6 +182,223 @@ class Startup(unittest.TestCase):
         self.assertFalse(ed_outrider.to_systemd_journal(f, {}))
         self.assertFalse(ed_outrider.to_systemd_journal(None, {"JOURNAL_STREAM": "1:1"}))
         self.assertFalse(ed_outrider.to_systemd_journal(io.StringIO(), {"JOURNAL_STREAM": "1:1"}))
+
+
+def ev(ts, name, **kw):
+    return dict({"timestamp": ts, "event": name}, **kw)
+
+
+class Reading(unittest.TestCase):
+    """Batch 2: reading the journals."""
+
+    def setUp(self):
+        self.db = ed_outrider.open_db(":memory:")
+        self.addCleanup(self.db.close)
+        self.j = ed_outrider.Journals(self.db)
+        self.state = ed_outrider.State(self.db, self.j, types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+
+    def go(self, *events):
+        for e in events:
+            self.j.handle(e)
+
+    def write(self, name, *events):
+        with open(os.path.join(self.dir, name), "w", encoding="utf-8", newline="") as f:
+            f.writelines(json.dumps(e, separators=(",", ":"), ensure_ascii=False) + "\r\n" for e in events)
+
+    def test_was_footfalled_from_the_first_scan_that_says(self):
+        """#27: a body scanned before the game wrote WasFootfalled stayed unknown for ever: no x5."""
+        def scan(ts, **kw):
+            return ev(ts, "Scan", ScanType="Detailed", StarSystem="S", SystemAddress=9, BodyID=4, BodyName="S 4", Landable=True,
+                      PlanetClass="Icy body", DistanceFromArrivalLS=900.0, WasDiscovered=False, WasMapped=False, **kw)
+        row = lambda: tuple(self.db.execute("SELECT was_footfalled, bio_x5, first_ts FROM own_firsts WHERE system=9 AND body_id=4").fetchone())
+        self.go(scan("2023-01-01T00:00:00Z"))
+        self.assertEqual(row(), (None, None, "2023-01-01T00:00:00Z"))
+        self.go(scan("2024-01-01T00:00:00Z", WasFootfalled=True))    # it may be you who walked there: still not known
+        self.assertEqual(row()[:2], (None, None))
+        self.go(scan("2026-01-01T00:00:00Z", WasFootfalled=False))
+        self.assertEqual(row(), (0, 1, "2023-01-01T00:00:00Z"))
+        self.go(scan("2026-02-01T00:00:00Z", WasFootfalled=True))    # after your own landing
+        self.assertEqual(row()[:2], (0, 1))
+        self.go(scan("2022-01-01T00:00:00Z"))                        # an older line without the field takes nothing away
+        self.assertEqual(row(), (0, 1, "2022-01-01T00:00:00Z"))
+        self.db.execute("DELETE FROM own_firsts")
+        self.go(scan("2025-01-01T00:00:00Z", WasFootfalled=True))
+        self.assertEqual(row()[:2], (1, 0))
+        self.go(scan("2023-01-01T00:00:00Z"))                        # your first scan, read late: that True may be you
+        self.assertEqual(row()[:2], (None, None))
+
+    def test_a_plain_flight_suit_is_no_ship(self):
+        """#14: a login on foot in a flight suit was a ship named Flight Suit."""
+        for k in ("FlightSuit", "flightsuit", "ExplorationSuit_Class1", "UtilitySuit_Class5"):
+            self.assertTrue(ed_outrider.not_a_ship(k), k)
+        self.assertFalse(ed_outrider.not_a_ship("explorer_nx"))
+
+    def test_an_older_mining_stint_is_kept(self):
+        """#22: with a stint open, a legacy folder's stints were thrown away."""
+        def drop(ts, ring):
+            return ev(ts, "SupercruiseExit", StarSystem="S", SystemAddress=9, Body=ring, BodyID=5, BodyType="PlanetaryRing")
+        refined = lambda ts: ev(ts, "MiningRefined", Type="$platinum_name;", Type_Localised="Platinum")
+        self.go(drop("2026-01-01T00:00:00Z", "S 1 A Ring"), refined("2026-01-01T00:05:00Z"))
+        self.go(drop("2025-01-01T00:00:00Z", "S 2 A Ring"), refined("2025-01-01T00:05:00Z"), refined("2025-01-01T00:06:00Z"),
+                ev("2025-01-01T00:10:00Z", "SupercruiseEntry", StarSystem="S", SystemAddress=9))
+        self.go(drop("2025-02-01T00:00:00Z", "S 3 A Ring"), refined("2025-02-01T00:05:00Z"))   # the folder ends in the ring
+        self.go(drop("2025-03-01T00:00:00Z", "S 4 A Ring"))                                      # nothing mined
+        self.j.close_old_stints()                                                                 # what scan_dir ends with
+        self.go(refined("2026-01-01T00:07:00Z"))                                                  # yours goes on
+        out = {h["ring"]: (h["tons"], h["open"]) for h in self.state.mining_hotspots()["hotspots"]}
+        self.assertEqual(out, {"1 A Ring": (2, True), "2 A Ring": (2, False), "3 A Ring": (1, False)})
+        self.assertEqual([tuple(r) for r in self.db.execute("SELECT open, count(*) FROM mining_stints GROUP BY open")], [(0, 2), (1, 1)])
+        self.write("Journal.2024-01-01T100000.01.log", drop("2024-01-01T10:00:00Z", "S 5 A Ring"), refined("2024-01-01T10:05:00Z"))
+        self.j.scan_dir(self.dir)
+        self.assertEqual(tuple(self.db.execute("SELECT open, end_ts FROM mining_stints ORDER BY start_ts").fetchone()), (0, "2024-01-01T10:05:00Z"))
+
+    def test_one_system_sold_is_the_last_sale(self):
+        """#17: SellExplorationData (one system sold on its own) was not the last sale."""
+        self.go(ev("2026-01-01T00:00:00Z", "SellExplorationData", Systems=["A"], Discovered=[], BaseValue=900, Bonus=100, TotalEarnings=1000))
+        self.assertEqual({k: self.j.last_sale[k] for k in ("ts", "carto", "systems")},
+                         {"ts": "2026-01-01T00:00:00Z", "carto": 1000, "systems": 1})
+
+    def test_the_green_lights_count_starports_only(self):
+        """#20: a carrier's grant or a chat test used up the first "with the green lights"."""
+        now = lambda k: ed_outrider.iso_ts(time.time() + k)
+        self.go(ev(now(-9), "DockingGranted", LandingPad=7, StationName="G0X-85Z", StationType="FleetCarrier"),
+                ev(now(-8), "SendText", To="local", Message="!sppad 34", Sent=True),
+                ev(now(-7), "DockingGranted", LandingPad=34, StationName="Jameson Memorial", StationType="Orbis"))
+        self.state.docking_release(time.time() + 60)
+        said = [m["say_where"] for m in self.j.moments if m["kind"] == "docking" and m["what"] == "granted"]
+        self.assertTrue(said[-1].startswith("With the green"), said)
+
+    def test_a_shuttle_out_and_back_keeps_the_dock(self):
+        """#24: back by Apex at the station your ship stands at, Outrider said you were not docked."""
+        dock = lambda ts, m, **kw: ev(ts, "Docked", StationName=f"St {m}", StationType="Orbis", MarketID=m, StarSystem="S",
+                                      SystemAddress=9, StationServices=["exploration"], **kw)
+        leave = lambda ts, m, **kw: ev(ts, "Undocked", StationName=f"St {m}", MarketID=m, **kw)
+        self.go(dock("2026-01-01T00:00:00Z", 1))
+        first = dict(self.j.docked)
+        self.go(leave("2026-01-01T00:10:00Z", 1, Taxi=True))
+        self.assertIsNone(self.j.docked)
+        self.go(dock("2026-01-01T00:20:00Z", 2, Taxi=True))
+        self.assertIsNone(self.j.docked)
+        self.assertEqual(ed_outrider.Journals(self.db).docked_ship, first)   # through a restart
+        self.go(dock("2020-01-01T00:00:00Z", 9))                              # an old folder read meanwhile
+        self.go(leave("2026-01-01T00:30:00Z", 2, Taxi=True), dock("2026-01-01T00:40:00Z", 1, Taxi=True))
+        self.assertEqual((self.j.docked, self.j.cargo_dock), (first, 1))
+        self.go(leave("2026-01-01T01:00:00Z", 1))                             # your own ship leaves: it stands there no more
+        self.assertEqual((self.j.docked, self.j.docked_ship), (None, None))
+        self.go(dock("2026-01-01T01:10:00Z", 1, Taxi=True))
+        self.assertIsNone(self.j.docked)
+
+    def test_the_srv_left_on_foot_is_still_yours(self):
+        """#31: out of the SRV on foot, into the ship and back: the SRV's kind was forgotten."""
+        now = time.time()
+        at = lambda k: ed_outrider.iso_ts(now + k)
+        self.go(ev(at(-600), "LaunchSRV", SRVType="mev_rhino", SRVType_Localised="SRV Rhino", ID=54, PlayerControlled=True))
+        self.j.status_json = {"live": True, "flags": ed_outrider.FLAG_IN_MAIN_SHIP, "flags2": 0, "ts": at(-300)}
+        self.state.watch_surface(now)
+        self.assertIsNone(self.j.vehicle)
+        self.go(ev(at(-200), "Embark", SRV=False, Taxi=False, Multicrew=False, ID=1))
+        self.assertIsNone(self.j.vehicle)
+        self.go(ev(at(-100), "Embark", SRV=True, Taxi=False, Multicrew=False, ID=54))
+        self.assertEqual(self.j.vehicle["srv_type"], "mev_rhino")
+        self.assertIsNone(self.j.vehicle_parked)
+        self.go(ev(at(-50), "DockSRV", SRVType="mev_rhino", ID=54), ev(at(-40), "Embark", SRV=True, ID=54))
+        self.assertIsNone(self.j.vehicle)
+
+    def loadout(self, ts, r0, on=True, fsd="int_hyperdrive_overcharge_size5_class5", unladen=400.0):
+        return ev(ts, "Loadout", Ship="mandalay", ShipID=32, UnladenMass=unladen, MaxJumpRange=r0, FuelCapacity={"Main": 32.0, "Reserve": 0.5},
+                  Modules=[{"Slot": "FrameShiftDrive", "Item": fsd}, {"Slot": "Slot03_Size5", "Item": "int_guardianfsdbooster_size5", "On": on}])
+
+    def test_an_outfitting_loadout_without_its_booster(self):
+        """#177: the live jump range was the booster's 10.5 ly short after a visit to outfitting."""
+        opt, max_fuel, mult = ed_outrider.outrider.fsd.FSD_DATA["int_hyperdrive_overcharge_size5_class5"][:3]
+        power = ed_outrider.outrider.fsd.fsd_power({"fsd": "int_hyperdrive_overcharge_size5_class5", "fsd_size": 5})
+        bare = round(opt / (400 + max_fuel) * (max_fuel / mult) ** (1 / power), 3)
+        for n, (r0, on, want, ly) in enumerate(((bare, True, bare + 10.5, 10.5), (bare + 10.5, True, bare + 10.5, 10.5), (bare, False, bare, 0))):
+            self.go(self.loadout(f"2026-01-0{n + 1}T00:00:00Z", r0, on))
+            self.assertAlmostEqual(self.j.jump_range["ly"], want, 2)
+            self.assertAlmostEqual(self.j.ship["max_range"], want, 2)
+            self.assertEqual(self.j.ship["booster_ly"], ly)
+        self.go(self.loadout("2026-01-05T00:00:00Z", 60.0, on=False, fsd="int_hyperdrive_new_size5_class5"))
+        self.assertEqual((self.j.ship["max_range"], self.j.ship["booster_ly"]), (60.0, 0))   # a drive no table knows
+
+    def test_a_shuttles_fuel_is_not_yours(self):
+        """#25: Status.json's fuel in a shuttle or another commander's ship was taken for your ship's."""
+        st = {"timestamp": "2026-01-01T00:00:00Z", "Flags": 1 << 24, "Flags2": 0, "Fuel": {"FuelMain": 30.0, "FuelReservoir": 0.6}, "Cargo": 12}
+        mine = self.j.status_reading(st, None)
+        for flags2, away in ((2, "shuttle"), (4, "another commander's ship")):
+            r = self.j.status_reading(dict(st, Flags2=flags2, Fuel={"FuelMain": 2.0, "FuelReservoir": 0.1}, Cargo=0), mine)
+            self.assertEqual((r["away"], r["fuel_main"], r["cargo"]), (away, 30.0, 12))
+
+    def test_trades_of_an_earlier_visit_do_not_count(self):
+        """#6: a re-read counted an earlier visit's trades towards the route plotted later, or a later stop's."""
+        rows = outrider.cargo.trade_rows(trade_answer()["result"])[:2]
+        rows += [dict(r) for r in rows]                              # a loop: the third stop is the first station again
+        ts = lambda k: ed_outrider.iso_ts(time.time() + k)
+        jump = lambda k, r: ev(ts(k), "FSDJump", StarSystem=r["system"], SystemAddress=r["id64"], StarPos=[0, 0, 0])
+        def buy(k, r, n, line):
+            self.j.line_source = f"Journal.x.log:{line}"
+            self.go(ev(ts(k), "MarketBuy", MarketID=r["market_id"], Type="biowaste", Type_Localised="Biowaste", Count=n, BuyPrice=1))
+        self.go(jump(-100, rows[0]))
+        self.state.riches_store(rows, {"options": {}, "kind": "trade"})
+        meta = lambda: ed_outrider.meta_get(self.db, "riches")
+        buy(-90, rows[0], 400, 1)
+        self.assertEqual(list(meta()["trade"]), ["0"])
+        self.go(jump(-80, rows[1]), jump(-70, rows[2]))
+        self.assertEqual(meta()["at"], 2)
+        buy(-90, rows[0], 400, 1)                                     # the journals read again
+        buy(-90, rows[0], 30, 0)
+        self.assertEqual(list(meta()["trade"]), ["0"])
+        buy(-60, rows[2], 30, 9)
+        buy(-60, rows[2], 30, 9)
+        self.assertEqual(list(meta()["trade"]), ["0", "2"])
+        self.assertEqual(self.state.riches_view()["route"]["systems"][2]["buy"][0]["traded"], 30)
+
+    def test_another_commanders_dock_goes_with_the_filter(self):
+        """#16: after the filter changed, the commander followed was docked where the other one had been."""
+        self.go(ev("2026-01-02T00:00:00Z", "Docked", StationName="Theirs", StationType="Orbis", MarketID=1, StarSystem="S", SystemAddress=9))
+        ed_outrider.reset_journal_data(self.db)
+        self.assertIsNotNone(ed_outrider.Journals(self.db).docked)      # the same commander's re-read keeps it
+        ed_outrider.forget_last_played(self.db)
+        j = ed_outrider.Journals(self.db)
+        self.assertEqual((j.docked, j.last_play_ts), (None, None))
+        with open(ed_outrider.__file__, encoding="utf-8") as f:
+            self.assertRegex(f.read(), r"if filter_changed:\n +forget_last_played\(db\)")
+
+    def test_a_game_just_started_is_still_the_other_commanders(self):
+        """#18: with only a Fileheader written, the other commander's NavRoute and Cargo were taken as yours."""
+        self.write("Journal.2026-10-01T100000.01.log", ev("2026-10-01T10:00:00Z", "Fileheader", part=1), ev("2026-10-01T10:00:01Z", "Commander", FID="F1", Name="Alpha"))
+        self.write("Journal.2026-10-02T100000.01.log", ev("2026-10-02T10:00:00Z", "Fileheader", part=1), ev("2026-10-02T10:00:01Z", "Commander", FID="F2", Name="Beta"))
+        self.write("Journal.2026-10-03T100000.01.log", ev("2026-10-03T10:00:00Z", "Fileheader", part=1))
+        self.j.commander_filter = "Alpha"
+        self.j.scan_dir(self.dir, upload="catchup")
+        self.assertEqual(self.j.other_playing, "Beta")
+        self.write("Journal.2026-10-03T100000.01.log", ev("2026-10-03T10:00:00Z", "Fileheader", part=1), ev("2026-10-03T10:00:01Z", "Commander", FID="F1", Name="Alpha"))
+        self.j.scan_dir(self.dir, upload="catchup")
+        self.assertIsNone(self.j.other_playing)
+
+    def test_the_log(self):
+        """#186, #188, #185: a recalled ship's landing with no place, a codex entry at a stellar phenomenon, a search in capitals."""
+        self.assertEqual(outrider.log.LOG_FORMAT["Touchdown"](ev("t", "Touchdown", Body="S 1", StarSystem="S", PlayerControlled=False)), "Touched down on 1")
+        self.assertIn("1.0000, 2.0000", outrider.log.LOG_FORMAT["Touchdown"](ev("t", "Touchdown", Body="S 1", StarSystem="S", Latitude=1.0, Longitude=2.0)))
+        self.write("Journal.2026-10-01T100000.01.log",
+                   ev("2026-10-01T10:00:00Z", "CodexEntry", Name="$Codex_Ent_L_Cry_Name;", Name_Localised="Crystals", System="S", SystemAddress=9,
+                      NearestDestination="$Fixed_Event_Life_Cloud;", Category="$Codex_Category_Biology;"),
+                   ev("2026-10-01T10:01:00Z", "ReceiveText", From="\u00c9ric", Message="ALL\u00d4", Channel="local"))
+        read = lambda **kw: outrider.log.read_log([self.dir], days=3650, now=ed_outrider.ts_seconds("2026-10-04T00:00:00Z"), **kw)["rows"]
+        [codex] = [r for r in read() if r["event"] == "CodexEntry"]
+        self.assertNotEqual(codex["cat"], "phenomena")
+        self.assertIn("Crystals", codex["summary"])
+        self.assertEqual(len(read(q="all\u00f4", noise=True)), 1)
+
+    def test_an_old_engineer_craft(self):
+        """#183: the oldest journals write Ingredients as an object, and the line was thrown away."""
+        state = outrider.materials.new_state()
+        outrider.materials.apply(state, ev("2017-01-01T00:00:00Z", "Materials", Raw=[{"Name": "iron", "Count": 9}, {"Name": "nickel", "Count": 9}]))
+        outrider.materials.apply(state, ev("2017-01-02T00:00:00Z", "EngineerCraft", Ingredients={"iron": 2, "painite": 1}))
+        outrider.materials.apply(state, ev("2017-01-03T00:00:00Z", "EngineerCraft", Ingredients=[{"Name": "nickel", "Count": 3}]))
+        self.assertEqual((state["counts"]["iron"], state["counts"]["nickel"], "painite" in state["counts"]), (7, 6, False))
 
 
 if __name__ == "__main__":

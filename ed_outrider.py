@@ -238,7 +238,7 @@ import outrider.tls        # the one TLS context of every outgoing HTTPS connect
 import outrider.target_help   # the auto-target steps' cheatsheet page (GET /help/autotarget)
 from outrider.core import iso_ts, region_spoken, ts_seconds   # journal timestamps; a region in a sentence
 from outrider.fsd import (   # the frame shift drive's maths: range, fuel per jump, the fuel model, fleet figures
-    FSD_RANGE_MODS, GUARDIAN_BOOST, conservative_optimal_mass, conservative_range, fleet_figures, fleet_range, fsd_range,
+    FSD_RANGE_MODS, conservative_optimal_mass, conservative_range, fleet_figures, fleet_range, fsd_range,
     FUEL_RUN_MAX_HOPS, fsd_supercharge, fuel_model, fuel_run, fuel_window, hop_fuel, jumps_left, max_fuel_for_jump,
 )
 from outrider.highway import (   # the Neutron Highway's route helpers and the desktop clipboard
@@ -1322,7 +1322,7 @@ def served_folder(path):
         a, b = os.path.normcase(real), os.path.normcase(root)
         if a == b or a.startswith(b.rstrip(os.sep) + os.sep):
             return True
-        # the same folder by another spelling (Windows' \\\\?\\ or a share's name, a disk that ignores case): the file itself
+        # the same folder by another spelling (a long-path or a share's name on Windows, a disk that ignores case): the file itself
         up = real
         while True:
             try:
@@ -2033,7 +2033,10 @@ def line_wanted(line, name=...):
 #     never paid off), and a combat bond counted for massacre missions (I: conflict-zone and Thargoid ones)
 # 77: each login's rank percentage since the last promotion (meta commander's rank_track), for the CMDR tab's credits to
 #     the next Exploration and Exobiology rank measured from your own sales
-PARSER_VERSION = 77
+# 78: a body first scanned before the game wrote WasFootfalled takes it from the first Scan that says nobody walked there
+#     (own_firsts); a login on foot in the plain flight suit names no ship "Flight Suit" (play_activity); a mining stint
+#     still open no longer hides the older ones read after it (review 2026-12-23)
+PARSER_VERSION = 78
 # 54: ore you mined keeps counting as mined through your carrier (meta mined_carrier: moved there and back, then sold;
 #     the author, 2026-10-14: about half of his mining income went through it)
 # 53: a Vista Genomics sale keeps what each species paid and its name (bio_sales.bio_data: the Earnings' species, exact);
@@ -2059,6 +2062,8 @@ PARSER_VERSION = 77
 # Why each version reads the journals again, in the player's words: said at the start that re-reads (reread_message).
 # Every bump adds its line here too (a test checks PARSER_VERSION has one).
 PARSER_CHANGES = {
+    78: "a body first scanned before the journals told whether anyone had walked there gets its first footfall bonus once a "
+        "later scan says nobody has, and mining runs in an old folder's journals are kept",
     74: "kills on foot (a ground combat zone) show as On foot in CMDR → Sessions, not as the ship you left",
     75: "kills in a ground combat zone reached by a Frontline dropship show as On foot too (the dropship writes no Disembark)",
     76: "after a death on foot your ship's kills are your ship's again in CMDR → Sessions, Thargoid combat bonds are named "
@@ -2531,7 +2536,7 @@ DELETE FROM own_systems; DELETE FROM own_bodies; DELETE FROM own_signals; DELETE
 DELETE FROM own_firsts; DELETE FROM own_mapped; DELETE FROM own_footfall; DELETE FROM sales; DELETE FROM deaths;
 DELETE FROM own_genera; DELETE FROM own_organic; DELETE FROM codex; DELETE FROM bio_sales;
 DELETE FROM own_barycentres; DELETE FROM phenomena; DELETE FROM phenomena_sites; DELETE FROM poi; DELETE FROM sale_events; DELETE FROM logins;
-DELETE FROM own_mined; DELETE FROM meta WHERE key IN ('srv_state', 'vehicle', 'ship_marker', 'body_here', 'body_last', 'body_trail', 'on_foot');
+DELETE FROM own_mined; DELETE FROM meta WHERE key IN ('srv_state', 'vehicle', 'vehicle_parked', 'ship_marker', 'body_here', 'body_last', 'body_trail', 'on_foot');
 DELETE FROM fleet_loadouts; DELETE FROM cargo_events; DELETE FROM system_population; DELETE FROM stations;
 DELETE FROM meta WHERE key IN ('ship_cargo', 'cargo_dock');
 DELETE FROM mining_sales; DELETE FROM meta WHERE key IN ('mined_stock', 'mined_carrier', 'mined_died', 'sale_dock');
@@ -2715,11 +2720,18 @@ def first_start_text(paths, visited, voice):
 ON_FOOT = "On foot"   # the Sessions' "ship" of a kill or death made on foot (#23: a ground combat zone)
 
 
+def forget_last_played(db):
+    """What a re-read of the same commander's journals keeps (the dock you are at, the newest lines' times) belongs to
+    whoever played last: gone when the commander filter changes, or the filter's commander was docked where another one is."""
+    db.execute("DELETE FROM meta WHERE key IN ('docked', 'docked_ship', 'last_event_ts', 'last_play_ts')")
+    db.commit()
+
+
 def not_a_ship(kind):
-    """True for a journal 'Ship' value that is not a ship of yours: a suit (ExplorationSuit_Class1), an SRV
+    """True for a journal 'Ship' value that is not a ship of yours: a suit (ExplorationSuit_Class1, the plain FlightSuit), an SRV
     (TestBuggy, Combat_Multicrew_SRV_01), the Nomad (Lander01) or an Apex/Frontline shuttle (adder_taxi)."""
     k = (kind or "").lower()
-    return "suit_class" in k or k.endswith("_taxi") or k == "testbuggy" or "_srv_" in k or k.startswith("lander")
+    return "suit_class" in k or k.startswith(tuple(SUIT_WORDS)) or k.endswith("_taxi") or k == "testbuggy" or "_srv_" in k or k.startswith("lander")
 
 
 def stamp_next_stop(db):
@@ -3546,6 +3558,7 @@ class Journals:
         # loading while start is the newer (see loading())
         ("game_load", "game_load", dict),
         ("docked", "docked", None),               # {station, type, services, market_id, ts} while docked
+        ("docked_ship", "docked_ship", None),     # the same, kept while a shuttle has taken you away from it
         ("jump_range", "jump_range", None),
         ("commander", "commander", None),         # {name, fid, credits (at the last LoadGame), login_ts, earned (exploration sales since)}
         ("materials", "materials", outrider.materials.new_state),
@@ -3561,6 +3574,7 @@ class Journals:
         # launch the journals never showed), the body you are at ({system, body_id, name, ts}), and your ship's
         # landing spot ({system, body_id, lat, lon, ts}): the surface map and the co-pilot's rig marking
         ("vehicle", "vehicle", None),
+        ("vehicle_parked", "vehicle_parked", None),   # the SRV left on the ground when you boarded the ship on foot (watch_surface)
         ("on_foot", "on_foot", None),             # {ts}: out of the ship, SRV and taxi since (track_foot; #23: on-foot kills)
         ("body_here", "body_here", None),
         # the body you were last at in a system ({system, body_id, name, ts}: ApproachBody, Touchdown, a SupercruiseExit
@@ -4073,9 +4087,13 @@ class Journals:
         rc = meta_get(self.db, "riches")
         if not rc or survey_kind(kind_of(rc)).work != "trade" or rc.get("at") is None or rc.get("done_ts"):
             return
-        since = rc.get("since_ts") or rc.get("created_ts") or ""
-        if ts < since:
+        # never a line from before you came to this stop, or before the last one counted: a journal re-read replays the
+        # trades of an earlier visit to the same station (review 2026-12-23 #6)
+        if ts < max(rc.get("since_ts") or rc.get("created_ts") or "", rc.get("arrival_ts") or "", rc.get("trade_ts") or ""):
             return
+        line = self.line_source or f"{ts}|{ev.get('event')}|{ev.get('Type')}|{ev.get('Count')}"
+        if any(line in (d.get("lines") or []) for d in (rc.get("trade") or {}).values()):
+            return   # each journal line counts once, at whichever stop
         rows = self.riches_route(rc)
         i = rc["at"]
         if i >= len(rows):
@@ -4104,11 +4122,9 @@ class Journals:
             return
         done = rc.setdefault("trade", {}).setdefault(str(i), {})
         # the tonnes, not just the name: one tonne of a hundred ticked the commodity off and could end the route
-        # (Codex F4). Each journal line counts once: a re-read meets the same lines again
-        line = self.line_source or f"{ts}|{ev.get('event')}|{ev.get('Type')}|{ev.get('Count')}"
-        if line in done.setdefault("lines", []):
-            return
-        done["lines"].append(line)
+        # (Codex F4)
+        done.setdefault("lines", []).append(line)
+        rc["trade_ts"] = ts
         for k in ("sold", "bought"):
             done[k] = outrider.cargo.trade_counts(rows[i], done, k)
         key = "sold" if sold else "bought"
@@ -4121,8 +4137,8 @@ class Journals:
         rc = meta_get(self.db, "riches")
         if not rc or survey_kind(kind_of(rc)).work != "trade" or rc.get("at") is None or rc.get("done_ts"):
             return
-        if ts < (rc.get("since_ts") or rc.get("created_ts") or ""):
-            return
+        if ts < max(rc.get("since_ts") or rc.get("created_ts") or "", rc.get("arrival_ts") or "", rc.get("trade_ts") or ""):
+            return   # as trade_progress
         rows = self.riches_route(rc)
         i = rc["at"]
         done = (rc.get("trade") or {}).get(str(i))
@@ -4418,8 +4434,13 @@ class Journals:
                 self._newest_live[d] = paths[-1]
             newest = max(self._newest_live.values(), key=outrider.uploads.name_key) if self._newest_live else None
             who = self.file_commander(newest) if self.commander_filter and newest else None
+            if who is None and self.commander_filter and newest:
+                # the game just started: only its Fileheader is written, and NavRoute.json, Cargo.json and Status.json
+                # are still the last session's, so whoever played that is "who plays" until this one says
+                earlier = sorted(glob(os.path.join(glob_escape(os.path.dirname(newest)), "Journal.*.log")), key=outrider.uploads.name_key)
+                who = next((w for w in map(self.file_commander, earlier[-2:-6:-1]) if w), None)
             self.other_playing = (who[1] or who[0]) if who and not commander_matches(self.commander_filter, who) else None
-        skip = set()
+        skip, any_read = set(), False
         if quick:
             now = self.clock()
             if now >= self.full_check_at.get(d, 0):
@@ -4458,8 +4479,14 @@ class Journals:
                 read = max(0, self.offsets.get(path, start) - start)
                 # a file whose new bytes are only a line still being written (or cut short for good: a crash) was not
                 # touched: counted, it made the unsold estimate run again every 15 s for its life (review S1-B2)
+                if read:
+                    any_read = True
                 if read or commit_each:
                     yield path, read
+        if any_read:
+            self.close_old_stints()
+            if commit_each:
+                self.db.commit()
 
     def start_offset(self, path):
         """Where reading `path` starts: its own offset, or where another folder's copy of the same file was read
@@ -4610,6 +4637,8 @@ class Journals:
             self.canopy_breached = False
         if name in ("Disembark", "DropshipDeploy", "Embark", "LoadGame", "Resurrect", "Location"):
             self.track_foot(name, ev, ts)
+        if name == "Embark":
+            self.track_vehicle(name, ev, ts)   # back into the SRV
         if name in SALE_DOCK_EVENTS:
             self.note_sale_dock(name, ev, ts)
         if name in STATION_EVENTS:
@@ -4664,7 +4693,11 @@ class Journals:
                 self.hull = {"pct": round(ev["HullHealth"] * 100), "ts": ts}
                 meta_set(self.db, "hull", self.hull)
             if ev.get("MaxJumpRange") and ts >= (self.jump_range or {}).get("ts", ""):
-                self.jump_range = {"ly": ev["MaxJumpRange"], "ts": ts}
+                # a Loadout written in outfitting can leave a fitted booster out of its MaxJumpRange: the one rule for
+                # that is fleet_figures' (review 2026-12-23 #177: the live range was the booster's 10 ly short)
+                fig = fleet_figures(ev)
+                max_range, booster_ly = fig["max_range"], fig["booster_ly"]
+                self.jump_range = {"ly": max_range, "ts": ts}
                 meta_set(self.db, "jump_range", self.jump_range)
                 cap = ev.get("FuelCapacity") or {}
                 mods = ev.get("Modules") or []
@@ -4681,11 +4714,7 @@ class Journals:
                 mod_mass = {m["Slot"]: x["Value"] for m in mods if m.get("Slot")
                             for x in (m.get("Engineering") or {}).get("Modifiers") or []
                             if x.get("Label") == "Mass" and isinstance(x.get("Value"), (int, float))}
-                # a Guardian FSD booster adds a flat number of light years to every jump, while it is powered (one
-                # switched off in the right-hand panel adds nothing: Codex F3, as fsd.py's fitting already had it)
-                booster = next((re.search(r"size(\d)", m.get("Item", "").lower()) for m in mods
-                                if "guardianfsdbooster" in m.get("Item", "").lower() and m.get("On") is not False), None)
-                fit_key = [fsd, ev.get("UnladenMass") or 0, ev["MaxJumpRange"], bool(booster)]
+                fit_key = [fsd, ev.get("UnladenMass") or 0, max_range, bool(booster_ly)]
                 if self.ship and self.ship.get("ship_id") not in (None, ev.get("ShipID")):
                     # a different ship burns differently; its jumps count from the swap (None would count every
                     # FSD jump ever made as 'since the last scoop')
@@ -4701,11 +4730,11 @@ class Journals:
                 self.ship = {"name": str(ev.get("ShipName") or "").strip() or ev.get("Ship"), "type": ev.get("Ship"),
                              "ship_id": ev.get("ShipID"), "ident": ev.get("ShipIdent"), "fid": (self.commander or {}).get("fid"),   # whose (round 9)
                              "fuel_main": cap.get("Main"), "fuel_reserve": cap.get("Reserve"),
-                             "max_range": ev["MaxJumpRange"], "fsd_size": int(size.group(1)) if size else None,
+                             "max_range": max_range, "fsd_size": int(size.group(1)) if size else None,
                              # the fuel model's inputs (see fuel_model): the mass without fuel or cargo, the drive
                              "unladen": ev.get("UnladenMass"), "fsd": fsd, "max_fuel": max_fuel, "fsd_mods": fsd_mods,
                              "mod_mass": mod_mass,
-                             "booster_ly": GUARDIAN_BOOST.get(int(booster.group(1)), 0) if booster else 0,
+                             "booster_ly": booster_ly,
                              "fit_key": fit_key,
                              "rebuy": ev.get("Rebuy"), "hull_value": ev.get("HullValue"), "modules_value": ev.get("ModulesValue"),
                              "cargo_capacity": ev.get("CargoCapacity"),
@@ -4831,11 +4860,12 @@ class Journals:
                 for d in ev.get("Discovered") or []:
                     self.db.execute("INSERT INTO sales VALUES (?, ?, ?)",
                                     (d.get("SystemName"), ts, d.get("NumBodies")))
-            else:  # the pre-3.3 sale event: just a list of system names
+            else:  # one system sold (and the only sale line before 3.3): just a list of system names
                 self.add_earnings(ts, ev.get("TotalEarnings") or 0, self.carto_station_price(ts, ev.get("TotalEarnings") or 0))
                 self.note_sale_event(ts, "carto", ev.get("BaseValue"), ev.get("Bonus"), ev.get("TotalEarnings"),
                                      len(ev.get("Systems") or []), 0)
                 self.new_sales.append((ts, "carto"))
+                self.note_sale(ts, carto=ev.get("TotalEarnings") or 0, systems=len(ev.get("Systems") or []))
                 self.note_live_sale(ts, "carto", carto=ev.get("TotalEarnings") or 0, systems=len(ev.get("Systems") or []))
                 for sysname in ev.get("Systems") or []:
                     self.db.execute("INSERT INTO sales VALUES (?, ?, NULL)", (sysname, ts))
@@ -5034,8 +5064,11 @@ class Journals:
             kind = ev.get("test") or outrider.pads.layout(ev.get("StationType"), station, ev.get("MarketID"))
             place = outrider.pads.where(kind, ev["LandingPad"])
             said = meta_get(self.db, "docking_said") or {"n": 0}
-            green = said["n"] % outrider.pads.GREEN_EVERY == 0   # the first of a session, then every 4th (the author)
-            meta_set(self.db, "docking_said", {"n": said["n"] + 1})
+            # the first at a starport of a session, then every 4th (the author): only a starport's words assume them, and
+            # a chat test uses none up
+            green = said["n"] % outrider.pads.GREEN_EVERY == 0
+            if place and place["map"]["kind"] == "starport" and not test:
+                meta_set(self.db, "docking_said", {"n": said["n"] + 1})
             d = {"pad": ev["LandingPad"], "station": station, "type": ev.get("StationType"), "market": ev.get("MarketID"),
                  "ts": ts, "layout": kind, "where": place and place["words"], "map": place and place["map"],
                  "test": bool(test)}
@@ -5300,6 +5333,8 @@ class Journals:
             if name in ("LaunchSRV", "LaunchVessel") and ev.get("PlayerControlled", True):   # the Nomad is a "vessel"
                 v = {"srv_type": (ev.get("SRVType") or ev.get("VesselType") or "").lower() or None,
                      "label": ev.get("SRVType_Localised") or ev.get("VesselType_Localised"), "ts": ts}
+            elif name == "Embark" and ev.get("SRV") and not v and own and self.fresh("vehicle_parked", ts, (self.vehicle_parked or {}).get("ts")):
+                v = dict(self.vehicle_parked, ts=ts) if self.vehicle_parked else None   # left on foot, for the ship
             elif name in ("DockSRV", "SRVDestroyed", "Died"):
                 v = None
             elif name == "Location":
@@ -5308,6 +5343,9 @@ class Journals:
             if v != self.vehicle:
                 self.vehicle = v
                 meta_set(self.db, "vehicle", v)
+            if self.vehicle_parked and (v or name in ("DockSRV", "SRVDestroyed", "Died", "Location")):
+                self.vehicle_parked = None
+                meta_set(self.db, "vehicle_parked", None)
         m = self.ship_marker
         if ts < (m or {}).get("ts", ""):
             return
@@ -5853,7 +5891,7 @@ class Journals:
                 system = here_name(out["system"])
                 return {"id64": str(out["system"]), "system": system, "body": short_name(system, body) if body else None}
         else:
-            row = self.db.execute("SELECT system, system_name, ring FROM mining_stints WHERE open = 1 AND start_ts <= ? "
+            row = self.db.execute("SELECT system, system_name, ring FROM mining_stints WHERE open > 0 AND start_ts <= ? "
                                   "ORDER BY start_ts DESC LIMIT 1", (ts,)).fetchone()
             if row and row["system"] is not None:
                 return {"id64": str(row["system"]), "system": row["system_name"],
@@ -6145,8 +6183,12 @@ class Journals:
         one, per mineral (prospect_best; None for the first), for the page's "the best yet this stint"."""
         db = self.db
         row = db.execute("SELECT * FROM mining_stints WHERE open = 1 ORDER BY start_ts DESC LIMIT 1").fetchone()
+        opened = 1
         if row and ts < row["start_ts"]:
-            return   # older than the open stint (a legacy folder read late)
+            # older than the open stint (a legacy folder read late): a stint of its own, open = 2 while it is read, so
+            # yours stays the one under way (review 2026-12-23 #22: every older stint was thrown away)
+            opened = 2
+            row = db.execute("SELECT * FROM mining_stints WHERE open = 2 AND start_ts <= ? ORDER BY start_ts DESC LIMIT 1", (ts,)).fetchone()
         ring = name in ("SupercruiseExit", "Location") and ev.get("BodyType") == "PlanetaryRing"
         if name in MINING_CLOSE or name in ("SupercruiseExit", "Location"):
             relog = bool(row and name == "Location" and ring and ev.get("Body") == row["ring"])
@@ -6171,9 +6213,9 @@ class Journals:
             ship = ship or {}
             if drop:   # back in the same ring after a long break: still the hotspot you dropped on
                 db.execute("INSERT OR REPLACE INTO mining_hotspot_drops VALUES (?, ?, ?, ?)", (system, ev.get("BodyID"), ts, drop[0]))
-            db.execute("INSERT OR REPLACE INTO mining_stints VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, '[]', '{}', 0, 0, 0, 0, 1)",
+            db.execute("INSERT OR REPLACE INTO mining_stints VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, '[]', '{}', 0, 0, 0, 0, ?)",
                        (ts, system, ev.get("StarSystem"), ev.get("Body"), ev.get("BodyID"), ship.get("ship_id"),
-                        ship.get("name"), ship.get("type"), ts))
+                        ship.get("name"), ship.get("type"), ts, opened))
             if live_event(ts) and name == "SupercruiseExit":
                 d = (self.status_json or {}).get("destination") or {}
                 m = RING_HOTSPOT.search(str(d.get("Name") or "")) if d.get("System") == system and d.get("Body") == ev.get("BodyID") else None
@@ -6235,6 +6277,11 @@ class Journals:
                             (min(ts, row["last_ts"] or ts) if row["last_ts"] else ts, row["start_ts"]))
         self.mining_version += 1
 
+    def close_old_stints(self):
+        """The older stints (open = 2) an old folder's journals ended in, closed once they are read."""
+        for row in self.db.execute("SELECT * FROM mining_stints WHERE open = 2").fetchall():
+            self.mining_close(row, row["last_ts"] or row["start_ts"])
+
     def mining_recap(self, name, ts):
         """Round 10's S21: leaving the system (a jump) or docking after mining in it, a live `mining_recap` moment: the
         ring of your latest stint here, its stints since you arrived in the system (or since the last recap or death),
@@ -6295,7 +6342,10 @@ class Journals:
             if name == "Undocked" and not ev.get("Taxi") and not ev.get("Multicrew"):
                 self.trade_left_stop(ev, ts)   # a trade stop left with part of its trades made
                 self.limpet_check(ts)          # a mining ship leaving without limpets (Settings → Mining)
-            at = ev.get("MarketID") if name == "Docked" and not ev.get("Taxi") and not ev.get("Multicrew") else None
+            ride = ev.get("Taxi") or ev.get("Multicrew")
+            # a shuttle back to where your ship stands is as good as a dock (handle_ship puts `docked` back after this)
+            ship_at = (self.docked or self.docked_ship or {}).get("market_id")
+            at = ev.get("MarketID") if name == "Docked" and (not ride or ship_at == ev.get("MarketID")) else None
             # an older dock read late (a legacy folder imported after the live one) must not move it back
             if self.fresh("cargo_dock", ts) and at != self.cargo_dock:
                 self.cargo_dock = at
@@ -6484,14 +6534,22 @@ class Journals:
             # still means you have left it.
             if name == "Undocked" and self.docked and ev.get("StationName") == self.docked.get("station") \
                     and self.fresh("docked", ts, self.docked.get("ts")):
-                self.docked = None
+                self.docked_ship, self.docked = self.docked, None   # your ship still stands there
+                meta_set(self.db, "docked_ship", self.docked_ship)
                 meta_set(self.db, "docked", None)
+            elif name == "Docked" and self.docked is None and ev.get("MarketID") is not None and self.docked_ship and \
+                    ev["MarketID"] == self.docked_ship.get("market_id") and self.fresh("docked", ts, self.docked_ship.get("ts")):
+                self.docked = self.docked_ship   # back where your ship is: the same docking, not a new one
+                meta_set(self.db, "docked", self.docked)
             return
         # an older dock or undock read after newer ones (a legacy folder imported late, or a re-read: meta docked is
         # kept through it) does not change the docked state; an older Docked at your carrier still tells its services
         docked_fresh = name not in ("Docked", "Undocked") or self.fresh("docked", ts, (self.docked or {}).get("ts"))
         if name == "Undocked" and not docked_fresh:
             return
+        if name in ("Docked", "Undocked") and docked_fresh and self.docked_ship:   # your own ship moved, or a login said where it is
+            self.docked_ship = None
+            meta_set(self.db, "docked_ship", None)
         if name == "Undocked":
             # the page's undock alert keys on this, not on Status.json (which reads 'not docked' on foot)
             d = self.docked or {}
@@ -6835,8 +6893,18 @@ class Journals:
                              is_main = CASE WHEN excluded.first_ts < first_ts THEN excluded.is_main ELSE is_main END,
                              was_discovered = CASE WHEN excluded.first_ts < first_ts THEN excluded.was_discovered ELSE was_discovered END,
                              was_mapped = CASE WHEN excluded.first_ts < first_ts THEN excluded.was_mapped ELSE was_mapped END,
-                             was_footfalled = CASE WHEN excluded.first_ts < first_ts THEN excluded.was_footfalled ELSE was_footfalled END,
-                             bio_x5 = CASE WHEN excluded.first_ts < first_ts THEN excluded.bio_x5 ELSE bio_x5 END,
+                             -- WasFootfalled only from a Scan that has it (older journals lack it): the first one, or a
+                             -- later "nobody" (a later "somebody" may be you, so it stays not known)
+                             was_footfalled = CASE WHEN excluded.was_footfalled IS NULL AND excluded.first_ts < first_ts
+                                     AND was_footfalled = 1 THEN NULL   -- an older first scan read late: that "somebody" may be you
+                                 WHEN excluded.was_footfalled IS NULL THEN was_footfalled
+                                 WHEN excluded.first_ts < first_ts OR (was_footfalled IS NULL AND excluded.was_footfalled = 0)
+                                 THEN excluded.was_footfalled ELSE was_footfalled END,
+                             bio_x5 = CASE WHEN excluded.was_footfalled IS NULL AND excluded.first_ts < first_ts
+                                     AND was_footfalled = 1 THEN NULL
+                                 WHEN excluded.was_footfalled IS NULL THEN bio_x5
+                                 WHEN excluded.first_ts < first_ts OR (was_footfalled IS NULL AND excluded.was_footfalled = 0)
+                                 THEN excluded.bio_x5 ELSE bio_x5 END,
                              first_ts = min(first_ts, excluded.first_ts)""",
                         (system, ev["BodyID"], ev["BodyName"], int(record["main"]),
                          flag("WasDiscovered"), flag("WasMapped"), ff, ts, undisc, x5))
@@ -6993,7 +7061,10 @@ class Journals:
             prev = prev_json or {}
             flags = st.get("Flags") if isinstance(st.get("Flags"), int) else 0
             # in the SRV (the Nomad counts as one) or a fighter, Fuel and Cargo are the vehicle's: keep the ship's
-            away = "SRV" if flags & FLAG_IN_SRV else "fighter" if flags & FLAG_IN_FIGHTER else None
+            # and in a shuttle or another commander's ship, theirs (Flags2 bits 1 and 2)
+            flags2 = st.get("Flags2") if isinstance(st.get("Flags2"), int) else 0
+            away = "SRV" if flags & FLAG_IN_SRV else "fighter" if flags & FLAG_IN_FIGHTER else \
+                "shuttle" if flags2 & 2 else "another commander's ship" if flags2 & 4 else None
             vehicle_fuel = None
             if away:   # the vehicle's own tank (an SRV's fuel is all in its reservoir)
                 vehicle_fuel = round((fuel.get("FuelMain") or 0) + (fuel.get("FuelReservoir") or 0), 2) if fuel else None
@@ -10695,7 +10766,8 @@ class State:
         if st.get("live") and st.get("flags") is not None and not st["flags"] & FLAG_IN_SRV and \
                 st["flags"] & FLAG_IN_MAIN_SHIP and j.vehicle and not (st.get("flags2") or 0) & 1 and \
                 self._settled_after(st.get("ts"), j.vehicle.get("ts")):
-            j.vehicle = None
+            j.vehicle_parked, j.vehicle = j.vehicle, None   # or it was left on foot and still stands there: an Embark says
+            meta_set(self.db, "vehicle_parked", j.vehicle_parked)
             meta_set(self.db, "vehicle", None)
             wrote = True
         j.end_burst(now)
@@ -12740,8 +12812,8 @@ class State:
             g["prospects"] += prospects
             minerals.update(k for mats, _ in prospects for k in mats)
             g["last"] = r["start_ts"]
-            g["open"] = bool(r["open"])
-            if r["open"]:
+            g["open"] = r["open"] == 1   # 2: an old folder's, over long ago
+            if r["open"] == 1:
                 g["open_stint"] = {"start": r["start_ts"], "ship_id": r["ship_id"], "tons": tons, "seconds": secs,
                                    "refined": refined, "prospects": len(prospects), "cracked": r["cracked"] or 0}
             else:
@@ -27576,6 +27648,8 @@ async def run(args, st):
                 await stopped_starting(reread_stop_words(args.rescan, old, filter_changed))
                 return None
         reset_journal_data(db)
+        if filter_changed:
+            forget_last_played(db)
     meta_set(db, "commander_filter", st["commander"])
     journals = Journals(db)
     journals.commander_filter = st["commander"]

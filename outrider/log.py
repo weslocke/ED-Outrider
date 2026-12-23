@@ -212,7 +212,9 @@ LOG_FORMAT = {
     "SupercruiseDestinationDrop": lambda e: f"Dropped at {_loc(e, 'Type')}",
     "ApproachBody": lambda e: f"Approaching {_short(e, e.get('Body'))}",
     "LeaveBody": lambda e: f"Leaving {_short(e, e.get('Body'))}",
-    "Touchdown": lambda e: f"Touched down on {_short(e, e.get('Body'))} · {_num(e.get('Latitude'), '{:.4f}')}, {_num(e.get('Longitude'), '{:.4f}')}",
+    "Touchdown": lambda e: f"Touched down on {_short(e, e.get('Body'))}"
+                           + (f" · {_num(e.get('Latitude'), '{:.4f}')}, {_num(e.get('Longitude'), '{:.4f}')}"
+                              if e.get("Latitude") is not None and e.get("Longitude") is not None else ""),
     "Liftoff": lambda e: f"Lifted off {_short(e, e.get('Body'))}",
     "Docked": lambda e: f"Docked at {e.get('StationName')} ({e.get('StationType', '?')}) in {e.get('StarSystem')}",
     "Undocked": lambda e: f"Undocked from {e.get('StationName')}",
@@ -512,8 +514,9 @@ def read_log(dirs, days=7, before=None, after=None, limit=200, cats=None, q=None
         if only is not None and at not in only.get(base, ()):
             return None
         name = _event_name(line)
-        # notable stellar phenomena ride on FSS signal lines, which are otherwise noise
-        cat = "phenomena" if b"Fixed_Event_Life" in line else category(name)
+        # notable stellar phenomena ride on FSS signal lines, which are otherwise noise; a codex entry logged at one
+        # names it too, and stays a codex entry
+        cat = "phenomena" if b"Fixed_Event_Life" in line and name in ("FSSSignalDiscovered", "SupercruiseDestinationDrop") else category(name)
         if only is None and cat not in want:
             return None
         try:
@@ -532,7 +535,7 @@ def read_log(dirs, days=7, before=None, after=None, limit=200, cats=None, q=None
             # the summary, the event name and every value (not the keys: "star" would match every
             # StarSystem field, "mapped" every WasMapped)
             if q not in r["summary"].lower() and q not in name.lower() and \
-                    (q.encode() not in line.lower() or q not in _values_text(ev)):
+                    ((q.isascii() and q.encode() not in line.lower()) or q not in _values_text(ev)):   # bytes lower ASCII only
                 return None
         return r
 

@@ -251,7 +251,8 @@ upstream project's choices, not rules of the game.
   into a ring (`SupercruiseExit` or a login's `Location` with `BodyType: PlanetaryRing`) to leaving it: `MINING_CLOSE`
   is SupercruiseEntry, FSDJump, CarrierJump, Docked and Died, **not a logout or LoadGame**: the login's Location says
   whether you are still in the ring (miners relog to respawn the rocks). Back in the same ring after more than
-  `MINING_RELOG_GAP_S` (15 min) is a new stint that keeps the hotspot. `mining_stints` is journal-derived;
+  `MINING_RELOG_GAP_S` (15 min) is a new stint that keeps the hotspot. A stint older than the open one (a legacy folder
+  read late) is its own, `open` = 2 until its folder is read (`close_old_stints`). `mining_stints` is journal-derived;
   `mining_hotspot_drops` (the hotspot a live drop was aimed at, from Status.json's Destination, which no journal line
   names) is live-only and joined by (system, ring, the stint's start). A stint from a legacy folder read late has no
   ship (not today's). A mining ship is a refinery, a prospector controller or a mining / universal multi-limpet

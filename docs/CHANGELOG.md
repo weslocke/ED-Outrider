@@ -2,6 +2,28 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 2: reading the journals
+- **Why:** sixteen bugs from the same review.
+  - A body first scanned before the game wrote `WasFootfalled` never got its first footfall bonus, however often it was
+    scanned again.
+  - A journal re-read counted the trades of an earlier visit towards a trade route's stop at the same station.
+  - With a mining stint open, every older stint (a legacy folder read later) was thrown away.
+  - A Loadout written in outfitting left the live jump range short by the Guardian booster's light years.
+  - Changing the commander filter kept the other commander's dock. With the game just started (only a Fileheader
+    written), the other commander's NavRoute.json and Cargo.json were taken as yours.
+  - Riding a shuttle back to the station your ship stands at left you "not docked". A shuttle's or another commander's
+    fuel and cargo were taken for your ship's.
+  - The SRV left on foot was forgotten once you had been in your ship. A login on foot in the plain flight suit named a
+    ship "Flight Suit". One system sold on its own was not the last sale. An outpost's or a carrier's pad used up the
+    first "with the green lights". The oldest journals' EngineerCraft took no materials.
+  - The Log: a recalled ship's landing said "?, ?", a codex entry at a stellar phenomenon was shown as the phenomenon, and
+    a search with an accented letter missed its capital.
+- **The change:** `own_firsts` takes `WasFootfalled` from the first scan that says it. `trade_progress` guards on the
+  stop's arrival and the last line counted. `mining_stints.open` = 2 is an older folder's stint. The live Loadout goes
+  through `fleet_figures`. `forget_last_played`, `docked_ship` and `vehicle_parked` are new. PARSER_VERSION 78: every
+  journal is read once more at the first start.
+- **Tests:** test_review15 (Reading).
+
 ## 2026-12-23 · Whole-codebase review, batch 1: security, config and startup
 - **Why:** eleven bugs from the review of the whole code on 2026-12-23 (round 15).
   - A device that may open Settings could set the backup folder to `static`, which the page serves, and download a

@@ -225,7 +225,8 @@ unittest, in-memory SQLite). `support.py` holds the shared fixtures and fakes (`
    Commander or LoadGame line within `FILE_CMDR_HEAD` bytes, kept by name in `file_cmdrs`; a continuation file, part 2
    on, takes its first part's through `uploads.continued_from`), another commander's file is skipped whole, and the
    newest file waits (None) until its Commander line. `Journals.other_playing` (their name) is set while the newest
-   live journal of all is another commander's; `cmdrs_seen` (meta `commanders_seen`) keeps every FID the journals
+   live journal of all is another commander's (while it names nobody yet, the last of the four files before it that
+   does); `cmdrs_seen` (meta `commanders_seen`) keeps every FID the journals
    named, for `State.commander_notices`' cards and the chooser's list (`State.commanders_known`: those and the
    skipped files' commanders in `file_cmdrs`, Discussion #18). The passes that read the journal files themselves, the
    unsold estimate (`compute_unsold`, `unsold_total_at`, `_unsold_rows`: `outrider.unsold.read_events(dirs, skip)`)
