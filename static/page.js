@@ -3330,7 +3330,7 @@ const VIEW_PANE = {overview: "nearPane", near: "nearPane", here: "hereMain", bio
 // with each level's forms in turn; going back to a longer form needs COMPACT_SLACK px to spare, so a scrollbar that
 // comes and goes with the row heights cannot make it flap.
 const FIT_TABLES = ["nearTable", "routeTable", "hereTable", "firstsTable", "leftTable", "bioTable", "codexTable", "histTable", "tripTable",
-                    "topTable", "logTable", "sTable", "bmTable", "hwyTable", "cmMissions", "cmCombat", "cmMining",
+                    "topTable", "logTable", "sTable", "bmTable", "hwyTable", "cmMissions", "cmCombat", "cmMining", "cmHotspots",
                     "cmEarnSales", "cmEarnStations", "cmEarnSpecies", "cmEarnShips", "cmEarnOre", "cmEarnOreAt", "cmEarnOreBest",
                     "cmEarnStars", "cmEarnBodies", "cmEarnFound", "cmEarnEst"];
 // boxes whose FIT_TABLES are drawn later, replaced whole at each draw (the CMDR tab's): watched, so a new table is fitted
@@ -5274,7 +5274,7 @@ function renderUnsold() {
 // the firsts watch ({on, seen, checked, of}): systems with unsold firsts that someone else has scanned since you
 function firstsSeenLine(w) {
   if (!w || !w.seen) return "";
-  return ` · <span class="seen" title="Someone else has scanned ${w.seen === 1 ? "one system" : w.seen + " systems"} holding your unsold first discoveries since you were there (their scans reached Spansh). Sell to keep your name on what you found first. See My firsts.${w.on ? ` Checked ${w.checked} of ${w.of}; each is looked at once a day.` : " (the firsts watch is off: this is from before)"}">👁 <b>${w.seen}</b> scanned by someone else</span>`;
+  return ` · <span class="seen" title="Someone else has scanned ${w.seen === 1 ? "one system" : w.seen + " systems"} holding your unsold first discoveries since you were there (their scans reached Spansh). Sell to keep your name on what you found first. See My firsts.${w.on ? ` Checked ${w.checked} of ${w.of}; each is looked at daily for a month, then weekly.` : " (the firsts watch is off: this is from before)"}">👁 <b>${w.seen}</b> scanned by someone else</span>`;
 }
 // The nearest places to sell (Spansh station search): the nearest trustworthy one of each kind.
 // Your own carrier is the journal's (where it is now, S55): with how many carrier jumps would bring it to you. svc
@@ -7518,7 +7518,9 @@ function leftWorth(r) {
   const min = bioSpeciesMinNow(), cx = codexNewCounts(), isNew = u => cx && !!(u.codex_new || u.codex_galaxy);
   // with first footfall counting (issue #34), both minimums judge a body with its ×5 (/api/left's factor); the values
   // and the Worth column stay bonus-free
-  const counted = r.bio.map(b => !min || !Array.isArray(b.left) ? b : (k => ({...b, left: k, value: k.reduce((n, u) => n + (u.value || 0), 0),
+  const counted = r.bio.map(b => !min || !Array.isArray(b.left) ? b : (k => ({...b, left: k,
+    // the server's sum less the ones left out, as bioCounting: `left` has no run under way, whose worth stays in it
+    value: Math.max(0, (b.value || 0) - b.left.reduce((n, u) => n + (k.includes(u) ? 0 : u.value || 0), 0)),
     codex_new: k.some(u => u.codex_new) || !!b.maybe_new, codex_galaxy: k.some(u => u.codex_galaxy) || !!b.maybe_galaxy,
     genera: b.genera == null || (b.started || []).length ? b.genera : b.genera.filter(g => k.some(u => u.genus === g))}))(b.left.filter(u => u.value == null || u.value * ffFactor(b.factor) >= min || isNew(u))));
   const maps = r.maps.filter(m => m.increment >= hlLevel("body")),
@@ -8572,8 +8574,9 @@ async function loadChecklist(force = false) {
   renderChecklist();
   // a shot saved or the pictures' settings changed: the open species' pictures too (review 2026-10-26: its panel kept
   // Canonn's while its row had the 📷)
-  const sk = `${shots.n || 0}|${shots.folder || ""}|${CL.picKey || ""}`;
-  if (CL.open && CL.shotKey !== undefined && CL.shotKey !== sk && !d.error) clLoadSpecies(CL.open);
+  // your scans too: its dots and the runs it counts (a sample, a sale, an entry logged)
+  const pics = `${shots.n || 0}|${shots.folder || ""}|${CL.picKey || ""}`, sk = `${pics}|${data && data.scan_version}`;
+  if (CL.open && CL.shotKey !== undefined && CL.shotKey !== sk && !d.error) clLoadSpecies(CL.open, true, CL.shotKey.startsWith(pics + "|"));
   CL.shotKey = sk;
 }
 // a completion figure as the page shows it: "41.20%" (the share of each possible species' colours found, averaged)
@@ -8582,8 +8585,8 @@ const clPct = v => v == null ? "" : `${v.toFixed(2)}%`;
 function clFillRegions(d) {
   const byId = Object.fromEntries((d.regions || []).map(r => [String(r.id), r]));
   const here = d.here ? byId[String(d.here)] : null;
-  const text = {here: `Where you are${here ? ` (${here.name}) — ${clPct(here.completion)}` : ""}`,
-                all: `All regions — ${clPct(d.completion_all)}`};
+  const text = {here: `Where you are${here ? ` (${here.name})${here.completion == null ? "" : ` — ${clPct(here.completion)}`}` : ""}`,
+                all: `All regions${d.completion_all == null ? "" : ` — ${clPct(d.completion_all)}`}`};
   for (const r of d.regions || []) text[String(r.id)] = `${r.name}${r.completion == null ? "" : ` — ${clPct(r.completion)}`}`;
   if (!clRegionEl.options.length) {
     const regions = [...(d.regions || [])].sort((a, b) => a.name.localeCompare(b.name));
@@ -8616,14 +8619,14 @@ function renderChecklist() {
   // said apart: it read "3 of 2 entries" with an entry nobody had reported here (the Fable review of 2026-10-10, #3)
   const rowsAll = d.genera.flatMap(g => g.species);
   const inM = rowsAll.filter(r => r.state && r.possible).length, extra = rowsAll.filter(r => r.state && !r.possible).length;
+  const pct = s.completion == null ? "" : ` · <b>${clPct(s.completion)}</b> complete`;   // none: nothing is reported here
   if (geo) {
-    st.innerHTML = `${esc(where)}: <b>${inM}</b> of ${s.possible} entries reported ${d.region == null ? "anywhere" : "here"} logged · ` +
-      `<b>${clPct(s.completion)}</b> complete` + (extra ? ` · ${extra} logged that nobody has reported ${d.region == null ? "yet" : "here yet"}` : "") +
+    st.innerHTML = `${esc(where)}: <b>${inM}</b> of ${s.possible} entries reported ${d.region == null ? "anywhere" : "here"} logged` + pct + (extra ? ` · ${extra} logged that nobody has reported ${d.region == null ? "yet" : "here yet"}` : "") +
       (s.elsewhere ? ` · <span class="clelse">${s.elsewhere} more logged in other regions</span>` : "") +
       ` · <span class="unk">reported sites: Canonn</span>`;
   }
   const pctWhat = d.region == null ? "for every species" : "for the species in this region";
-  if (!geo) st.innerHTML = `${esc(where)}: <b>${inM}</b> of ${s.possible} possible species found · <b>${clPct(s.completion)}</b> complete ${pctWhat}` +
+  if (!geo) st.innerHTML = `${esc(where)}: <b>${inM}</b> of ${s.possible} possible species found${pct ? `${pct} ${pctWhat}` : ""}` +
     (extra ? ` · ${extra} found where the rules say ${extra === 1 ? "it cannot" : "they cannot"} grow` : "") +
     ` · <span class="cl-sold">${s.sold} sold</span>` +
     ` · <span class="cl-aboard" title="species you carry unsold samples of (a colour of one may be sold already)">${s.aboard} aboard</span>` + (s.lost ? ` · <span class="cl-lost">${s.lost} lost</span>` : "") +
@@ -8709,13 +8712,18 @@ document.getElementById("clGrid").addEventListener("click", e => {
   renderChecklist();
   clLoadSpecies(CL.open);
 });
-async function clLoadSpecies(id) {
-  CL.species = null; CL.map = null;
-  clDrawSide();
+// again: the species already open, asked again: what it shows stays until the answer is in (and when none comes);
+// samePics: no picture has come or gone: yours shown stay (the server picks one at random per answer)
+async function clLoadSpecies(id, again = false, samePics = false) {
+  again = again && !!CL.species && CL.species.id === id && !CL.species.error;
+  if (!again) { CL.species = null; CL.map = null; clDrawSide(); }
   let d;
   try { d = await apiJson(`api/checklist?kind=${clKind()}&species=${encodeURIComponent(id)}`); } catch (err) { d = {error: err.message}; }
-  if (CL.open !== id) return;   // another species clicked meanwhile
-  CL.species = d;
+  if (CL.open !== id || (again && d.error)) return;   // another species clicked meanwhile
+  const was = again && CL.species.images;
+  if (was && samePics) for (const [k, x] of Object.entries(d.images || {})) if (x && x.own && was[k] && was[k].own) d.images[k] = was[k];
+  if (again) Object.assign(CL.species, d); else CL.species = d;   // the same object: a colour's pick under way finds it
+  CL.map = null;
   renderChecklist();   // the dropped-down colours learn which have a picture
 }
 // ---- S29: "🔍 nearby" on a species (or a colour of one) you have not found: the nearest bodies where commanders'
@@ -11439,7 +11447,8 @@ for (const [onId, delayId] of [["hwyAutoOn", "hwyAutoDelay"], ["atAutoOn", "atAu
   };
 }
 hEl("hwyAutoTest").onclick = () => hwyAutoStart("test");
-hEl("hwyAutoStepsLink").onclick = e => { e.preventDefault(); openSettingsSection("autotarget"); };
+if (TABLET) hEl("hwyAutoStepsLink").replaceWith("Settings → Auto-target on the PC");   // the tablet has no such Settings
+else hEl("hwyAutoStepsLink").onclick = e => { e.preventDefault(); openSettingsSection("autotarget"); };
 // ---- Settings -> Auto-target (discussion #12, Kurbo26): the galaxy map's steps every 🎯 presses, [highway]
 // autotarget_search / _submit / _plot and the timings, saved into the config file (POST api/config; LIVE_CONFIG: the
 // next run uses them). Filled from data.autotarget's `sequence`, ↺ default from its `defaults` (outrider.target's own);
@@ -12514,8 +12523,11 @@ oneJump.checked = store.get("oneJump", false);
 // Click a system name (list rows or the current system in the header) to copy it.
 function toast(msg) {
   const t = document.getElementById("toast"); t.textContent = msg;
-  t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1400);
+  t.classList.add("show");
+  clearTimeout(toastTimer);   // the last toast's would hide this one early
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1400);
 }
+let toastTimer = 0;
 // whether a drag has just selected text inside el (its click then opens nothing)
 function selectingIn(el) {
   const sel = window.getSelection && window.getSelection();
@@ -12827,7 +12839,8 @@ document.getElementById("audioPill").onclick = () => { audio(); setTimeout(audio
 // is per device (updateSkip: the pill comes back for the next one) ----
 const UPDATE_HOW = {
   docker: "On the server, in the folder with <code>docker-compose.yml</code>: <code>docker compose pull</code>, then " +
-    "<code>docker compose up -d</code>. (From an offline bundle: load the new bundle's image as its INSTALL.txt says.)",
+    "<code>docker compose up -d</code>. (From an offline bundle: load the new bundle's image as its INSTALL.txt says. " +
+    "From a git checkout: <code>git pull &amp;&amp; docker compose up -d --build</code>.)",
   git: "In the Outrider folder: <code>git pull</code>, then restart Outrider. The launcher installs anything new it needs.",
   download: "Download the new release from GitHub and unpack it, move your <code>data</code> folder and " +
     "<code>ed_outrider.toml</code> into it, and start Outrider from there.",
@@ -13063,6 +13076,8 @@ function onData() {
   const cpl = document.getElementById("copilotLine"), btn = data.copilot && data.copilot.button;
   cpl.hidden = !btn; cpl.textContent = btn ? `Co-pilot button: ${btn}` : "";
   if (firstNews) {
+    // Outrider restarted: Server settings left open read the config again (the commander chooser or your editor wrote it)
+    if (runId !== null && data.run_id !== runId && alertDialog.open && document.getElementById("serverSettings").open) loadServerSettings();
     woke = false;
     runId = data.run_id; lastSeq = data.target ? data.target.seq : 0;
     const df = data.defaults || {};
@@ -15408,8 +15423,12 @@ const CM = {tab: "profile", data: {}, error: {}, key: {}, loading: {}, q: "", cr
             hotSort: "tph"};   // Sessions' Hotspots: sorted by t/h, hit rate or last visit (mining B)
 const CM_TABS = ["profile", "inventory", "engineering", "missions", "sessions", "earnings"];
 const CM_SOON_S = 1800;   // a mission expiring within this is marked (outrider.commander.MISSION_SOON_S)
-const cmKey = tab => `${data && data.commander_version}` + (tab === "engineering" ? `|${data && data.materials && data.materials.version}` : "") +
-  (tab === "earnings" ? `|${data && data.history_version}|${emPeriodKey(CM.period)}` : "");
+// Earnings on earnings_version instead: it moves only with the lines Earnings reads (a MarketSell, a ship), as an answer
+// is a pass over all your history (0.7 s at 40,000 jumps) and a commander line comes with every bounty and limpet; the
+// tons refined follow at the next sale or jump, or with Refresh. Profile on history_version too: a sale of data moves the
+// credits left to the next rank. run_id too: the counts start again with Outrider
+const cmKey = tab => `${data && (tab === "earnings" ? data.earnings_version : data.commander_version)}` + (tab === "profile" ? `|${data && data.history_version}` : "") + (tab === "engineering" ? `|${data && data.materials && data.materials.version}` : "") +
+  (tab === "earnings" ? `|${data && data.history_version}|${emPeriodKey(CM.period)}` : "") + `|${data && data.run_id}`;
 // Earnings' period, this device's (store cmEarnPeriod: "" all time, "2026" a year, "2026-03" a month; per device like
 // cmdrTab, in neither settings list): the stored text read back (anything else is all time), the text, the query
 const emPeriodFrom = v => { const m = /^(\d{4})(?:-(0[1-9]|1[0-2]))?$/.exec(typeof v === "string" ? v : "");
@@ -16898,6 +16917,11 @@ function applySettings(doc) {
   for (const k of SETTINGS_KEYS) {
     try { if (use(k)) localStorage.setItem(k, JSON.stringify(doc.settings[k])); else localStorage.removeItem(k); } catch {}
   }
+  // a level the import took away here goes on the server too (the overlay, the voice and the tablets follow its copy): back
+  // to the server's saved settings', else the config's. The ones it brought are sent after the reload (shareOwnLevels)
+  const gone = {}, sv = (window.SERVER_DEFAULTS && window.SERVER_DEFAULTS.settings) || {}, lv = (data && data.levels) || {};
+  for (const k of SHARED_LEVELS) if (!use(k) && lv[k] != null) gone[k] = k in sv && settingOk(k, sv[k]) ? sv[k] : k === "unsoldCfg" ? {} : null;
+  if (Object.keys(gone).length) shareLevels(gone);
   return {applied: SETTINGS_KEYS.filter(use).length, skipped};
 }
 function drawSettingsServer() {
@@ -17043,6 +17067,7 @@ function showAlertSection(i, remember = true) {
 alertChips.addEventListener("click", e => { const b = e.target.closest("[data-sec]"); if (b) showAlertSection(Number(b.dataset.sec)); });
 document.getElementById("alertsBtn").onclick = () => {
   sfClear();
+  if (document.getElementById("serverSettings").open) loadServerSettings();   // left open: no toggle will read it again
   setSecsRestore();
   drawSpeechStyles(); fillThresholds(); unsavedReset(); alertDialog.showModal(); drawSpeechLog(); loadAskLog(); drawSettingsUnsaved();
   const last = store.get("alertSection", ""), li = alertSections.findIndex(s => s.dataset.chip === last);
@@ -17728,11 +17753,13 @@ document.getElementById("shotBacklog").onclick = async () => {
 // Settings opened on Server settings (a notice's button): `section`, a config section to unfold ("journals")
 // Settings at one of its sections (data-sec-key), opened
 function openSettingsSection(key) {
+  if (TABLET) return;
   if (!alertDialog.open) document.getElementById("alertsBtn").click();
   const i = alertSections.findIndex(s => s.dataset.secKey === key);
   if (i >= 0) showAlertSection(i);
 }
 function openServerSettings(section, key) {
+  if (TABLET) return;
   srvWant = section ? {section, key} : null;                  // its group opens once drawn
   srvFocus = section && key ? `srv-${section}-${key}` : null;   // that key's field gets the focus once drawn (S43)
   if (!alertDialog.open) document.getElementById("alertsBtn").click();
@@ -17767,12 +17794,13 @@ function backupSpaceHtml(sp) {
     (aside.length ? ` · <span title="${esc(aside.map(a => a.path).join("\n"))}">${aside.length} pre-restore cop${aside.length === 1 ? "y" : "ies"} ${mb(asideN)}</span>` : "") +
     (sp.free != null ? ` · ${mb(sp.free)} free${sp.low ? `: under two backups' worth (each needs about ${mb(sp.db * 1.2)})` : ""}` : "") + `</div>`;
 }
+// the zip the command restores: the row you clicked (bk.pick), else the newest, also when a newer one has come
+const bkPicked = rows => rows.find(b => b.name === bk.pick) || rows[0];
 function renderBackups() {
   const box = document.getElementById("srvBackupsBody"), r = bk.list;
   if (!box || !r) return;
   const rows = Array.isArray(r.backups) ? r.backups : [];
-  if (!rows.some(b => b.name === bk.pick)) bk.pick = rows.length ? rows[0].name : null;
-  const pick = rows.find(b => b.name === bk.pick), docker = r.install === "docker";
+  const pick = bkPicked(rows), docker = r.install === "docker";
   const when = t => new Date(t * 1000).toLocaleString([], {year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
   const every = Number(r.every_days) || 0;
   box.innerHTML = (r.folder ? `<div class="hint">In <code>${esc(r.folder)}</code>, newest first: the newest ${esc(r.keep)} are kept. ` +
@@ -17781,7 +17809,7 @@ function renderBackups() {
     (r.error ? `<div class="hint warnc">Cannot list the backups: ${esc(r.error)}</div>` : "") + backupSpaceHtml(r.space) +
     (rows.length ? `<table class="bklist"><thead><tr><th>Backup</th><th>Made</th><th>Size</th></tr></thead><tbody>` + rows.map(b => {
       const k = BK_KIND[b.kind];
-      return `<tr data-bk="${esc(b.name)}"${b.name === bk.pick ? ` class="sel" aria-selected="true"` : ""} tabindex="0" title="click: the command below restores this one">` +
+      return `<tr data-bk="${esc(b.name)}"${b === pick ? ` class="sel" aria-selected="true"` : ""} tabindex="0" title="click: the command below restores this one">` +
         `<td><code>${esc(b.name)}</code>${k ? ` <span class="bkkind ${esc(b.kind)}" title="${esc(k[1])}">${esc(k[0])}</span>` : ""}</td>` +
         `<td>${esc(when(b.ts))}</td><td class="num">${(b.size / 1e6).toFixed(1)} MB</td></tr>`;
     }).join("") + `</tbody></table>` : r.error ? "" : `<div class="hint">No backups yet.</div>`) +
@@ -17796,7 +17824,7 @@ document.getElementById("srvBackupsBody").addEventListener("click", e => {
   const row = e.target.closest("tr[data-bk]");
   if (row) { bk.pick = row.dataset.bk; renderBackups(); return; }
   if (e.target.closest("#bkCopy")) {
-    const pick = ((bk.list && bk.list.backups) || []).find(b => b.name === bk.pick);
+    const pick = bkPicked((bk.list && bk.list.backups) || []);
     if (pick) copyText(pick.command, "the restore command");
   }
 });
@@ -18049,6 +18077,7 @@ document.getElementById("cmdrRows").addEventListener("click", async e => {
   let r;
   try { r = await apiJson("api/journals/commander", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({commander: who})}); }
   catch { r = {error: "Outrider not reachable"}; }
+  if (!r.error && document.getElementById("serverSettings").open) loadServerSettings();   // no restart may follow (r.note)
   toast(r.error ? `Could not set it: ${r.error}` : r.note || `${who ? `Only ${name}` : "Every commander"} now: Outrider is restarting to read the journals again`);
 });
 // S7: ExploData's colour tables missing (the first start's download failed): a note where colour variants would show

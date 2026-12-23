@@ -180,7 +180,7 @@ body.tablet main button, body.tablet main select, body.tablet main input:not([ty
 body.tablet main input[type=checkbox], body.tablet main input[type=radio] { width: 22px; height: 22px; vertical-align: middle; }
 body.tablet tbody tr { cursor: pointer; }
 /* PC back-end actions stay on the PC: auto-target's switch, delay, test and steps (Target next stays) */
-body.tablet label:has(#hwyAutoOn), body.tablet label:has(#hwyAutoDelay), body.tablet #hwyAutoTest, body.tablet #hwyAutoStepsBox { display: none !important; }
+body.tablet label:has(#hwyAutoOn), body.tablet label:has(#hwyAutoDelay), body.tablet #hwyAutoTest { display: none !important; }
 /* Now, sized for the main column (page.css sizes it for a whole window: its size variables, --nt and the rest); the foot
    at the bottom of the column, so each part keeps its place from one system to the next */
 body.tablet #nowView { min-height: 0; flex: 1 1 0; overflow: auto; padding: 8px 14px;

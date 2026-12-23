@@ -14,7 +14,7 @@ Scan Completed, 12 Bodies discovered"). It is off until you tick it in ⚙ Setti
 - **It learns which fire groups the scanner is in,** per ship. It waits on a group where it has missed twice in a row;
   one miss can be an alt-tab, which sends the key to another window. The dialog's **forget** clears that after you
   move the scanner.
-- **It skips** systems you've already honked, Apex shuttles and multicrew. With `[journals] commander` set, it also
+- **It skips** systems you've already honked (unless you untick that), Apex shuttles and multicrew. With `[journals] commander` set, it also
   skips another commander's jumps (see [Two commanders on one PC](install.md#two-commanders-on-one-pc)).
 
 ### Setting it up

@@ -1639,6 +1639,61 @@ t("Now: a double click on a control does not leave it (#76); the stacked layout'
       return [out, !!document.getElementById("ovHint")];
     } finally { [view, viewBeforeNow, render] = keep; saveView(); } })()`, [[0, 0, 1], true]);
 });
+// ---- review 2026-12-23, batch 9: the other tabs, Settings, the tablet ----
+t("Left behind: a run under way keeps its worth with a per-species minimum (#92)", () => {
+  const r = {maps: [], bio: [{body: "A 1", value: 20e6, genera: ["Bacterium", "Stratum"], started: ["Stratum"], left: [{genus: "Bacterium", value: 1e6}]}]};
+  kept("bioSpeciesMinCfg, data", `data = {levels: null}; bioSpeciesMinCfg = 2e6; window.__w = leftWorth(${JSON.stringify(r)});`);
+  assert.deepStrictEqual([ev("__w.worth"), ev("__w.bio[0].value")], [19e6, 19e6]);
+});
+t("A checklist region with nothing reported shows no empty figure (#94)", () => {
+  const keep = ev("[CL.data, CL.open]"); w.__k = keep;
+  ev(`CL.open = null; CL.data = {kind: "phen", region: 13, here: 13, region_name: "Izanami", completion_all: null, regions: [{id: 13, name: "Izanami", completion: null}],
+    genera: [], summary: {possible: 0, completion: null}}; renderChecklist()`);
+  const st = ev(`document.getElementById("clStatus").textContent`), opts = ev(`[...clRegionEl.options].slice(0, 2).map(o => o.textContent)`);
+  ev("[CL.data, CL.open] = __k");
+  assert.ok(st.includes("logged · reported sites") && !/complete/.test(st), st);
+  assert.deepStrictEqual([...opts], ["Where you are (Izanami)", "All regions"]);
+});
+later.push(["An open checklist species follows your scans, without blanking meanwhile (#97)", async () => {
+  const got = JSON.parse(await ev(`(async () => { const keep = [data, apiJson, CL.data, CL.open, CL.species, CL.key, CL.shotKey], o = {seen: []}; let n = 1;
+    try { data = {scan_version: 1, position: {id: "7"}}; CL.open = "sp"; CL.species = {id: "sp", runs: [], n: 0, images: {red: {own: true, file: "a"}}}; CL.key = null; CL.shotKey = undefined;
+      apiJson = async u => { if (!/species=/.test(u)) return {kind: "bio", regions: [], genera: [], summary: {possible: 0, completion: null}, region: null};
+        o.seen.push(CL.species && CL.species.n); return n < 0 ? {error: "x"} : {id: "sp", runs: [], n, images: {red: {own: true, file: "b"}}}; };
+      await loadChecklist(); data.scan_version = 2; await loadChecklist(); await new Promise(r => setTimeout(r, 5)); o.after = CL.species.n; o.pic = CL.species.images.red.file;
+      n = -1; data.scan_version = 3; await loadChecklist(); await new Promise(r => setTimeout(r, 5)); o.failed = CL.species.n;
+      n = 2; data.scan_version = 4; CL.picKey = "new"; await loadChecklist(); await new Promise(r => setTimeout(r, 5)); o.newPic = CL.species.images.red.file; CL.picKey = null;
+      return JSON.stringify(o);
+    } finally { [data, apiJson, CL.data, CL.open, CL.species, CL.key, CL.shotKey] = keep; } })()`));
+  assert.deepStrictEqual(got, {seen: [0, 1, 1], after: 1, pic: "a", failed: 1, newPic: "b"});
+}]);
+t("toast: the last one's timer does not hide the next (#113)", () => eq(`(() => { const keep = [setTimeout, clearTimeout], live = new Map(); let n = 0;
+  try { setTimeout = f => { live.set(++n, f); return n; }; clearTimeout = h => { live.delete(h); }; toast("one"); toast("two"); return live.size; }
+  finally { [setTimeout, clearTimeout] = keep; document.getElementById("toast").classList.remove("show"); } })()`, 1));
+t("CMDR: a data sale asks the Profile again, a bounty does not ask Earnings again (#184, #126)", () => eq(`(() => { const keep = data;
+  try { const k = (tab, d) => { data = Object.assign({commander_version: 1, history_version: 1, earnings_version: 1, materials: {version: 1}}, d); return cmKey(tab); };
+    return [k("profile", {}) !== k("profile", {history_version: 2}), k("earnings", {}) === k("earnings", {commander_version: 2}), k("earnings", {}) !== k("earnings", {earnings_version: 2}),
+            k("earnings", {}) !== k("earnings", {history_version: 2}), k("missions", {}) !== k("missions", {commander_version: 2})];
+  } finally { data = keep; } })()`, [true, true, true, true, true]));
+t("Every CMDR table with short forms is fitted (#128)", () => {
+  const ids = [...pageJs.matchAll(/"(cm(?:Earn)?[A-Z]\w+)"\)/g)].map(m => m[1]).filter(id => new RegExp(`cmTable\\([^\\n]*|"${id}"`).test(pageJs) && ev(`document.getElementById("${id}")`) === null);
+  const fit = ev("FIT_TABLES");
+  assert.ok(ids.includes("cmHotspots"), ids.join());
+  assert.deepStrictEqual(ids.filter(id => !fit.includes(id)), []);
+});
+t("Import settings: a shared level it takes away goes from the server too (#132)", () => {
+  const stored = ev("JSON.stringify(Object.fromEntries(Object.entries(localStorage)))");
+  eq(`(() => { const keep = [data, shareLevels, window.SERVER_DEFAULTS]; let sent = null;
+    try { shareLevels = b => { sent = b; }; window.SERVER_DEFAULTS = {settings: {bioSpeciesMinCfg: 3}};
+      data = {levels: {bioMinCfg: 20e6, bioSpeciesMinCfg: 2, unsoldCfg: {warn: 1}, fuelJumps: null, codexNewCounts: true}};
+      applySettings({version: 1, settings: {codexNewCounts: false}}); return sent;
+    } finally { [data, shareLevels, window.SERVER_DEFAULTS] = keep; } })()`, {unsoldCfg: {}, bioMinCfg: null, bioSpeciesMinCfg: 3});
+  w.__s = stored; ev("localStorage.clear(); for (const [k, v] of Object.entries(JSON.parse(__s))) localStorage.setItem(k, v)");
+});
+t("Backups: the command follows the newest zip until a row is clicked (#130)", () => eq(`(() => { const keep = [bk.pick, bk.list], z = (...n) => n.map(name => ({name, ts: 1, size: 1, command: "restore " + name}));
+  const box = document.getElementById("srvBackupsBody"), html = box.innerHTML, cmd = () => document.getElementById("bkCmd").textContent;
+  try { bk.pick = null; bk.list = {backups: z("a")}; renderBackups(); const o = [cmd()]; bk.list = {backups: z("b", "a")}; renderBackups(); o.push(cmd());
+    box.querySelector('[data-bk="a"]').click(); bk.list = {backups: z("c", "b", "a")}; renderBackups(); o.push(cmd()); return o;
+  } finally { [bk.pick, bk.list] = keep; box.innerHTML = html; } })()`, ["restore a", "restore b", "restore a"]));
 (async () => {
   for (const [name, fn] of later) {
     try { await fn(); ok++; console.log("OK |", name); }

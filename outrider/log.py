@@ -357,11 +357,14 @@ def journal_files(dirs):
     return out
 
 
+EVERYTHING_DAYS = 3650   # "everything": no limit (ed_outrider's since_days)
+
+
 def window(files, days, now=None):
     """The files that can hold events from the last `days`: every file started since then (with a
     day of slack) plus the one before, which may run into the window."""
     now = time.time() if now is None else now
-    since = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now - days * 86400 - 86400))
+    since = "" if days >= EVERYTHING_DAYS else time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now - days * 86400 - 86400))
     first = next((i for i, (k, _) in enumerate(files) if k[0] >= since), len(files))
     return files[max(0, first - 1):]
 
@@ -564,7 +567,7 @@ def read_log(dirs, days=7, before=None, after=None, limit=200, cats=None, q=None
     chosen = window(files, days, now)
     started = clock()
     cur = parse_cursor(before) if before else None
-    since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime((time.time() if now is None else now) - days * 86400))
+    since = "" if days >= EVERYTHING_DAYS else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime((time.time() if now is None else now) - days * 86400))
     done = False
     for k, p in reversed(chosen):
         base = os.path.basename(p)

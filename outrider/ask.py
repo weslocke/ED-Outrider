@@ -501,7 +501,10 @@ def species_worth(b, species_min, codex=True, factor=1):
         return b
     keep = [s for s in b["species"] if s.get("up_to") is None or s["up_to"] * factor >= species_min
             or (codex and s.get("new_to_codex"))]
-    return dict(b, species=keep, up_to=sum(s.get("up_to") or 0 for s in keep),
+    # the body's sum less the ones left out (page.js leftWorth): the runs under way are in it, not in `species`
+    kept = sum(s.get("up_to") or 0 for s in keep)
+    rest = kept if b.get("up_to") is None else max(0, b["up_to"] - sum(s.get("up_to") or 0 for s in b["species"]) + kept)
+    return dict(b, species=keep, up_to=rest,
                 new_to_codex=any(s.get("new_to_codex") for s in keep) or bool(b.get("maybe_new_to_codex")))
 
 

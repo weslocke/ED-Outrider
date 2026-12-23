@@ -83,8 +83,8 @@ upstream project's choices, not rules of the game.
   past Elite falling back on the fan wiki's ~320M a step (uncertain; no Frontier figure, searched again 2026-12-12).
   What you sold since the login is taken off, as the game's percentage is the login's. Trade and the others show their
   percentage only (trade progress moved with Market_Profits still). EngineerProgress' Rank is the highest grade an engineer crafts for you (real journals: no
-  craft above it). A tab is asked for again when a journal line it reads is handled (`commander_version`), not on
-  a timer. The blueprint table is a copy of community data (EDCD's coriolis-data at a pinned commit, recorded in the
+  craft above it). A tab is asked for again when a journal line it reads is handled (`commander_version`; Earnings
+  `earnings_version`, its refined tons following at the next sale, jump or Refresh), not on a timer. The blueprint table is a copy of community data (EDCD's coriolis-data at a pinned commit, recorded in the
   file's `_readme` and `source`; the data is Frontier's, under its terms), not the game's own: a recipe Frontier changes
   is wrong until the table is rebuilt. One row per kind of module and blueprint, its engineers that kind's (a pulse
   laser's Overcharged is offered by other engineers than a cannon's); the material names are matched to the journal's

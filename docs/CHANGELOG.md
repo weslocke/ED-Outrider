@@ -2,6 +2,24 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 9: the other tabs, Settings and the tablet
+- **Why:** sixteen bugs from the same review.
+  - **Left behind:** with a per-species minimum, a body with a run under way lost that run's worth (the voice's answer too).
+  - **Bio/Geo:** a region with no phenomena reported read "·  complete". An open species kept its old dots after a sample or a sale.
+  - **History, Bio's runs and the Log:** "everything" stopped at ten years, so the first journals and EDSM's older sessions
+    were missing.
+  - **CMDR:** Earnings read all your history again at every bounty and limpet (0.7 s each at 40,000 jumps, and Outrider waits
+    for it). Profile's credits to the next rank stood still after a data sale. The Hotspots table never took its short form.
+  - **Settings:** an import that dropped a level left the overlay, the voice and tablets on the old one. The restore command
+    stayed on the second-newest zip after a new backup. Server settings left open kept the old commander.
+  - **Tablet:** a link in Plot Route opened the PC's whole Settings.
+  - **Start-up:** "could not start" had a running bar and "opens by itself" under it.
+  - **Words:** how often your firsts are checked, honked systems left alone, the update steps of a Docker git checkout. A toast
+    could be hidden by the one before it.
+- **The change:** `since_days` and `EVERYTHING_DAYS`. The payload's `earnings_version` (`EARNINGS_EVENTS`): the tons refined in
+  Earnings follow at the next sale, jump or Refresh.
+- **Tests:** page_unit (batch 9), test_review15 (OtherTabs), page_smoke (the starting page).
+
 ## 2026-12-23 · Whole-codebase review, batch 8: Here, Now, Nearby and the maps
 - **Why:** nineteen bugs from the same review.
   - **Here:** jumping into a system you were viewing left it "viewing · 0.00 ly away", without its to-do line or the Overview's

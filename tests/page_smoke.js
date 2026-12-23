@@ -9326,6 +9326,13 @@ const releasePayloads = async () => {
     sw.__down = false;
     await until(() => /opens by itself when Outrider is ready/.test(text("readyHint")), 3000);
     got.quiet.push(/opens by itself when Outrider is ready/.test(text("readyHint")));
+    // it could not start (a damaged database): no running bar, no promise, and its words stay once it is gone (#65)
+    answers[0] = {status: 200, body: {phase: "failed", text: "ED Outrider could not start", why: "restore a backup", pct: null, since: 1}};
+    await until(() => /start Outrider again/.test(text("readyHint")), 3000);
+    got.failed = [text("text"), sw.eval(`document.getElementById("bar").classList.contains("busy")`)];
+    sw.__down = true; sw.eval("lastAnswer = Date.now() - 25000"); await sleep(1300);
+    got.failed.push(text("text"), /start Outrider again/.test(text("readyHint")));
+    sw.__down = false;
     sw.__ready = true;
     await until(() => sw.eval(`window.__reloaded || 0`), 3000);
     got.reloaded = sw.eval(`window.__reloaded || 0`);   // once: a ready answer ends the ticks
@@ -9335,7 +9342,7 @@ const releasePayloads = async () => {
                   removeAsked: [1, ["install"]], otherDevice: [false, true],
                   copied: [["cd /o && ./launch_outrider.sh --uninstall-service", "the command"]], refused: "Not here: not on macOS yet",
                   starting: ["starting · 41%", false, "Restarting… Reading your journals: March 2024, 41%"], back: [null, false], slowSystemd: true,
-                  page: ["Reading your journals: March 2024, 41%", "41%", false, 0], quiet: [true, true, true], reloaded: 1};
+                  page: ["Reading your journals: March 2024, 41%", "41%", false, 0], quiet: [true, true, true], failed: ["ED Outrider could not start", false, "ED Outrider could not start", true], reloaded: 1};
     const good = JSON.stringify(got) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && good;
     console.log(good ? "OK" : "FAIL", "| service and starting S70 S9 |", good ? "Start with this computer (install, remove asks, another device, refused); 503 starting is starting; the starting page reloads when ready" : JSON.stringify({got, want}), errors.slice(before));

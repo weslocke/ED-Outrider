@@ -1932,6 +1932,8 @@ _OTHER_EVENTS = (POSITION_EVENTS + STAR_CLASS_EVENTS + SCAN_EVENTS + DATA_EVENTS
 # outrider.commander.COMMANDER_META and the play_activity table, and each one bumps Journals.commander_version (the page's
 # cue to ask for the open tab again); COMMANDER_ONLY are read for it alone
 COMMANDER_EVENTS = frozenset(outrider.commander.EVENTS)
+# the ones the CMDR tab's Earnings show (sales of data, jumps and deaths are history_version's): mined ore sold, the ships
+EARNINGS_EVENTS = frozenset({"MarketSell", "Loadout"} | {n for n, k in outrider.commander.FOLD_OF.items() if "stored_ships" in k})
 COMMANDER_ONLY = COMMANDER_EVENTS - frozenset(_OTHER_EVENTS) - SRV_TRACKED - CARGO_EVENTS
 PERMIT_BATCH = 200   # S9-S32: id64s per Spansh search when a plotted route is checked for permits
 
@@ -3482,6 +3484,14 @@ def aged(moment, now=None):
         return moment
 
 
+EVERYTHING_DAYS = 3650   # the page's period "everything": no limit, however old (journals began in 2016, EDSM's logs earlier)
+
+
+def since_days(days):
+    """The journal timestamp `days` ago; "" (before every one) for "everything"."""
+    return "" if days >= EVERYTHING_DAYS else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+
+
 def surface_m(lat1, lon1, lat2, lon2, radius):
     """Great-circle metres between two latitude/longitude points on a body of `radius` m."""
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -3725,6 +3735,7 @@ class Journals:
         # reload(): the payload's commander_version, on which the page asks for the view's tab again. Only ever goes
         # up: a rolled-back tick that reads the lines again bumps it again, which only means one more read
         self.commander_version = 0
+        self.earnings_version = 0   # moves only with the lines Earnings reads (EARNINGS_EVENTS): its page asks again on it
         self.mining_version = 0   # moves with every change to a mining stint (the page's cue to read the hotspots again)
         # the live tail's quick scan (S18): per journal its last size and how many stats in a row found it unchanged;
         # `settled` the files unchanged for JOURNAL_SETTLE_STATS stats, which a quick scan does not stat again until
@@ -4346,6 +4357,7 @@ class Journals:
         self.cargo_version += 1
         self.carrier_version += 1
         self.commander_version += 1
+        self.earnings_version += 1
         self.data_seq += 1   # rolled-back rows: whatever was cached from them goes
         self.body_last_seq += 1   # body_last read back: the order's start may have gone back with it
         # a rolled-back tick's offsets went back: a file it read must be stat'd (and read) again, settled or not
@@ -5802,6 +5814,7 @@ class Journals:
         fighting or mining line into its login's row (mined: a MarketSell's mining income, note_mined's answer). Every
         line it is given moves commander_version."""
         self.commander_version += 1
+        self.earnings_version += name in EARNINGS_EVENTS
         keys = outrider.commander.FOLD_OF.get(name, ())
         if keys:
             # the place from journal-derived state replayed in order (pos, sale_dock), not self.docked: meta docked is
@@ -10132,6 +10145,7 @@ class State:
             "previous": with_id(self.journals.prev),
             "commander": self.commander_summary(),
             "commander_version": self.journals.commander_version,   # the Commander view asks again when it moves
+            "earnings_version": self.journals.earnings_version,     # its Earnings tab on this instead
             "vouchers": outrider.commander.vouchers(self.journals.cmdr_view.get("vouchers")),   # S9: the Unsold tile's ⚖ line
             "materials": self.materials_summary(), "jump_range": jr["ly"] if jr else None,
             # the range with the fuel and cargo aboard now (the fuel model), None without the Loadout's mass
@@ -16099,7 +16113,7 @@ class State:
     def history(self, days):
         """Your sessions (gaps of 2 h+ split them), newest first, with what each one achieved,
         plus an all-time row that ignores `days`."""
-        since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+        since = since_days(days)
         sessions = self.sessions(since)
         for s_ in sessions:
             # a session owns everything from its login (or first jump) until the next session's window starts
@@ -16463,7 +16477,7 @@ class State:
     def organics(self, days):
         """Every exobiology sample run (newest first) with what it is worth and whether it was banked,
         plus your codex entries over the same period."""
-        since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+        since = since_days(days)
         runs = [dict(r) for r in self.db.execute(
             """SELECT o.*, b.name AS body_name, (1 - f.bio_x5) AS was_footfalled FROM own_organic o
                LEFT JOIN own_bodies b ON b.system = o.system AND b.body_id = o.body_id

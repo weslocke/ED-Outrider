@@ -174,7 +174,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
     (and mapping them again for a lost first map): with show lost ticked and a <i>within</i> distance, the list is that rescan checklist,
     marked amber part-way and green once everything lost is scanned again (until you sell it). The Lost columns price what is still
     to scan and to map again (with the bonuses you earned, a map as an efficient one; a map counts what it adds on top of the scan), so the two add up.
-    Seen by others: someone else has scanned this since you (checked on Spansh once a day per system, most valuable first; <code>[spansh] watch_firsts</code> turns it off).</div>
+    Seen by others: someone else has scanned this since you (each system checked on Spansh daily for a month, then weekly, at most 150 checks a day, most valuable first; <code>[spansh] watch_firsts</code> turns it off).</div>
   <h3 class="subhead">Left behind <span class="unk">· visited systems within
     <select id="lbRadius"><option>50</option><option selected>100</option><option>200</option></select> ly with work worth going back for</span> <span class="swbar"><button type="button" class="mini swbtn" hidden></button><button type="button" class="mini swclear" hidden title="untick every system ticked for a sweep">✕ untick all</button><span class="swmsg" role="status"></span></span></h3>
   <div class="hint">Bodies the honk counted that you never found, genera the DSS found that you never sampled, bio signals on bodies you never
@@ -923,7 +923,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
       <div class="hint"><b>The Discovery Scanner must be on primary fire</b> in the fire group that is active when you jump.
         Outrider presses Primary Fire's keyboard binding from your controls preset (<b id="autoHonkKey"></b>); give Primary
         Fire one as its second binding if it has none, keeping your trigger as the first (the key field below overrides
-        it). Systems you have already honked are left alone. The keys go to whichever window has focus, so switch
+        it). Systems you have already honked are left alone, unless you untick that below. The keys go to whichever window has focus, so switch
         this off before alt-tabbing away mid-jump.
         <button type="button" class="try" id="autoHonkTest" title="press Primary Fire once, 5 seconds from now">▶ test in 5 s</button>
         <span id="autoHonkTestMsg"></span></div>

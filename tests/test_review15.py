@@ -1223,5 +1223,45 @@ class Page(unittest.TestCase):
         self.assertNotIn("age_s", a)
 
 
+class OtherTabs(unittest.TestCase):
+    """Batch 9 (the page's half: tests/page_unit.js)."""
+
+    def setUp(self):
+        self.db = ed_outrider.open_db(":memory:")
+        self.addCleanup(self.db.close)
+        self.j = ed_outrider.Journals(self.db)
+        self.state = ed_outrider.State(self.db, self.j, types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+
+    def test_everything_is_everything(self):
+        """#99: journals and EDSM logs from over 3,650 days ago were left out."""
+        self.db.execute("INSERT INTO jumps (ts, id64, name, x, y, z) VALUES ('2015-03-02T10:00:00Z', 5, 'Old', 0, 0, 0)")
+        self.assertEqual(len(self.state.history(3650)["sessions"]), 1)
+        self.assertEqual(len(self.state.history(365)["sessions"]), 0)
+        files = [(("2015-03-02T100000",), "a"), (("2015-04-02T100000",), "b"), (("2015-05-02T100000",), "c")]
+        self.assertEqual(len(outrider.log.window(files, 3650)), 3)
+        self.assertEqual(len(outrider.log.window(files, 365)), 1)
+
+    def test_a_bounty_is_no_earnings(self):
+        """#126: a pass over all your history at every limpet."""
+        v = self.j.earnings_version
+        for name in ("Bounty", "LaunchDrone", "MiningRefined"):
+            self.j.handle_commander(name, {"event": name, "timestamp": "2026-12-01T10:00:00Z"}, "2026-12-01T10:00:00Z")
+        self.assertEqual(self.j.earnings_version, v)
+        self.j.handle_commander("Loadout", {"event": "Loadout", "timestamp": "2026-12-01T10:00:00Z", "Ship": "mandalay", "ShipID": 1}, "2026-12-01T10:00:00Z")
+        self.assertEqual(self.state.payload()["earnings_version"], v + 1)
+
+    def test_a_run_under_way_keeps_its_worth_in_the_voice(self):
+        """#92's twin."""
+        b = {"body": "A 1", "up_to": 20_000_000, "started": ["Stratum"], "species": [{"genus": "Bacterium", "up_to": 1_000_000}]}
+        got = outrider.ask.species_worth(b, 2_000_000)
+        self.assertEqual((got["up_to"], got["started"], got["species"]), (19_000_000, True, []))
+
+    def test_the_tablet_has_no_settings_link(self):
+        """#135"""
+        with open(os.path.join(outrider.ROOT, "static", "page.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertTrue('if (TABLET) hEl("hwyAutoStepsLink").replaceWith(' in js)
+
+
 if __name__ == "__main__":
     unittest.main()
