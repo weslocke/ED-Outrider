@@ -27,7 +27,9 @@ asked before every key, so a key is pressed only while the game's window is the 
     python3 -m outrider.target --show          print the steps with your keys (a dry run: nothing is pressed)
     python3 -m outrider.target --show --name "Col 285 Sector AB-C d13-5"
 """
+import itertools
 import os
+import re
 import sys
 import threading
 import time
@@ -146,7 +148,7 @@ PHASES = {1: "open the galaxy map", 2: "go to the search field", 3: "enter the s
 # US keyboard layout: each printable ASCII character as (evdev key, shift)
 def keyboard_layout(run=None, platform=None, window=None, user32=None):
     """S7-S1: this desktop's keyboard layout, as a short name ("us", "de", "us,de"), for the Auto-target box's word on
-    typing (the name is typed by US key positions); None when it cannot be told. Linux: `setxkbmap -query`, else
+    typing (the name is typed by US key positions), a variant in brackets ("us(dvorak)"); None when it cannot be told. Linux: `setxkbmap -query`, else
     `localectl status`; Windows: the layout of `window`'s thread (the game's, a hex id, once a run has found it), else
     the window in front (Windows keeps a layout per window; 0409 is US English). Read only: nothing is pressed."""
     platform = platform or sys.platform
@@ -156,10 +158,12 @@ def keyboard_layout(run=None, platform=None, window=None, user32=None):
                 import ctypes
                 user32 = ctypes.windll.user32
             hwnd = int(window, 16) if window else user32.GetForegroundWindow()
-            lang = user32.GetKeyboardLayout(user32.GetWindowThreadProcessId(hwnd, None) if hwnd else 0) & 0xFFFF
+            hkl = user32.GetKeyboardLayout(user32.GetWindowThreadProcessId(hwnd, None) if hwnd else 0)
+            lang, device = hkl & 0xFFFF, (hkl >> 16) & 0xFFFF   # the language, and the keyboard it is typed with
         except Exception:  # noqa: BLE001 -- unknown is the answer
             return None
-        return "us" if lang == 0x0409 else f"{lang:04x}"
+        return f"{lang:04x}" if lang != 0x0409 else "us" if device in (0, 0x0409) else \
+            {0xF001: "us(international)", 0xF002: "us(dvorak)"}.get(device, "us(another variant)")
     import subprocess
     run = run or subprocess.run
     for argv, label in ((["setxkbmap", "-query"], "layout:"), (["localectl", "status"], "x11 layout:")):
@@ -167,18 +171,29 @@ def keyboard_layout(run=None, platform=None, window=None, user32=None):
             out = run(argv, capture_output=True, text=True, timeout=2).stdout or ""
         except (OSError, subprocess.SubprocessError):
             continue
+        found = {}
         for line in out.splitlines():
-            if line.strip().lower().startswith(label):
-                return line.split(":", 1)[1].strip() or None
+            for key in (label, label.replace("layout", "variant")):
+                if line.strip().lower().startswith(key):
+                    found.setdefault(key, line.split(":", 1)[1].strip())
+        if found.get(label):
+            variants = found.get(label.replace("layout", "variant"), "").split(",")   # one for each layout, or none
+            return ",".join(n.strip() + (f"({v.strip()})" if v.strip() else "")
+                            for n, v in itertools.zip_longest(found[label].split(","), variants, fillvalue="") if n.strip())
     return None
+
+
+US_VARIANTS = ("", "euro", "altgr-intl")   # US layouts whose letters, digits and signs are where a US keyboard has them
 
 
 def entry_check(layout, tool):
     """S7-S1: {typing, paste} in words for the Auto-target box: whether typing a name can work with this layout (US key
     positions are typed), and whether paste has a clipboard tool that leaves the game focused."""
-    first = (layout or "").split(",")[0].strip().lower()
-    typing = ("typing: layout unknown (US key positions are typed: on another layout, prefer paste)" if not first
-              else "typing: US layout ✓" if first in ("us", "en-us") or first.startswith("us(")
+    each = [x.strip().lower() for x in (layout or "").split(",") if x.strip()]
+    us = [x in ("us", "en-us") or x.startswith("us(") and x[3:-1] in US_VARIANTS for x in each]
+    typing = ("typing: layout unknown (US key positions are typed: on another layout, prefer paste)" if not each
+              else "typing: US layout ✓" if all(us)
+              else f"typing: right only while the US layout is the one in use (yours: {layout}): else prefer paste" if us[0]
               else f"typing: US key positions are typed and your layout is {layout}: prefer paste")
     paste = ("paste: no clipboard tool found (install xclip)" if not tool
              else "paste: only wl-copy found: on GNOME it takes the keyboard focus from the game; install xclip"
@@ -369,6 +384,7 @@ class Targeter:
     _music0, _music_t, _fsd0, _closing, _started, _overrode, _say = (_PerRun(), _PerRun(), _PerRun(), _PerRun(),
                                                                      _PerRun(), _PerRun(), _PerRun())
     _keyed = _PerRun()   # a key of this run has gone down
+    _dest0 = _PerRun()   # Status.json's Destination at its first key: still there at the end, it is not this run's (_verify)
     _stale6 = _PerRun()   # the run started on a stale GuiFocus 6 (focus()): it stays the cockpit until this run's map shows
 
     def cancelled(self):
@@ -485,7 +501,7 @@ class Targeter:
         self._say, entry = say, None
         try:
             while True:
-                self._music0 = self._music_t = self._fsd0 = None
+                self._music0 = self._music_t = self._fsd0 = self._dest0 = None
                 self._closing = self._started = self._overrode = self._keyed = self._stale6 = False
                 self._run(result, say, name, id64, status, system, dry, origin, route_end, ly, one_jump, entry)
                 # a pasted name that found nothing (the author, 2026-10-23: the first paste of a run came out empty, the
@@ -555,6 +571,7 @@ class Targeter:
                 result.update(phase=0, label="check before the first key", why=not_front, code="window")
                 return
             self._music0, self._fsd0 = self._music(), self._fsd()   # before the first key: what comes after is this run's
+            self._dest0 = (status() or {}).get("destination")
             self._started = True
             # the Target System key: step 5's last key (a wait after it, set by hand, then runs with the cockpit expected)
             last5 = max((i for i, s in enumerate(steps) if s["phase"] == 5 and s["do"] in ("press", "hold")), default=None)
@@ -827,11 +844,54 @@ class Targeter:
                 dest = (status() or {}).get("destination")
                 # a body of the system you are in (the neutron star targeted before the supercharge) is no wrong
                 # system, only nothing targeted (review 2026-10-23 B1)
-                if isinstance(dest, dict) and dest.get("System") is not None and dest.get("System") != here:
+                # and one that was the target before the run, with no FSDTarget for it since, is still the old target
+                # (review 2026-12-23 #169: a paste that came out empty was said as the wrong system, and not typed)
+                f = self._fsd()
+                old = dest == self._dest0 and not (self._newer(f, self._fsd0) and f[2] == (dest or {}).get("System"))
+                if isinstance(dest, dict) and dest.get("System") is not None and dest.get("System") != here and not old:
                     got = dest.get("Name") or str(dest.get("System"))
-                    raise Abort(st, f"targeted the wrong system: {got}", code="wrong", wrong=got)
+                    raise Abort(st, f"targeted the wrong system: {got}", code="wrong", wrong=got, wrong_id=dest["System"])
                 raise Abort(st, "no system was targeted")
             self.wait(POLL_S)
+
+
+RANGES = {"map_wait": (1.0, 30.0), "search_wait": (0.0, 30.0), "key_delay": (0.0, 1.0), "step_pause": (0.0, 2.0)}   # the server's clamps
+
+
+def checked_config(cfg, say=print):
+    """The config's autotarget_* values as the server reads them (ed_outrider.settings_from): a value it cannot use is
+    said and left out, so its default stands (a bad step ended --show in a traceback, on a config Outrider starts with)."""
+    out = {}
+    for k, v in cfg.items():
+        d = DEFAULTS[k]
+        try:
+            if isinstance(d, list):
+                if not isinstance(v, list) or not v:
+                    raise ValueError("not a list of steps")
+                for x in v:
+                    parse_step(x)
+            elif isinstance(d, dict):
+                v = {canon_key(n): honk.parse_combo(x) if isinstance(x, str) else [] for n, x in v.items()} if isinstance(v, dict) else {"": []}
+                if not all(n in (*ACTIONS, *FIXED_KEYS) and x and all(re.fullmatch(r"KEY_[A-Z0-9_]+", y) for y in x) for n, x in v.items()):
+                    raise ValueError('not a table of keys such as { Enter = "KEY_KPENTER" }')
+                v = {n: "+".join(x) for n, x in v.items()}
+            elif isinstance(d, bool):
+                if v not in (0, 1) or isinstance(v, float):
+                    raise ValueError("not true or false")
+                v = bool(v)
+            elif isinstance(d, float):
+                if isinstance(v, bool):
+                    raise ValueError("not a number of seconds")
+                v = min(RANGES[k][1], max(RANGES[k][0], float(v)))
+            else:
+                v = v.strip().lower() if isinstance(v, str) else v
+                if v not in ("type", "paste"):
+                    raise ValueError('not "type" or "paste"')
+        except (ValueError, TypeError) as e:
+            say(f"[highway] autotarget_{k} is not usable ({e}): using the default")
+            continue
+        out[k] = v
+    return out
 
 
 def main(argv=None):
@@ -863,7 +923,7 @@ def main(argv=None):
 
     class _NoDevice:   # describing needs no virtual keyboard: never opened here
         available, evdev = True, None
-    t = Targeter(_NoDevice(), dirs, t_cfg)
+    t = Targeter(_NoDevice(), dirs, checked_config(t_cfg))
     steps, missing = t.plan()
     for line in t.describe(steps):
         print(line)

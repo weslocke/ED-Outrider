@@ -2,6 +2,26 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 4: the overlay, keys, auto-target, Windows, the launchers
+- **Why:** fourteen bugs from the same review.
+  - On a second monitor with a scaled desktop, the overlay's panels were drawn on the first one. Without `xwininfo`, a
+    game on the monitor at 0,0 was taken to be on the primary one beside it.
+  - "Switch the overlay off and on to try again" did nothing when done within two seconds.
+  - Auto-target took the target from before the run for a wrong one it had picked: a paste that came out empty was not
+    typed, and the old target was named as wrong. After a real wrong target, the route's own check said it again.
+  - The Auto-target box said ✓ for US Dvorak and for "us,de". `python3 -m outrider.target --show` ended in a traceback on
+    a bad `autotarget_*` value. A key bound to a letter that a German or French keyboard has elsewhere was not mentioned.
+  - The ship panel said "illegalcargo", the control rail "you are not in the foot now".
+  - On Windows, the Startup entry was written in UTF-8, which cmd.exe does not read (a folder with an accented letter was
+    not found), and a Pictures folder moved by OneDrive was not found.
+  - The launchers' `--help` printed the overlay step's help first. The clipboard hint was silent on GNOME with only
+    `wl-copy`, which takes the focus from the game.
+- **The change:** a Qt screen's origin is native pixels everywhere; `OverlayRunner.forget`; `_dest0` in the Targeter;
+  `keyboard_layout` names variants; `checked_config`; `honk.layout_note` (a warning only: which key such a keyboard's
+  .binds file means is not confirmed); `unsold.known_folder`; `service.cmd_bytes`.
+- **Tests:** test_review15 (Desktop), test_highway, test_server_mode. Not tried on a scaled second monitor, on Windows, or
+  with another keyboard layout.
+
 ## 2026-12-23 · Whole-codebase review, batch 3: Plot Route and carrier trips
 - **Why:** twelve bugs from the same review.
   - "Plot route" on another tab, and "Plot here" in the Nearest finder, sent Plot Route's form as it was last filled:

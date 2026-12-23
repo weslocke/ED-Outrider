@@ -8401,6 +8401,12 @@ const releasePayloads = async () => {
       speechOn = true; isSpeaker = true; alertSpeak.wrongtarget = true;
       data.moments = [{seq: lastMomentSeq + 1, ts: new Date().toISOString(), kind: "wrong_target", system: "Elsewhere", next: "Neu A", route: "highway"}];
       onData();
+      // the same after an auto-target run that has said it: a card, no words again; said when its own row does not speak
+      const at0 = alertSpeak.autotarget, n0 = [said.length, told.length];
+      for (const on of [true, false]) { alertSpeak.autotarget = on;
+        data.moments = [{seq: lastMomentSeq + 1, ts: new Date().toISOString(), kind: "wrong_target", system: "Else", next: "Neu A", route: "highway", after_run: true}]; onData();
+        if (said.length !== n0[0] + (on ? 0 : 1)) throw new Error("wrong_target after a run: " + JSON.stringify([on, said])); }
+      alertSpeak.autotarget = at0; said.length = n0[0]; told.length = n0[1];
       o.told = told; o.said = said;
       o.row = ALERTS.some(a => a[0] === "wrongtarget") && alertCfgBase().wrongtarget === false && alertSpeakBase().wrongtarget === true &&
         !!ALERT_SHORT.wrongtarget && !!ALERT_NAMES.wrongtarget && SPEECH_SYS_BOUND.has("wrongtarget") &&

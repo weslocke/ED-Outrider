@@ -34,7 +34,18 @@ SAVED_GAMES_GUID = "{4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4}"   # FOLDERID_SavedGa
 
 def saved_games_dir():
     """Windows' Saved Games folder where it really is (a player can move it to another drive; the game writes there,
-    review 2026-10-23 S9-S35), or None: the known-folder call, else the registry's User Shell Folders. Read only."""
+    review 2026-10-23 S9-S35), or None."""
+    return known_folder(SAVED_GAMES_GUID, SAVED_GAMES_GUID)
+
+
+def pictures_dir():
+    """Windows' Pictures folder where it really is (OneDrive's folder backup moves it), or None."""
+    return known_folder("{33E28130-4E1E-4676-835A-98395C3BC3BB}", "My Pictures")
+
+
+def known_folder(guid, value):
+    """A Windows known folder's place, or None: the known-folder call (`guid`), else the registry's User Shell Folders
+    (`value`: its name there). Read only."""
     if os.name != "nt":
         return None
     try:   # SHGetKnownFolderPath(FOLDERID_SavedGames)
@@ -44,7 +55,7 @@ def saved_games_dir():
 
         class GUID(ctypes.Structure):
             _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD), ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
-        u = uuid.UUID(SAVED_GAMES_GUID)
+        u = uuid.UUID(guid)
         g = GUID(u.fields[0], u.fields[1], u.fields[2], (ctypes.c_ubyte * 8)(*u.bytes[8:]))
         out = ctypes.c_wchar_p()
         if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(g), 0, None, ctypes.byref(out)) == 0:
@@ -58,7 +69,7 @@ def saved_games_dir():
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
                             r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
-            return os.path.expandvars(winreg.QueryValueEx(k, SAVED_GAMES_GUID)[0])
+            return os.path.expandvars(winreg.QueryValueEx(k, value)[0])
     except Exception:  # noqa: BLE001
         return None
 

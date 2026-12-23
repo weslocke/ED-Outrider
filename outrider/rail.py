@@ -25,6 +25,7 @@ SAMPLE_TOOL = "$humanoid_sampletool_name;"   # Status.json SelectedWeapon with t
 CONTEXTS = ("ship", "srv", "nomad", "fighter", "foot")
 CONTEXT_LABEL = {"ship": "Ship controls", "srv": "SRV controls", "nomad": "Nomad controls", "fighter": "Fighter controls",
                  "foot": "On foot"}
+CONTEXT_PLACE = {"ship": "in the ship", "srv": "in the SRV", "nomad": "in the Nomad", "fighter": "in the fighter", "foot": "on foot"}
 # which controls preset a context's actions are bound in: StartPreset.4.start's line (General, Ship, SRV, On foot)
 CATEGORY = {"ship": "ship", "nomad": "ship", "fighter": "ship", "srv": "srv", "foot": "foot"}
 

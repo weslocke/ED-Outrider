@@ -650,8 +650,8 @@ def run_window(client, title_hint=None):   # pragma: no cover - needs a display;
         for s in QGuiApplication.screens():
             g, dpr = s.geometry(), s.devicePixelRatio()
             infos.append(overlay_tracking.ScreenInfo(s.name(), (g.x(), g.y(), g.width(), g.height()),
-                                                     (round(g.x() * dpr), round(g.y() * dpr), round(g.width() * dpr),
-                                                      round(g.height() * dpr)), dpr))
+                                                     # Qt keeps a screen's top-left native (native_monitors)
+                                                     (g.x(), g.y(), round(g.width() * dpr), round(g.height() * dpr)), dpr))
         return screen_for(infos, st.x + st.width / 2, st.y + st.height / 2)
 
     def overlay_window(w, title):

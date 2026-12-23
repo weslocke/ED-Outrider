@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import io
 import json
+import logging
 import math
 import os
 import shutil
@@ -20,12 +21,21 @@ from support import ed_outrider  # also puts the repository root on sys.path
 
 import outrider.auth  # noqa: E402
 import outrider.cargo  # noqa: E402
+import outrider.honk  # noqa: E402
 import outrider.log  # noqa: E402
 import outrider.materials  # noqa: E402
 import outrider.orbits  # noqa: E402
+import outrider.overlay_runner  # noqa: E402
+import outrider.overlay_tracking  # noqa: E402
+import outrider.rail  # noqa: E402
+import outrider.screenshots  # noqa: E402
 import outrider.serverlog  # noqa: E402
+import outrider.service  # noqa: E402
+import outrider.target  # noqa: E402
 from test_cargo import trade_answer  # noqa: E402
 from test_settings import TempConfig  # noqa: E402
+
+LOG = logging.getLogger("review15")
 
 
 class Config(TempConfig):
@@ -478,6 +488,136 @@ class Routes(unittest.TestCase):
         with unittest.mock.patch.object(self.state, "game_target", lambda: {"id64": 5, "name": "Colonia", "via": "fsd"}):
             self.assertEqual(self.state.payload()["game_target"], {"name": "Colonia", "id": "5"})
         self.assertIsNone(self.state.payload()["game_target"])
+
+
+class Desktop(unittest.TestCase):
+    """Batch 4: the overlay, the keys, auto-target, Windows and the launchers (auto-target's runs: tests/test_highway.py)."""
+
+    def test_a_game_on_a_scaled_second_screen(self):
+        """#0: Qt keeps a screen's top-left native; multiplied by the ratio, the panels landed on the first screen."""
+        T = outrider.overlay_tracking
+        second = T.ScreenInfo("B", (3840, 0, 1920, 1080), (3840, 0, 3840, 2160), 2.0)
+        self.assertEqual(T.native_rect_to_qt((3840, 0, 3840, 2160), second), (3840, 0, 1920, 1080))
+        self.assertEqual(T.native_rect_to_qt((4040, 100, 800, 600), second), (3940, 50, 400, 300))
+
+    def test_without_xwininfo_wmctrls_place_is_kept(self):
+        """#166: a game on the monitor at 0,0 was moved to a primary one beside it."""
+        T = outrider.overlay_tracking
+        monitors = [("primary", 1920, 0, 1920, 1080), ("left", 0, 0, 1920, 1080)]
+        S = lambda x, y: T.WindowState(x=x, y=y, width=1920, height=1080, is_foreground=True, is_visible=True, identifier="0x1")
+        at = lambda x, y: (lambda st: (st.x, st.y))(T._augment_state_with_monitors(S(x, y), monitors, LOG))
+        self.assertEqual((at(0, 0), at(1920, 0)), ((0, 0), (1920, 0)))
+
+    def test_switched_off_and_on_tries_again_at_once(self):
+        """#168: off and on between two of the runner's looks left "it keeps stopping" standing."""
+        R = outrider.overlay_runner
+        run = R.OverlayRunner("http://x", popen=None, has_qt=lambda: True, log=lambda *a: None)
+        run.state, run.why, run.crashes, run.next_try, run.install_error = "failed", "it keeps stopping", 9, 1e12, "no pip"
+        run.forget()
+        self.assertEqual((run.state, run.why, run.crashes, run.next_try, run.install_error), ("off", None, 0, 0.0, None))
+
+    def test_the_launchers_help_is_outriders(self):
+        """#192: --help printed the overlay step's own help first, and --set was taken for --setup."""
+        R = outrider.overlay_runner
+        with unittest.mock.patch.object(R, "setup") as setup, contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(R.main(["--setup", "--help"]), 0)
+            self.assertEqual(R.main(["--set"]), 0)
+            self.assertEqual((setup.called, out.getvalue()), (False, ""))
+            R.main(["--setup", "--port", "8"])
+            self.assertTrue(setup.called)
+
+    def test_keyboard_layouts(self):
+        """#171: a Dvorak variant, and a second layout, passed for a US keyboard."""
+        import subprocess
+        import support
+        T, K = outrider.target, support.REAL_KEYBOARD_LAYOUT
+        words = lambda x: T.entry_check(x, None)["typing"]
+        ran = lambda text: K(platform="linux", run=lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout=text))
+        self.assertEqual(ran("layout:     us\nvariant:    dvorak\n"), "us(dvorak)")
+        self.assertEqual(ran("layout:     us,de\nvariant:    ,nodeadkeys\n"), "us,de(nodeadkeys)")
+        self.assertEqual(ran("layout:     us\n"), "us")
+        for good in ("us", "us(altgr-intl)", "us,us(euro)"):
+            self.assertEqual(words(good), "typing: US layout ✓", good)
+        self.assertIn("your layout is us(dvorak): prefer paste", words("us(dvorak)"))
+        self.assertIn("only while the US layout is the one in use (yours: us,de)", words("us,de"))
+
+        def windows(hkl):
+            u = types.SimpleNamespace(GetForegroundWindow=lambda: 0, GetKeyboardLayout=lambda t: hkl)
+            return K(platform="win32", window=None, user32=u)
+        self.assertEqual([windows(h) for h in (0x04090409, 0xF0020409, 0xF0010409, 0x04070409, 0x04070407)],
+                         ["us", "us(dvorak)", "us(international)", "us(another variant)", "0407"])
+
+    def test_show_reads_values_as_the_server(self):
+        """#173: what the server takes in another form, or clamps, --show takes so too."""
+        T = outrider.target
+        odd = {"entry": " Paste", "map_wait": "8", "search_wait": -1, "key_delay": 100, "step_pause": 9, "route_target": 1, "keys": {"enter": "kpenter"}}
+        args = argparse.Namespace(journals=None, legacy=None, host=None, port=None, radius=None, db=None)
+        server = ed_outrider.settings_from({"highway": {"autotarget_" + k: v for k, v in odd.items()}}, args)["highway"]
+        got = T.checked_config(odd, self.fail)
+        self.assertEqual(got, {k: server["autotarget_" + k] for k in odd})
+        said = []
+        self.assertEqual(T.checked_config({"map_wait": True, "route_target": "yes", "keys": {"Enter": "KEY_A B"}}, said.append), {})
+        self.assertEqual(len(said), 3)
+
+    def test_show_leaves_out_a_bad_value(self):
+        """#173: a bad autotarget_* value ended --show in a traceback; the server says it and uses the default."""
+        T, said = outrider.target, []
+        good = {"entry": "paste", "keys": {"Enter": "KEY_KPENTER"}}
+        self.assertEqual(set(T.checked_config(dict(good), said.append)), set(good))
+        self.assertEqual(said, [])
+        bad = {"entry": "speak", "keys": {"Enter": 5}}
+        step = next(k for k, v in T.DEFAULTS.items() if isinstance(v, list))
+        bad[step] = ["no such step at all"]
+        self.assertEqual(T.checked_config(bad, said.append), {})
+        self.assertEqual(len(said), 3)
+        self.assertEqual(T.checked_config({"keys": {"NoSuchControl": "KEY_A"}}, said.append), {})   # as the server has it
+
+    def test_the_panels_legal_state_has_spaces(self):
+        """#172"""
+        import outrider.panel as P
+        light = next(x for x in P.lights(1 << 24, legal="IllegalCargo") if x["id"] == "wanted")
+        self.assertEqual(light["words"], "illegal cargo")
+
+    def test_a_letter_another_layout_moves_is_said(self):
+        """#170: keys are pressed by their US place; a German keyboard's Z is not there."""
+        import xml.etree.ElementTree as ET
+        H = outrider.honk
+        root = lambda lay: ET.fromstring(f"<Root><KeyboardLayout>{lay}</KeyboardLayout></Root>")
+        self.assertIn("on a de-DE keyboard Z may be another key", H.layout_note(root("de-DE"), ["KEY_Z"]))
+        for lay, key in (("de-DE", "KEY_K"), ("en-US", "KEY_Z"), ("en-GB", "KEY_Z"), ("fr-CA", "KEY_A"), ("", "KEY_Z")):
+            self.assertEqual(H.layout_note(root(lay), [key]), "", (lay, key))
+        self.assertIn("Y may", H.layout_note(root("sr-Latn-RS"), ["KEY_Y"]))
+        self.assertIn("A and", H.layout_note(root("fr-FR"), ["KEY_A", "KEY_W"]))
+        self.assertEqual(H.layout_note(ET.fromstring("<Root/>"), ["KEY_Z"]), "")
+
+    def test_rail_places(self):
+        """#57: "you are not in the foot now"."""
+        self.assertEqual(set(outrider.rail.CONTEXT_PLACE), set(outrider.rail.CONTEXTS))
+        self.assertEqual(outrider.rail.CONTEXT_PLACE["foot"], "on foot")
+
+    def test_the_real_pictures_folder(self):
+        """#11: OneDrive's folder backup moves Pictures away from beside Saved Games."""
+        S = outrider.screenshots
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        journals = os.path.join(tmp, "Saved Games", "Frontier Developments", "Elite Dangerous")
+        old = os.path.join(tmp, "Pictures", "Frontier Developments", "Elite Dangerous")
+        real = os.path.join(tmp, "OneDrive", "Pictures")
+        for d in (journals, old, os.path.join(real, "Frontier Developments", "Elite Dangerous")):
+            os.makedirs(d)
+        find = lambda known: S.pictures_from_journals([journals], lambda: known)
+        with unittest.mock.patch.dict(os.environ, {"USERPROFILE": tmp}):
+            self.assertEqual(find(real), os.path.join(real, "Frontier Developments", "Elite Dangerous"))
+            self.assertEqual((find(None), find(os.path.join(tmp, "none"))), (old, old))
+
+    def test_the_startup_files_code_page(self):
+        """#9: cmd.exe reads a .cmd in the console's code page: C:\\Users\\Jörg in UTF-8 was not found."""
+        B = outrider.service.cmd_bytes
+        text = '@echo off\r\ncall "C:\\Users\\Jörg\\launch_outrider.bat"\r\n'
+        self.assertEqual(B(text, "cp850"), text.encode("cp850"))
+        self.assertEqual(B(text.replace("ö", "o"), "cp850"), text.replace("ö", "o").encode())
+        polish = text.replace("ö", "Щ")
+        self.assertEqual(B(polish, "cp850").decode("utf-8"), polish.replace("off\r\n", "off\r\nchcp 65001 >nul\r\n"))
 
 
 if __name__ == "__main__":

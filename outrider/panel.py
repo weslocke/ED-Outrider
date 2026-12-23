@@ -6,6 +6,7 @@ known harmless-or-explained cause). `latched`: nothing says it ended, so a tap c
 that depend on a browser's own settings (hull, fuel, unsold data, rebuy) are the page's (`shipPageLights`). What the game
 reports about modules was tested in game on 2026-11-09: docs/JOURNAL_REFERENCE.md.
 """
+from .honk import action_label
 
 FLAG_DOCKED, FLAG_LANDED, FLAG_SHIELDS_UP = 1 << 0, 1 << 1, 1 << 3
 FLAG_SILENT, FLAG_SCOOPING = 1 << 10, 1 << 11
@@ -67,7 +68,7 @@ def lights(flags, legal=None, settling=False, life_support=None, off_words=(), s
         light("interdiction", "warning", "being interdicted") if interdicted else light("interdiction"),
         light("under_attack", "warning", "tap to clear", True) if under_attack else light("under_attack"),
         light("canopy", "warning", "breached · tap to clear", True) if canopy else light("canopy"),
-        light("wanted", "caution", str(legal).lower()) if legal not in LEGAL_FINE else light("wanted"),
+        light("wanted", "caution", action_label(legal).lower()) if legal not in LEGAL_FINE else light("wanted"),
         light("mass_lock", "advisory", "mass locked") if in_ship and flags & FLAG_MASS_LOCKED else light("mass_lock"),
         light("fsd", "advisory", "charging" if charging else "cooldown") if charging or cooldown else light("fsd"),
         light("silent", "caution", "on") if in_ship and flags & FLAG_SILENT else light("silent"),

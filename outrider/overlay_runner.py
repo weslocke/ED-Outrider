@@ -58,12 +58,19 @@ class OverlayRunner:
             return {"state": "install_failed", "why": self.install_error}
         return {"state": self.state, "why": self.why}
 
+    def forget(self):
+        """Switched off: a failed install or a window that gave up is tried again when it is switched on, however soon
+        (tick looks every couple of seconds only)."""
+        self.crashes, self.next_try, self.install_error = 0, 0.0, None
+        if self.state == "failed":
+            self.state, self.why = "off", None
+
     def tick(self, want):
         """Start, keep or stop the window as `want` says."""
         if not want:
             self.stop()
-            self.state, self.why, self.crashes, self.next_try = "off", None, 0, 0.0
-            self.install_error = None   # switched off and on: a failed install is tried again
+            self.state, self.why = "off", None
+            self.forget()
             return
         if self.proc is not None:
             code = self.proc.poll()
@@ -231,11 +238,12 @@ def setup(config, python=None, has_qt=has_pyqt6, run=subprocess.run, which=shuti
 
 def main(argv=None):
     """python -m outrider.overlay_runner --setup [Outrider's own arguments]: the launchers' PyQt6 step (setup())."""
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    # no -h of its own: the launchers pass every argument here first, and `./launch_outrider.sh --help` is Outrider's
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], add_help=False, allow_abbrev=False)
     ap.add_argument("--setup", action="store_true", help="install PyQt6 when [overlay] enabled is true in the config")
     ap.add_argument("--config", default=os.path.join(ROOT, "ed_outrider.toml"))
-    args, _ = ap.parse_known_args(argv)   # the rest are Outrider's (--port, ...), passed through by the launchers
-    if args.setup:
+    args, rest = ap.parse_known_args(argv)   # the rest are Outrider's (--port, ...), passed through by the launchers
+    if args.setup and not {"-h", "--help"} & set(rest):
         setup(args.config)
     return 0
 

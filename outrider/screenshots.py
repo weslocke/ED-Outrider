@@ -154,10 +154,15 @@ def plan_paths(cfg, fields, root, exists=os.path.exists):
         n += 1
 
 
-def pictures_from_journals(dirs):
+def pictures_from_journals(dirs, known=None):
     """The game's Pictures folder beside its Saved Games: ...\\Saved Games\\Frontier Developments\\Elite Dangerous ->
     ...\\Pictures\\Frontier Developments\\Elite Dangerous (Windows; under Proton the prefix's users/steamuser), the first
-    that exists; None for none."""
+    that exists; None for none. On Windows the Pictures folder where it really is comes first (`known`, default
+    unsold.pictures_dir: OneDrive's folder backup moves it, and an old one may be left beside Saved Games)."""
+    from . import unsold
+    real = (known or unsold.pictures_dir)()
+    if real and os.path.isdir(os.path.join(real, *PICTURES_TAIL)):
+        return os.path.join(real, *PICTURES_TAIL)
     for d in dirs or []:
         parts = os.path.normpath(str(d)).split(os.sep)
         for i in range(len(parts) - 1, -1, -1):

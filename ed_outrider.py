@@ -10013,6 +10013,7 @@ class State:
         self._rc_copied = (meta_get(db, "riches") or {}).get("arrival_ts")
         self._rc_open = (None, (None, []))   # riches_next_open's cache (S12)
         self._tc_said = collections.OrderedDict()   # S11: the wrong targets said, (route kind, id, next index, target)
+        self._tc_run_said = None   # the wrong system an auto-target run has just said itself (_autotarget_done)
         # the notices banner (S5a; run() gives it the board its start-up warnings went to) and Outrider's own log
         # (S5b: GET /api/serverlog; None when the streams are not teed, as in tests)
         self.notices = outrider.notices.Board(on_change=self.bump)
@@ -12217,6 +12218,8 @@ class State:
         note = None
         if changes:
             self.overlay_cfg.update(changes)
+            if changes.get("enabled") is False and self.overlay_runner:
+                self.overlay_runner.forget()   # "switch the overlay off and on to try again": at once, not at its next look
             out, status = self.config_save({"overlay": changes})
             if status != 200:
                 note = f"in use until Outrider stops, but the config file could not keep it: {out.get('error')}"
@@ -22705,16 +22708,23 @@ class State:
             tc, rid, nx = self.survey_target_check(rc, rows), (rc or {}).get("id"), self.survey_jump_next(rc, rows) if rc else None
         else:
             return False
+        if tc and tc["ok"]:
+            self._tc_run_said = None
         if not tc or tc["ok"] or tc["ahead"] or self.autotarget_busy():
             return False
         key = (kind, rid, nx, tc["id"])
+        run_said, self._tc_run_said = self._tc_run_said, None
         if key in self._tc_said:
             return False
         self._tc_said[key] = True
         while len(self._tc_said) > WRONG_TARGET_KEEP:
             self._tc_said.popitem(last=False)
+        # an auto-target run that ended on it has said so: the page then leaves the words out, where its own row spoke. The
+        # run names Status.json's Destination, the first hop of a route plotted in game; this check its end
+        after = run_said is not None and time.monotonic() - run_said[1] < 60 and str(run_said[0]) in (str(tc["id"]), str((st["destination"] or {}).get("System")))
         now = time.time() if now is None else now
-        self.journals.moment("wrong_target", iso_ts(now), system=tc["name"], next=tc["next"], route=kind)
+        self.journals.moment("wrong_target", iso_ts(now), system=tc["name"], next=tc["next"], route=kind,
+                             **({"after_run": True} if after else {}))
         self.bump()
         return True
 
@@ -23004,7 +23014,7 @@ class State:
         if not ctx:
             return {"error": f"no rail now: {why}"}, 409
         if ctx != context:
-            return {"error": f"you are not in the {context} now ({outrider.rail.CONTEXT_LABEL[ctx]})"}, 409
+            return {"error": f"you are not {outrider.rail.CONTEXT_PLACE.get(context, 'there')} now ({outrider.rail.CONTEXT_LABEL[ctx]})"}, 409
         b = next((x for x in self.rail_info()["buttons"] if x["id"] == id_), None)
         if not b:
             return {"error": "no such button in this set"}, 404
@@ -23028,7 +23038,7 @@ class State:
         def still():   # under the keyboard's lock, just before the key: still in that context, game live and in front
             c, w = outrider.rail.context_of(self.journals.status_json, (self.journals.vehicle or {}).get("srv_type"))
             if c != context:
-                return f"no longer in the {context}" + (f" ({w})" if w else "")
+                return f"no longer {outrider.rail.CONTEXT_PLACE[context]}" + (f" ({w})" if w else "")
             return front() if front else None
         try:
             await asyncio.get_running_loop().run_in_executor(None, lambda: self.honker.tap(keys, check=still))
@@ -23325,6 +23335,7 @@ class State:
             f"{name} {why}" if already else f"failed to target {name} at step {res.get('phase')} ({res.get('label')}): {why}"))
         if say and not already and not res.get("dry_run"):
             wrong = res.get("wrong") if res.get("code") == "wrong" else None   # said by name: you must not jump to it (Q3)
+            self._tc_run_said = (res.get("wrong_id"), time.monotonic()) if wrong and not end else None
             self.journals.moment("autotarget", iso_ts(time.time()), ok=ok, system=name, phase=res.get("phase"), why=why,
                                  text=(f"{name} was not found. That is probably the end of the boxel." if end
                                        else f"Not targeting {name}: Elite is not the active window. Click into the game."

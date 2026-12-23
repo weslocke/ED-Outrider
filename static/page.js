@@ -13318,6 +13318,7 @@ function onData() {
       }
       else if (m.kind === "wrong_target" && m.system && m.next)   // S11: the game targets another system than the next stop
         alertOut("wrongtarget", `Targeted ${m.system}, not the next stop`, `the next stop is ${m.next}`, {tag: "wrong_target",
+                 quiet: m.after_run && alertSpeak.autotarget ? "auto-target has just said it" : false,
                  say: () => line("wrong_target", {system: m.system, next: m.next}, `You've targeted ${m.system}. The next stop is ${m.next}.`)});
       else if (m.kind === "docking" && m.what === "granted" && m.pad != null)   // #3: the pad, said every time (the author);
         // #12: then where it is, a plain sentence after the personality's line (the green lights now and then: the server's)

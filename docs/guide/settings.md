@@ -237,7 +237,7 @@ Every key takes effect at once. `~/` in a folder is your home folder. Screenshot
 | Key | Default | What it does |
 |---|---|---|
 | `enabled` | false | |
-| `pictures` | "" | "": the game's Pictures folder, found beside its journals. |
+| `pictures` | "" | "": the game's Pictures folder, found beside its journals (on Windows, wherever your Pictures folder is). |
 | `folder` | "" | "": that folder's `Converted`. |
 | `by_cmdr` | true | |
 | `by_system` | false | |
