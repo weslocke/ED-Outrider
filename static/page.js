@@ -1898,7 +1898,8 @@ function nowThen(plan, i, l) {
 }
 function nowSystemNext(c) {
   const {hd, l, w, plan, here} = c, a = pinActive();
-  const found = here && here.value_now ? `<span title="the unsold estimate gained in this system">${credits(here.value_now)} cr found here</span>` : "";
+  const gained = here ? here.value_now : hd && hd.value_now;   // no Nearby row while its centre is elsewhere
+  const found = gained ? `<span title="the unsold estimate gained in this system">${credits(gained)} cr found here</span>` : "";
   // #16: guided to a pin on a body from orbit
   if (a) return nowNextCard({what: `📍 <b>${esc(a.name)}</b>`, right: nowParts([`<b>${esc(surfDist(a.dist))}</b>`, esc(pinTurnWords(a))]), cls: "pin",
                              then: nowParts([found])});
@@ -5365,7 +5366,7 @@ function render() {
   document.getElementById("here").innerHTML = !p ? esc(noJumpText()) :
     `<span class="copy" data-name="${esc(p.name)}" title="click to copy"` +
     (known ? ` data-pop data-id="${esc(here.id)}"` : "") + `>${esc(p.name)}</span>` + (here ? firstsIcon(here.firsts) : "") +
-    (here ? bmIcon(here.id, here.name, bms) : "") + (from ? ` <span class="from" title="${esc(from)}">${esc(from)}</span>` : "");
+    bmIcon(posId(), p.name, bms) + (from ? ` <span class="from" title="${esc(from)}">${esc(from)}</span>` : "");
   refocus("here", fkHere);
   applyAppMode();
   placeOverview();

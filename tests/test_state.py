@@ -2077,9 +2077,9 @@ class BatchAIntegrity(unittest.TestCase):
         import re
         import types
         # every *_task the State keeps (complete review 2026-10-30: the carrier trip's plot, the Boxel view's asks, the
-        # colours' Retry and the screenshot converter were missed), but the backup's: finish_backup waits for those
+        # colours' Retry were missed), but the backup's and the screenshots': finish_backup and finish_shot wait for those
         src = inspect.getsource(ed_outrider.State)
-        names = set(re.findall(r"self\.(\w+_task)\s*=", src)) - {"backup_task", "backup_wait_task"}
+        names = set(re.findall(r"self\.(\w+_task)\s*=", src)) - {"backup_task", "backup_wait_task", "shots_task"}
         self.assertGreater(len(names), 20)
         for n in names:
             setattr(self.state, n, n)

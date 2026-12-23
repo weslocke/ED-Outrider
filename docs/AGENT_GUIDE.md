@@ -498,7 +498,8 @@ Ids: a system id64 can exceed 2^53, so the page compares the string `id` fields,
   watcher or sender gets the same, and a name in `TASK_NAMES`). Full review 2026-10-23, fix batch 1. Every task the
   State keeps (a `*_task` attribute, or `boxel_tasks` / `upload_tasks`) goes in `State.background_tasks`, cancelled
   at shutdown before the database closes (`test_state`'s `test_shutdown_cancels_every_background_task` scans for a
-  `*_task` left out; the backup's own are waited for instead).
+  `*_task` left out; the backup's own and the screenshots' are waited for
+  instead).
 - **Outgoing HTTPS goes through `outrider/tls.py`**: a new aiohttp session is `ClientSession(...,
   connector=outrider.tls.connector())`, a urllib download `outrider.tls.urlopen(url, timeout=)` (issue #9: the system
   store plus certifi's). `tests/test_tls.py` walks the source and fails on one that forgets.

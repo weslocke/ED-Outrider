@@ -9689,6 +9689,7 @@ class State:
         self.nsp_report_key, self.nsp_report_task = None, None   # the arrival the phenomena line was looked up for, its ask
         self.shots_cfg = dict(outrider.screenshots.DEFAULTS)   # [screenshots] (run() sets it; Settings applies it at once)
         self.shots_queue, self.shots_task = [], None   # shots waiting for the converter, its task (one at a time)
+        self.shots_stop = threading.Event()   # Outrider is stopping: the shot waited for is given up, the one converting ends
         self.shots_current = None   # the shot being converted now: out of the queue, not yet recorded (the backlog skips it)
         self.shots_last = None     # the last conversion: {ok, ts, full, subject, error} (Settings and the card)
         self._sights = (None, [], {})      # (meta sights' checked, entries, by id64): read again when a check stored new ones
@@ -9951,6 +9952,8 @@ class State:
         self.riches_task = None
         self.carrier_trip_plotting = None   # #19: {state, from, to, started, error} of the last carrier trip plot
         self._pin_seen = None   # #16: (the active pin's id, the distance band said last)
+        self._pins_at = set()   # ids of pins made (or reset) where you were, not left since: no arrival yet
+        self._pin_left = None   # the active pin just left so: its bands are taken back while you move away
         self.pins_version = 0   # every pin change, anywhere (the payload's pins.v: other windows ask for the list again)
         self._pin_key = None    # #16: the guidance last sent (the page hears of a change)
         self.carrier_trip_task = None
@@ -10795,7 +10798,7 @@ class State:
                     way = which_way(surface_bearing(h["lat"], h["lon"], rig["lat"], rig["lon"]), h.get("heading"))
                     j.moment("rig_leash", iso_ts(now), n=rig["n"], dist=round(d), lost=False, way=way,
                              text=f"Rig {rig['n']} is {d / 1000:.1f} kilometres away, {way}; it is lost at {RIG_LOST_M / 1000:g}.")
-                elif d < RIG_WARN - 200 and level:
+                elif d < max(RIG_WARN - 200, RIG_WARN * 0.8) and level:   # (200 m under a rig_warn of 150 was never)
                     self._rig_leash[rig["id"]] = 0   # back in range: warn again next time
         wrote |= self.note_location(h)
         if wrote:
@@ -10977,27 +10980,29 @@ class State:
     def note_location(self, h):
         """Arrived at a targeted planetary mining location (Status.json Destination #index=N, in this system): your
         position becomes its marker LN on this body, the first time you are down there with it targeted, and again
-        at each landing of your ship with it targeted (where the ship set down is the location). True when stored."""
+        at each landing of your ship with it targeted (where the ship set down is the location). Only the one targeted
+        as you came down: another one locked while on the ground is somewhere else. True when stored."""
         st = self.journals.status_json or {}
         d = st.get("destination") if st.get("live") else None
         m = MINING_LOCATION_RE.search((d or {}).get("Name") or "")
-        landed = bool(h and h["flags"] & FLAG_LANDED and not h["flags"] & FLAG_IN_SRV)
-        if not landed:
-            self._location_landing = None
-        if not (m and h and d.get("System") == h["system"]):
-            return False
-        if d.get("Body") not in (None, h["body_id"]) and self.db.execute(
-                "SELECT 1 FROM own_bodies WHERE system=? AND body_id=?", (h["system"], d["Body"])).fetchone():
-            return False   # a location on another body of this system
+        if not h:
+            return False   # no position (the game closed, a menu): the landing under way stays
+        landed = bool(h["flags"] & FLAG_LANDED and not h["flags"] & FLAG_IN_SRV)
         if not (landed or h["flags"] & FLAG_IN_SRV or h["flags2"] & 1):
+            self._location_landing = None   # flying
             return False
-        idx = int(m.group(1))
-        key = (h["system"], h["body_id"], idx)
-        have = self.db.execute("SELECT 1 FROM mining_locations WHERE system=? AND body_id=? AND idx=?", key).fetchone()
-        if have and not (landed and self._location_landing != key):
+        key = None
+        if m and d.get("System") == h["system"] and not (d.get("Body") not in (None, h["body_id"]) and self.db.execute(
+                "SELECT 1 FROM own_bodies WHERE system=? AND body_id=?", (h["system"], d["Body"])).fetchone()):
+            key = (h["system"], h["body_id"], int(m.group(1)))   # not a location on another body of this system
+        here = self._location_landing
+        if here is None or here["on"] != (h["system"], h["body_id"]):   # just down: the one targeted now is this landing's
+            here = self._location_landing = {"on": (h["system"], h["body_id"]), "key": key, "ship": False}
+        if key is None or key != here["key"] or here["ship"]:
             return False
-        if landed:
-            self._location_landing = key
+        if not landed and self.db.execute("SELECT 1 FROM mining_locations WHERE system=? AND body_id=? AND idx=?", key).fetchone():
+            return False
+        here["ship"] = landed   # where the ship set down: once per landing
         self.db.execute("INSERT OR REPLACE INTO mining_locations VALUES (?, ?, ?, ?, ?, ?, ?)",
                         (*key, h["name"], h["lat"], h["lon"], st.get("ts")))
         return True
@@ -11838,7 +11843,8 @@ class State:
                 "on_body": ob, "body": bodies.get(ob["body"]) if ob else None,
                 "sampling": self.sampling_summary() if ob else None,
                 "detail_ready": detail is not None, "leaving": (detail or {}).get("leaving"), "plan_first": self.plan_first_body(), "plan_skip": self.plan_skip_bodies(),
-                "value_now": (self.systems.get(pos["id64"]) or {}).get("value_now"),
+                # Nearby's row first, as the page; with a chosen centre it has none here
+                "value_now": (self.systems.get(pos["id64"]) or detail or {}).get("value_now"),
                 "destination": dest["name"] if dest else None,
                 "destination_ls": dest.get("dist_ls") if dest else None,
                 "this_session": self.this_session(), "last_session": self.last_session()}
@@ -12756,7 +12762,7 @@ class State:
         count, cap = sum(v.get("count") or 0 for v in lines.values()) if lines else sc.get("count"), (j.ship or {}).get("cargo_capacity")
         free = max(0, cap - count) if isinstance(cap, (int, float)) and isinstance(count, (int, float)) else None
         held = sorted(((k, v.get("count") or 0) for k, v in lines.items() if k != "drones" and v.get("count")), key=lambda x: -x[1])[:3]
-        full_min = (0 if free == 0 else round(free * 60 / tph)) if tph and free is not None else None
+        full_min = (0 if free == 0 else max(1, round(free * 60 / tph))) if tph and free is not None else None
         ring = short_name(row["system_name"], row["ring"] or "")
         name = j.mineral_name(hotspot) if hotspot else "no hotspot" if hotspot == "" else None
         bits = [f"⛏ {ring}" + (f" · {name}" if name else "")]
@@ -13468,7 +13474,8 @@ class State:
         holding = [(outrider.cargo.spansh_name(names, x["name"], x.get("id")) or x["name"], x["count"]) for x in lines]
         own = next((x for x in ship["lines"] if x["id"] == i), None) if src == "ship" else None
         avg = own["avg"] if own and own.get("avg") else None
-        rows = outrider.cargo.market_rows(d.get("results"), name, mode, tons, holding=holding, avg=avg,
+        free = own["count"] - (own.get("priced") or 0) if avg else 0   # tons that cost nothing (mined, collected)
+        rows = outrider.cargo.market_rows(d.get("results"), name, mode, tons, holding=holding, avg=avg, free=free,
                                           laden=self.range_now() or (self.journals.ship or {}).get("max_range"), pad=pad)
         self.note_listed(rows)
         return {"commodity": name, "mode": mode, "tons": tons, "from": src, "where": where, "avg": avg,
@@ -13510,7 +13517,7 @@ class State:
             if legal and not name:
                 left.append({"name": x["name"], "tons": legal, "why": "no market data on Spansh"})
             elif legal:
-                lines.append((name, legal, x.get("avg")))
+                lines.append((name, legal, x.get("avg"), max(0, legal - (x.get("priced") or 0))))
         if not lines:
             return {"error": "nothing in the hold to sell", "left_out": left}, 409
         pad = ship.get("pad")
@@ -13520,11 +13527,11 @@ class State:
         # filled the 20 results, then were dropped, and pushed the stations out: review 8)
         order = "near" if sort == "near" else "price"
         bodies = [outrider.cargo.market_query(n, "sell", 1, ref, within=within, age_days=age, pad=pad, sort=order)
-                  for n, _, _ in asked]
+                  for n, *_ in asked]
         if carriers:
             fresh = max(1, min(age, outrider.cargo.HOLD_CARRIER_FRESH_S // 86400))
             bodies += [outrider.cargo.market_query(n, "sell", 1, ref, within=within, age_days=fresh, pad=pad,
-                                                   carriers="only", sort=order) for n, _, _ in asked]
+                                                   carriers="only", sort=order) for n, *_ in asked]
         got = await asyncio.gather(*(self.spansh.market_search(b) for b in bodies), return_exceptions=True)
         failed = [x for x in got if isinstance(x, BaseException)]
         for x in failed:
@@ -13538,7 +13545,7 @@ class State:
                                         laden=self.range_now() or (self.journals.ship or {}).get("max_range"),
                                         own_names=own, sort=sort, pad=pad)
         self.note_listed(rows)
-        return {"lines": [{"name": n, "tons": t, "avg": a} for n, t, a in lines], "asked": [n for n, _, _ in asked],
+        return {"lines": [{"name": n, "tons": t, "avg": a} for n, t, a, _free in lines], "asked": [n for n, *_ in asked],
                 "left_out": left, "sort": sort, "within": within, "age": age, "carriers": carriers, "pad": pad,
                 "pad_known": bool(pad), "where": ref.get("name"), "rows": rows, "names_missing": not names,
                 "partial": len(failed)}, 200
@@ -14370,7 +14377,7 @@ class State:
         S = outrider.screenshots
 
         def work():
-            if not src or not S.wait_ready(src):
+            if not src or not S.wait_ready(src, stop=self.shots_stop):
                 if src and os.path.exists(src):   # there, but still growing after the minute (a slow disk: fourth review)
                     raise TimeoutError(f"{shot.get('original')} was still being written after {S.WAIT_S:.0f} s: "
                                        "Settings' \"Convert the screenshots already there\" converts it once it is done")
@@ -14395,12 +14402,16 @@ class State:
             out = await asyncio.get_running_loop().run_in_executor(None, work)
         except Exception as e:  # noqa: BLE001 -- recorded and said: a folder not writable, a file never written
             err = f"{type(e).__name__}: {e}"
+        if err and self.shots_stop.is_set():   # given up, not failed: no row that says it was
+            print(f"screenshots: {shot.get('original')} not converted: Outrider stopped first")
+            return
         written = (out or {}).get("written") or []
         if (out or {}).get("codex"):
             self._codex_folders = None   # Here's and the checklist's 📷 see it at once
             if not shot.get("backlog") and subject:   # said (the author, 2026-11-08): bio by the Exobiologist, geology
                 # by the Science Officer (page.js rows biopic / geopic); a catch-up's shots are filed quietly
-                self.journals.moment("codex_picture", shot["ts"], what=subject.get("kind"), entry=subject.get("entry"),
+                # stamped now: a phenomenon's shot waits for its codex entry, and a moment over 5 min old is not said
+                self.journals.moment("codex_picture", iso_ts(time.time()), what=subject.get("kind"), entry=subject.get("entry"),
                                      colour=subject.get("colour") or None, group=subject.get("group"),
                                      file=os.path.basename(out["codex"]))
         got = {k: paths[k] if paths.get(k) and paths[k] in written else None for k in ("full", "medium", "small", "crop")}
@@ -15877,11 +15888,19 @@ class State:
             if x["kind"] == "carto" and x["estimate"] is not None and x.get("station_type") == "FleetCarrier" \
                     and x["ts"] >= ESTIMATE_STATION_PRICE_TS:
                 x["estimate"] = round(x["estimate"] * CARRIER_UC_SHARE)
-        # selling in several batches at one station is one sale: merge carto sales within an hour
+        # selling in several batches at one station is one sale: merge carto sales within an hour, with no jump between
+        # (review 2026-12-23: a sale at each dock of an evening read as one trip against the first one's estimate)
+        def same_stop(a, b):
+            for k in ("market_id", "station"):
+                if a.get(k) and b.get(k):
+                    if a[k] != b[k]:
+                        return False
+                    break
+            return not self.db.execute("SELECT 1 FROM jumps WHERE ts > ? AND ts <= ? LIMIT 1", (a["ts"], b["ts"])).fetchone()
         carto_sales = []
         for x in (x for x in sales if x["kind"] == "carto"):
             last = carto_sales[-1] if carto_sales else None
-            if last and ts_seconds(x["ts"]) - ts_seconds(last["ts"]) < 3600:
+            if last and ts_seconds(x["ts"]) - ts_seconds(last["ts"]) < 3600 and same_stop(last, x):
                 last.update(ts=x["ts"], total=(last["total"] or 0) + (x["total"] or 0),
                             systems=(last["systems"] or 0) + (x["systems"] or 0),
                             estimate=last["estimate"] if last["estimate"] is not None else x["estimate"])
@@ -16393,7 +16412,9 @@ class State:
         marks = [int(r["id"]) for r in rows]
         bookmarked = {b[0] for b in self.db.execute(
             f"SELECT id64 FROM bookmarks WHERE id64 IN ({','.join('?' * len(marks))})", marks)} if marks else set()
-        visited = self.visited or {v[0] for v in self.db.execute("SELECT id64 FROM visits")} | outrider.edsmlog.ids(self.db)
+        # asked now: self.visited follows Nearby's sphere, which stands still around a chosen centre
+        visited = {v[0] for v in self.db.execute(f"SELECT id64 FROM visits WHERE id64 IN ({','.join('?' * len(marks))})", marks)} \
+            | {v["id64"] for v in outrider.edsmlog.rows(self.db, ids=marks)} if marks else set()
         return {"species": name, "colour": colour, "where": pos.get("name"), "count": count, "source": source,
                 "radius": CHECKLIST_FIND_LY,
                 "rows": [dict(r, visited=int(r["id"]) in visited, bookmarked=int(r["id"]) in bookmarked) for r in rows]}
@@ -17259,13 +17280,17 @@ class State:
                 f"refresh failed — retrying in {delay}s"
             self.bump()
 
+    def dumps_given_up(self):
+        """Until when body details that failed too often are not asked for again: a jump asks anew only around you."""
+        return "giving up on them until you " + ("press refresh or change the centre" if self.near_pinned() else "move")
+
     def dump_failed(self, id64, e):
         """A body-detail fetch failed: retry it later unless it has failed DUMP_MAX_TRIES times."""
         n = self.dump_tries[id64] = self.dump_tries.get(id64, 0) + 1
         if n == 1 or n == DUMP_MAX_TRIES:   # say why once, and again when giving up (not every retry)
             name = self.bases.get(id64, (None, {}))[1].get("name", id64)
             print(f"body details for {name} failed ({type(e).__name__}: {e})"
-                  + (" - giving up until you move" if n >= DUMP_MAX_TRIES else ""), file=sys.stderr)
+                  + (f" - {self.dumps_given_up()}" if n >= DUMP_MAX_TRIES else ""), file=sys.stderr)
         if n < DUMP_MAX_TRIES:
             self.failed_dumps.add(id64)
 
@@ -17292,7 +17317,7 @@ class State:
         if failed and self.failed_dumps:
             self.status = f"ok ({failed} Spansh body lookups failed again, retrying in {self.schedule_retry()}s)"
         elif failed:   # every failure has used up its tries: stop retrying, but say so
-            self.status = f"ok ({failed} Spansh body lookups failed; giving up on them until you move)"
+            self.status = f"ok ({failed} Spansh body lookups failed; {self.dumps_given_up()})"
         else:
             self.retry_backoff = 30
             self.status = "ok"
@@ -17447,7 +17472,7 @@ class State:
             if failed and self.failed_dumps:
                 self.status = f"ok ({failed} Spansh body lookups failed, retrying in {self.schedule_retry()}s)"
             elif failed:
-                self.status = f"ok ({failed} Spansh body lookups failed; giving up on them until you move)"
+                self.status = f"ok ({failed} Spansh body lookups failed; {self.dumps_given_up()})"
             else:
                 self.retry_backoff = 30
                 self.status = "ok"
@@ -22149,6 +22174,9 @@ class State:
             cur = self.db.execute("INSERT INTO surface_pins (system, body, sysname, name, lat, lon, ord, created_ts) "
                                   "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (system, bname, sysname, name, lat, lon, (n[1] or 0) + 1,
                                                                          iso_ts(time.time())))
+            h = self.surface_here()   # 📍 by the ship you stand at, as Pin here
+            if act == "here" or h and (h["system"], h["name"]) == (system, bname) and self.pin_reached(h, {"lat": lat, "lon": lon}):
+                self._pins_at.add(cur.lastrowid)   # to come back to: no arrival before you have left it
             if body.get("active") is True:
                 meta_set(self.db, "pin_active", {"system": system, "body": bname, "id": cur.lastrowid})
         else:
@@ -22159,8 +22187,10 @@ class State:
                 return {"error": "no such pin"}, 404
             system, bname = row["system"], row["body"]
             if act == "delete":
+                self._pins_at.discard(pid)
                 self.db.execute("DELETE FROM surface_pins WHERE id=?", (pid,))
             elif act == "reset":
+                self._pins_at.add(pid)   # as a new one: reset where it is, it was reached again at once
                 self.db.execute("UPDATE surface_pins SET reached_ts=NULL WHERE id=?", (pid,))
             elif act == "activate":
                 self.db.execute("UPDATE surface_pins SET reached_ts=NULL WHERE id=?", (pid,))
@@ -22190,9 +22220,18 @@ class State:
         return {"ok": True, "pins": [{"id": p["id"], "name": p["name"], "lat": p["lat"], "lon": p["lon"], "reached": bool(p["reached_ts"])}
                                      for p in self.pins_body(system, bname)]}, 200
 
+    def pin_reached(self, h, p):
+        """You (surface_here's h) are at pin p: PIN_ARRIVE_M on foot or in the SRV, or in the ship, there through the air
+        with Status.json's altitude: passing over a pin high up is no arrival (complete review 2026-10-30: it was
+        "arrived" at 30 km, and the next pin took over)."""
+        ground = bool(h["flags"] & FLAG_IN_SRV or h["flags2"] & 1)
+        alt = h.get("alt") if not ground and isinstance(h.get("alt"), (int, float)) else 0
+        return math.hypot(self.pin_where(h, p)["dist"], alt) <= PIN_ARRIVE_M["ground" if ground else "ship"]
+
     def pin_watch(self):
         """Each tick: the active pin's guidance. Said (moment "pin", the Navigator's): when it becomes active with you on
-        its body ("set"), as you pass PIN_BANDS, and on arrival (PIN_ARRIVE_M: then the next one is active). True when
+        its body ("set"), as you pass PIN_BANDS, and on arrival (PIN_ARRIVE_M: then the next one is active); a pin made
+        (or reset) where you are says nothing until you have been away from it (_pins_at). True when
         the page should hear of a new distance or turn (the line under the map moves from orbit down)."""
         h = self.surface_here()
         if not h:
@@ -22207,10 +22246,15 @@ class State:
         d, ts = w["dist"], iso_ts(time.time())
         band = sum(1 for b in PIN_BANDS if d < b)
         ground = bool(h["flags"] & FLAG_IN_SRV or h["flags2"] & 1)
-        # in the ship the distance through the air, with Status.json's altitude: passing over a pin high up is no arrival
-        # (complete review 2026-10-30: it was "arrived" at 30 km, and the next pin took over)
         alt = h.get("alt") if not ground and isinstance(h.get("alt"), (int, float)) else 0
-        if math.hypot(d, alt) <= PIN_ARRIVE_M["ground" if ground else "ship"]:
+        if self._pins_at:   # left once out of the arrival's reach (the ship's, wherever you are: boarding is no trip)
+            left = {p["id"] for p in pins if math.hypot(self.pin_where(h, p)["dist"], alt) > PIN_ARRIVE_M["ship"]}
+            if act["id"] in self._pins_at & left:
+                self._pin_left = act["id"]
+            self._pins_at -= left
+        if act["id"] in self._pins_at:
+            self._pin_seen = (act["id"], band)
+        elif self.pin_reached(h, act):
             self.db.execute("UPDATE surface_pins SET reached_ts=? WHERE id=?", (ts, act["id"]))
             nxt = self.pin_active(h["system"], h["name"])
             nw = self.pin_where(h, nxt) if nxt else None
@@ -22221,8 +22265,10 @@ class State:
             self._pin_seen = (act["id"], band)
             self.journals.moment("pin", ts, what="set", name=act["name"], **w)
         elif band > self._pin_seen[1]:
-            self._pin_seen = (act["id"], band)
+            self._pin_seen, self._pin_left = (act["id"], band), None
             self.journals.moment("pin", ts, what="near", name=act["name"], **w)
+        elif self._pin_left == act["id"]:   # so the way back is said ("1 kilometer"), once each
+            self._pin_seen = (act["id"], band)
         step = 10 if d < 1000 else 100 if d < 10000 else 1000
         key = (act["id"], round(d / step), None if w["turn"] is None else round(w["turn"] / 10))
         changed, self._pin_key = key != self._pin_key, key
@@ -23139,12 +23185,12 @@ class State:
     def background_tasks(self):
         """The State's own background tasks, all cancelled at shutdown before the database closes (a survey or trade
         plot can run up to TRADE_PLOT_TIMEOUT: review 2026-10-08 #7, it was left running into the closed session)."""
-        # every *_task attribute but the backup's (finish_backup waits for those): a test checks it (complete review
-        # 2026-10-30: the carrier trip's plot, the Boxel view's Spansh asks, the colours' Retry and the screenshot
-        # converter ran on into the closed session and database)
+        # every *_task attribute but the backup's and the screenshots' (finish_backup and finish_shot wait for those): a
+        # test checks it (complete review 2026-10-30: the carrier trip's plot, the Boxel view's Spansh asks and the
+        # colours' Retry ran on into the closed session and database)
         return [t for t in (self.refresh_task, self.target_task, self.unsold_task, self.seller_task, self.carrier_task,
                             self.sc_task, self.sc_locate_task, self.searcher.task, self.honk_test_task, self.honk_run_task,
-                            self.highway_task, self.riches_task, self.carrier_trip_task, self.bio_colours_task, self.shots_task,
+                            self.highway_task, self.riches_task, self.carrier_trip_task, self.bio_colours_task,
                             self.autotarget_task, self.autotarget_test_task, self.lease_task, self.edsm_discard_task,
                             self.edsm_bf_task, self.edsm_import_task, self.reported_task, self.route_task, self.route_list_task,
                             self.nsp_report_task, *self.upload_tasks.values(), *self.boxel_tasks) if t]
@@ -24492,6 +24538,7 @@ class Searcher:
             try:
                 return fn(db)
             finally:
+                _CODEX_EN.pop(id(db), None)   # its copy of the codex goes with it
                 db.close()
         return await asyncio.get_running_loop().run_in_executor(None, work)
 
@@ -24558,7 +24605,7 @@ class Searcher:
             if crit["bio"] is not None and all(k in m for k in sections if k != "bio"):
                 # price from the fullest record we have: a cached Spansh dump plus your scans beats the
                 # search result (which lacks volcanism and the system's stars)
-                bio_recs = records if source == "local" else (self.local_records(id64, name, db) or records)
+                bio_recs = records if source == "local" else (self.local_records(id64, name, db, records) or records)
                 hits = bio_hits(db, id64, name, x, y, z, bio_recs, crit["bio"])
                 if hits:
                     m["bio"] = hits
@@ -24597,13 +24644,17 @@ class Searcher:
             out[id64] = (name, x, y, z, merge_records(records, own, hotspots))
         return out
 
-    def local_records(self, id64, name, db):
-        """A system's cached Spansh dump merged with your scans, or None if nothing full is cached."""
+    def local_records(self, id64, name, db, found=()):
+        """A system's cached Spansh dump merged with your scans, or None if nothing full is cached. found: a search's own
+        records, what your scans are merged with when no full dump is cached (the star scanned as you arrived hid the
+        planets Spansh had just answered: review 2026-12-23)."""
         _, base = cached_base(db, id64)
         own, hotspots, _ = own_data(db, id64, name)
         recs = (base or {}).get("records") or []
-        if not (any(r.get("full") for r in recs) or own):
-            return None
+        if not any(r.get("full") for r in recs):
+            if not own:
+                return None
+            recs = list({r["name"]: r for r in [*recs, *(found or ())]}.values())
         return merge_records(recs, own, hotspots)
 
     async def online(self, seq, pos, radius, crit):
@@ -25624,7 +25675,7 @@ def make_app(state, hosts=None):
         "system": lambda s: s["system"] or "",
         "fuel": lambda s: f"fuel {s['fuel_pct']}%" if s["fuel_pct"] is not None else "",
         "target": lambda s: f"-> {s['target']['name']} ({s['target']['status']})" if s["target"] else "",
-        "unsold": lambda s: f"unsold {s['unsold'] / 1e6:.1f}M cr" if s["unsold"] else "",
+        "unsold": lambda s: f"unsold {outrider.overlay.credits(s['unsold'])} cr" if s["unsold"] else "",
         "region": lambda s: s["region"] or "",
         "body": lambda s: f"on {s['on_body']}" if s["on_body"] else "",
         "sampling": lambda s: (f"{s['sampling']['genus']} {s['sampling']['samples']}/3 " +
@@ -27950,6 +28001,7 @@ async def run(args, st):
             t.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         db.commit()      # first: an impatient second Ctrl-C must not lose what the page changed
+        await finish_shot(state)
         await finish_backup(state)
         state.bump()     # answer the pages' pending long polls now, or cleanup waits them out (up to 25 s)
         if state.player:
@@ -27996,6 +28048,20 @@ def sweep_backup_leftovers(folder, db_path=None):
     if removed:
         print(f"backup: removed what an interrupted backup left: {', '.join(sorted(removed))}")
     return removed
+
+
+async def finish_shot(state):
+    """At shutdown: the screenshot being converted is finished and recorded before the database closes (its worker thread
+    writes the pictures and deletes the BMP whatever is done here: cancelled, the shot had no record, and nothing could
+    convert it again). One whose file has not come yet is given up; those waiting keep their BMP for Settings' "Convert
+    the screenshots already there"."""
+    left, state.shots_queue[:] = len(state.shots_queue), []
+    state.shots_stop.set()
+    t = state.shots_task
+    if t and not t.done():
+        await asyncio.gather(t, return_exceptions=True)
+    if left:
+        print(f"screenshots: {left} still waiting: Settings -> Screenshots' \"Convert the screenshots already there\" converts them")
 
 
 async def finish_backup(state, wait=None):

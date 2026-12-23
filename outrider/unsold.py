@@ -970,7 +970,7 @@ def report(result, args):
         print(f"  full-scan bonus: {cr(ex['full_scan_bonus'])}   ({ex['full_scan_systems']} system"
               f"{'' if ex['full_scan_systems'] == 1 else 's'} found complete, all undiscovered)")
     print(f"  ESTIMATED     : {cr(ex['estimated_value'] + ex.get('full_scan_bonus', 0))}")
-    print(f"  at a carrier  : {cr((ex['estimated_value'] + ex.get('full_scan_bonus', 0)) * CARRIER_UC_SHARE)}"
+    print(f"  at a carrier  : {cr(round((ex['estimated_value'] + ex.get('full_scan_bonus', 0)) * CARRIER_UC_SHARE))}"
           f"   (any fleet carrier, yours too, pays {CARRIER_UC_SHARE:.0%})")
     if ex["payout_ratio"] < 0.999:
         print(f"  after crew cut: {cr(ex['estimated_payout'])}   ({ex['payout_note']})")
@@ -1209,10 +1209,11 @@ The figures are a station's. Universal Cartographics at a fleet carrier, your ow
 included, pays 75% of them, and the journal records the sale after that cut.
 
 Exobiology uses the post-Update-14 Vista Genomics price list, which matched
-every organic sale in these journals exactly. What the journal CANNOT tell you
-in advance is whether you are the first commander to log a species -- that pays
-5x and is only revealed in the sale event. So exobiology is given as a range,
-with a point estimate calibrated on how often your own sales earned that bonus.
+every organic sale in these journals exactly. A species pays 5x on a body nobody
+had set foot on: the body's scan says so (WasFootfalled), so each run is priced
+by it, and a populated system never pays it. Only a run whose body has no such
+scan is a guess, by how often your own sales earned the bonus. The range runs
+from no run paying it to every run paying it.
 
 Caveats
 -------

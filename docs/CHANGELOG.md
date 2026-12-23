@@ -2,6 +2,25 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 7: the server's figures and lists
+- **Why:** seventeen bugs from the same review.
+  - **Search:** "Unscanned bio signals" online left out a system you had only passed through. Each search left a copy of
+    your codex in memory.
+  - **On a surface:** with a rig distance of 200 m or less, the warning came once and never again. A mining location locked
+    while already landed got its marker at your ship. "Pin here" was "arrived" at once and never guided you back.
+  - **Nearby around a chosen centre:** the overlay's Now lost what this system is worth, the header its bookmark star, and
+    🔍 nearby its visited marks. "Giving up until you move" was not true there.
+  - **Money:** History made one trip of sales at several docks within an hour. "Sell lookup" and "Sell all" charged your
+    mined tons at the bought ones' price. The mining strip said "hold full" with a ton free.
+  - **Screenshots:** stopping Outrider during a conversion lost the shot's record. A phenomenon's picture filed over five
+    minutes after it was taken was never announced.
+  - **Small:** "unsold 0.0M cr" on OBS below 50,000 cr; Brain Trees by their full names in the checklist; `outrider.unsold` printed
+    a carrier's price with fractions, and its help said a ×5 can't be known.
+- **The change:** `local_records` takes the search's own records. `note_location` remembers what was targeted at touchdown.
+  `State._pins_at`. `ledger` merges sales at one stop only (`same_stop`). `cargo.profit_of`. `finish_shot` waits for the
+  shot being converted, as `finish_backup` does.
+- **Tests:** test_review15 (Figures, Leash, PinHere, Around, NearlyFull, ShotsAtTheEnd), test_values, test_state.
+
 ## 2026-12-23 · Whole-codebase review, batch 6: the EDSM and Inara uploads
 - **Why:** nine bugs from the same review.
   - **Fill gaps in EDSM's flight log** left out what Outrider itself had dropped unsent (played with no key saved for that

@@ -1107,7 +1107,7 @@ class Server(unittest.TestCase):
         """The third in-depth review of 2026-10-25, the server's side."""
         # an empty BMP is said to be empty, at once, and the backlog leaves it alone
         open(os.path.join(self.pictures, "Screenshot_0009.bmp"), "wb").close()
-        with unittest.mock.patch.object(S.wait_ready, "__defaults__", (60, 0.5, lambda s: None, iter(range(0, 1000)).__next__)):
+        with unittest.mock.patch.object(S.wait_ready, "__defaults__", (60, 0.5, lambda s: None, iter(range(0, 1000)).__next__, None)):
             self.shoot(name="Screenshot_0009.bmp", make=False)
             self.run_queue()
         r = self.db.execute("SELECT error FROM screenshots WHERE original='Screenshot_0009.bmp'").fetchone()
@@ -1207,7 +1207,7 @@ class Server(unittest.TestCase):
 
     def test_a_file_never_written_is_said(self):
         self.shoot(make=False)
-        with unittest.mock.patch.object(S, "WAIT_S", 0.2), unittest.mock.patch.object(S.wait_ready, "__defaults__", (0.2, 0.1, time.sleep, time.monotonic)):
+        with unittest.mock.patch.object(S, "WAIT_S", 0.2), unittest.mock.patch.object(S.wait_ready, "__defaults__", (0.2, 0.1, time.sleep, time.monotonic, None)):
             self.run_queue()
         [r] = self.db.execute("SELECT * FROM screenshots").fetchall()
         self.assertIn("never appeared", r["error"])

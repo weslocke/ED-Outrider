@@ -357,7 +357,8 @@ to [Canonn](https://canonn.science) with a position.
 - **The Navigator** says it when it is set ("Wreck set. 340 kilometres, bearing 120."), at 10 km, 1 km and 100 m, and on
   arrival, then the next pin's way. The status report starts with it.
 - **Arrival** is within 50 m on foot or in the SRV, 250 m in the ship, counted through the air: flying over a pin high
-  up is no arrival.
+  up is no arrival. A pin made (or ↺) where you stand is one to come back to: it counts once you have been over 250 m
+  away.
 - **Reached pins** are dimmed, with ↺ to undo.
 
 ### Finding them again
@@ -399,7 +400,7 @@ In the Rhino on a planet:
 ### Automatic and not automatic
 
 - **Automatic:** collections (the tons go to the rig under you, or an unmarked site, and are said once you stop: "Rig
-  3: 12 tons of Water."), your ship's landing spot, mining locations you targeted from the ship, and rigs lost at
+  3: 12 tons of Water."), your ship's landing spot, the mining location targeted as you land, and rigs lost at
   5 km, on leaving the body, or with the Rhino destroyed, a death or a relog.
 - **Not automatic:** placing and picking up rigs, and what a deposit holds.
 - **Saved sites:** a rig that collected anything is kept as a saved site for your next visit and listed under

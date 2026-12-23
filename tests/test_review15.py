@@ -13,6 +13,7 @@ import sqlite3
 import ssl
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -23,6 +24,7 @@ from support import ed_outrider  # also puts the repository root on sys.path
 import outrider.ask  # noqa: E402
 import outrider.auth  # noqa: E402
 import outrider.cargo  # noqa: E402
+import outrider.checklist  # noqa: E402
 import outrider.health  # noqa: E402
 import outrider.honk  # noqa: E402
 import outrider.inara  # noqa: E402
@@ -40,9 +42,15 @@ import outrider.service  # noqa: E402
 import outrider.speech  # noqa: E402
 import outrider.target  # noqa: E402
 import outrider.tts  # noqa: E402
+import outrider.unsold  # noqa: E402
 import test_backfill  # noqa: E402
+import test_devices  # noqa: E402
 import test_edsm_import  # noqa: E402
 import test_inara  # noqa: E402
+import test_mining  # noqa: E402
+import test_nearby_around  # noqa: E402
+import test_pins  # noqa: E402
+import test_screenshots  # noqa: E402
 from test_cargo import trade_answer  # noqa: E402
 from test_settings import TempConfig  # noqa: E402
 
@@ -938,6 +946,265 @@ class ImportEach(test_edsm_import.Server):
         ed_outrider.meta_set(self.db, "edsm_import", {"state": "done", "commander": "Sample Pilot"})
         self.assertEqual(self.state.edsm_import()["imported"], ["Sample Pilot"])
 
+
+class Figures(unittest.TestCase):
+    """Batch 7: the server's figures and lists."""
+
+    def setUp(self):
+        self.db = ed_outrider.open_db(":memory:")
+        self.addCleanup(self.db.close)
+        self.j = ed_outrider.Journals(self.db)
+        self.now = time.time()
+
+    def at(self, ago):
+        return ed_outrider.iso_ts(self.now - ago)
+
+    def jump(self, ago, id64, name, x):
+        self.j.handle({"event": "FSDJump", "timestamp": self.at(ago), "StarSystem": name, "SystemAddress": id64, "StarPos": [x, 0, 0]})
+
+    def test_a_partly_scanned_system_keeps_the_searchs_bodies(self):
+        """#59: the star scanned as you arrived replaced Spansh's planets: no biology found there."""
+        self.jump(900, 700, "Far", 10)
+        self.j.handle({"event": "Scan", "timestamp": self.at(890), "ScanType": "AutoScan", "BodyName": "Far", "BodyID": 0,
+                       "StarSystem": "Far", "SystemAddress": 700, "StarType": "K", "DistanceFromArrivalLS": 0.0, "StellarMass": 0.7,
+                       "Radius": 5e8, "SurfaceTemperature": 4500.0, "WasDiscovered": True, "WasMapped": False})
+        self.jump(30, 9, "Home", 0)
+        self.db.commit()
+
+        async def body_search(filters, pos, radius, pages):
+            return [{"name": "Far 3", "type": "Planet", "subtype": "Rocky body", "body_id": 5, "is_landable": True, "system_name": "Far",
+                     "system_id64": 700, "system_x": 10.0, "system_y": 0.0, "system_z": 0.0, "distance": 10.0, "gravity": 0.1,
+                     "signals": [{"name": "Biological", "count": 2}], "atmosphere": "Thin Ammonia", "surface_temperature": 170.0}], None
+        s = ed_outrider.Searcher(ed_outrider.State(self.db, self.j, types.SimpleNamespace(body_search=body_search), 25))
+
+        async def go():
+            s.start({"radius": 50, "source": "spansh", "bio": ["any"]})
+            await s.task
+        asyncio.run(go())
+        self.assertEqual([(r["name"], [b["body"] for b in r["matches"]["bio"]]) for r in s.result["results"]], [("Far", ["3"])])
+
+    def test_the_search_workers_codex_copy_goes(self):
+        """#60: each search left the whole codex in memory under a closed connection."""
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "x.sqlite")
+        ed_outrider.open_db(path).close()
+        s = types.SimpleNamespace(state=types.SimpleNamespace(db_path=path), db=None)
+        before = set(ed_outrider._CODEX_EN)
+        self.assertEqual(asyncio.run(ed_outrider.Searcher.off_loop(s, lambda db: list(ed_outrider.codex_en(db)))), [])
+        self.assertEqual(set(ed_outrider._CODEX_EN), before)
+
+    def test_sales_at_two_docks_are_two_trips(self):
+        """#35: sales under an hour apart were one, whatever lay between."""
+        state = ed_outrider.State(self.db, self.j, types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+        t0 = ed_outrider.ts_seconds("2026-01-01T00:00:00Z")
+
+        def sale(minute, station, market):
+            self.db.execute("INSERT INTO sale_events (ts, kind, total, systems, source, station, market_id) VALUES (?, 'carto', 100, 1, ?, ?, ?)",
+                            (ed_outrider.iso_ts(t0 + minute * 60), f"x:{minute}", station, market))
+        sale(0, "A", 1)
+        sale(10, "A", 1)       # a second batch
+        sale(20, "B", 2)       # another station of the system
+        sale(30, None, None)   # not known where: nothing between
+        self.db.execute("INSERT INTO jumps (ts, id64, name, x, y, z) VALUES (?, 5, 'Next', 0, 0, 0)", (ed_outrider.iso_ts(t0 + 35 * 60),))
+        sale(40, "B", 2)       # there again after a jump
+        self.db.commit()
+        self.assertEqual([t["paid_carto"] for t in state.ledger()["trips"]], [100, 200, 200])
+
+    def test_tons_that_cost_nothing_sell_first(self):
+        """#182: the average was charged for the mined tons too."""
+        C = outrider.cargo
+        self.assertEqual(C.profit_of(60000, 44000, 64, 24), 64 * 60000 - 40 * 44000)
+        self.assertEqual(C.profit_of(60000, 44000, 20, 24), 20 * 60000)
+        self.assertEqual(C.profit_of(60000, 44000, 10), 160000)
+        self.assertIsNone(C.profit_of(60000, None, 10))
+        r = {"name": "St", "system_name": "S", "market_id": 1, "type": "Coriolis Starport", "has_large_pad": True, "distance": 1,
+             "distance_to_arrival": 1, "services": [], "market": [{"commodity": "Platinum", "sell_price": 60000, "demand": 30}]}
+        self.assertEqual(C.market_rows([r], "Platinum", "sell", 64, avg=44000, free=24, now=1)[0]["profit"], 2_080_000)
+        [row] = C.hold_rows([[r]], [("Platinum", 64, 44000, 24)], now=1)
+        self.assertEqual((row["profit"], row["takes"]["of_tons"]), (30 * 60000 - 6 * 44000, 64))
+
+    def test_the_lookup_knows_which_tons_were_free(self):
+        """#182, on the way there: the hold's line says how many tons its average covers."""
+        got = {}
+        state = ed_outrider.State(self.db, self.j, types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+        self.j.pos = {"id64": 9, "name": "Home", "x": 0, "y": 0, "z": 0}
+
+        async def nothing(*a, **k):
+            return {}
+        state.commodity_list = nothing
+        state.spansh.market_search = nothing
+        state.cargo_summary = lambda: {"ship": {"pad": "L", "lines": [{"id": "platinum", "name": "Platinum", "count": 69, "mission": 5, "priced": 40,
+                                                                       "avg": 44000, "lots": 1}]}, "carrier": None}
+        with unittest.mock.patch.object(outrider.cargo, "market_rows", lambda *a, **k: got.update(free=k["free"]) or []), \
+                unittest.mock.patch.object(outrider.cargo, "hold_rows", lambda r, lines, **k: got.update(lines=lines) or []):
+            self.assertEqual(asyncio.run(state.cargo_lookup({"mode": "sell", "commodity": "platinum", "tons": "64", "from": "ship"}))[1], 200)
+            self.assertEqual(asyncio.run(state.cargo_hold_lookup({}))[1], 200)
+        self.assertEqual(got, {"free": 29, "lines": [("Platinum", 64, 44000, 24)]})   # the hold's: without the mission's tons
+
+    def test_brain_trees_by_their_own_name(self):
+        """#179: the genus is the DSS's plural, the species singular."""
+        self.assertEqual(outrider.checklist.short_name({"name": "Roseum Brain Tree", "genus": "Brain Trees"}), "Roseum")
+        self.assertEqual(outrider.checklist.short_name({"name": "Roseum Sinuous Tubers", "genus": "Sinuous Tubers"}), "Roseum")
+
+    def test_small_unsold_totals(self):
+        """#62: "unsold 0.0M cr" for 12,000 cr."""
+        state = ed_outrider.State(self.db, self.j, types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+        state.unsold = {"total": 12_000}
+        from aiohttp.test_utils import TestClient, TestServer
+
+        async def go():
+            async with TestClient(TestServer(ed_outrider.make_app(state))) as c:
+                return await (await c.get("/api/status.txt?fields=unsold")).text()
+        self.assertEqual(asyncio.run(go()).strip(), "unsold 12k cr")
+
+
+@only_own
+class Leash(test_devices.SurfaceRigs):
+    """#30 and #32, on the surface map's tests' setUp."""
+
+    def test_a_short_leash_warns_again(self):
+        with unittest.mock.patch.object(ed_outrider, "RIG_WARN", 150):
+            self.launch()
+            self.status(10, 0, 0, heading=180)
+            self.state.mark_rig(self.base + 10)
+            for s, north in ((20, 160), (30, 140), (40, 160), (50, 100), (60, 160)):   # 140 m: not back yet
+                self.status(s, north, 0)
+                self.state.watch_surface(self.base + s)
+            self.assertEqual(len(self.texts(("rig_leash",))), 2)
+
+    def test_a_location_locked_on_the_ground_is_elsewhere(self):
+        at = lambda n: {"System": self.SYS, "Body": self.BODY, "Name": f"$SAA_Unknown_Signal:#type=$PlanetaryMiningLocation_Name;:#index={n};"}   # noqa: E731
+        landed = 1 << 1
+
+        def tick(s, n, **kw):
+            self.status(s, s, 0, **({"Destination": at(n)} if n else {}), **kw)
+            self.state.watch_surface(self.base + s)
+            return sorted((r[0], round(r[1] * math.pi / 180 * self.R)) for r in self.db.execute("SELECT idx, lat FROM mining_locations"))
+        self.assertEqual(tick(10, 1, flags=0, alt=300), [])
+        self.assertEqual(tick(20, 1, flags=landed), [(1, 20)])
+        self.assertEqual(tick(30, 3, flags=landed), [(1, 20)])   # locked to see how far it is
+        self.launch(31)
+        self.assertEqual(tick(40, 3), [(1, 20)])                 # nor from the SRV
+        self.assertEqual(tick(50, 1), [(1, 20)])
+        self.assertEqual(tick(60, 3, flags=0, alt=300), [(1, 20)])
+        self.assertEqual(tick(70, 3, flags=landed), [(1, 20), (3, 70)])   # flown there
+        self.assertEqual(tick(80, 1, flags=0, alt=300), [(1, 20), (3, 70)])
+        self.assertEqual(tick(90, 1, flags=landed), [(1, 90), (3, 70)])   # a new landing moves it
+
+
+@only_own
+class PinHere(test_pins.Pins):
+    """#51, on the pins' tests' setUp."""
+
+    def test_a_pin_where_you_are_is_to_come_back_to(self):
+        lon = test_pins.lon_for
+        self.post(action="here", name="My ship")
+        self.state.pin_watch()
+        self.assertEqual(self.said(), [])
+        self.assertEqual(self.state.pins_summary()["here"]["active"]["name"], "My ship")
+        for m in (120, 400, 990, 1005, 995, 5000, 900, 1005, 900, 30):   # the bands once each on the way back
+            self.at(0.0, lon(m))
+            self.state.pin_watch()
+        self.assertEqual(self.said(), [("near", "My ship"), ("arrived", "My ship")])
+        self.assertEqual([w for w, _ in self.said()].count("arrived"), 1)
+        # reset while standing there: the same; so is the map's 📍 by the ship beside you
+        n = len(self.said())
+        self.post(action="add", system="1", sysname="Sys B", body="Sys B 7", name="Ship", lat=0.0, lon=lon(30), active=True)
+        self.state.pin_watch()
+        self.assertEqual(len(self.said()), n)
+        self.post(action="delete", id=self.state.pins_body(1, "Sys B 7")[-1]["id"])
+        self.post(action="reset", id=self.state.pins_body(1, "Sys B 7")[0]["id"])
+        self.state.pin_watch()
+        self.assertEqual(len(self.said()), n)
+        self.assertFalse(self.state.pins_summary()["here"]["pins"][0]["reached"])
+
+
+@only_own
+class Around(test_nearby_around.NearbyAround):
+    """#36, #37, #38: Nearby around a chosen centre."""
+
+    def test_here_and_the_visited_marks(self):
+        self.run_ticks(None)
+        self.assertEqual(self.state.dumps_given_up(), "giving up on them until you move")
+        self.run_ticks(lambda: self.state.set_near_around("77"))
+        self.assertIn("press refresh", self.state.dumps_given_up())
+        pos = self.j.pos
+        self.assertNotIn(9, self.state.systems)
+        self.state.overlay_detail = lambda i: {"value_now": 1234, "bodies": []}
+        self.assertEqual(self.state.overlay_now_info(pos, 0)["value_now"], 1234)
+        self.jump(900, "Out There", 900.0)
+        self.db.commit()
+        row = lambda i, n: {"id": str(i), "system": n, "x": 0, "y": 0, "z": 0}   # noqa: E731
+        got = self.state.find_answer("X", None, self.j.pos, [row(900, "Out There"), row(901, "Never")], 2, "Canonn")
+        self.assertEqual([r["visited"] for r in got["rows"]], [True, False])
+        self.assertEqual(self.state.find_answer("X", None, self.j.pos, [], 0, "Canonn")["rows"], [])
+
+
+@only_own
+class NearlyFull(test_mining.Stints):
+    """#33, on the mining tests' setUp."""
+
+    def test_a_ton_still_free_is_not_full(self):
+        self.j.handle({"event": "Loadout", "timestamp": self.at(1), "Ship": "python", "ShipID": 7, "ShipName": "Digger", "ShipIdent": "DG",
+                       "CargoCapacity": 41, "MaxJumpRange": 20.0, "Modules": [{"Slot": "Slot01", "Item": "int_refinery_size4_class5"}]})
+        self.j.handle({"event": "Cargo", "timestamp": self.at(2), "Vessel": "Ship", "Count": 0, "Inventory": []})
+        self.drop(10, dest={"System": 9, "Body": 18, "Name": "$SAA_RingHotspot:#type=$Platinum_name;;"})
+        for i in range(40):
+            self.refine(20 + i * 14, "platinum")
+        self.j.status_json = {"live": True, "flags": 0}
+        m = self.state.mining_live(now=ed_outrider.ts_seconds(self.at(10)) + 600)
+        self.assertEqual((m["free"], m["full_min"]), (1, 1))
+        self.assertIn("full in ~1 min", m["text"])
+
+
+@only_own
+class ShotsAtTheEnd(test_screenshots.Server):
+    """#189 and #190, on the screenshots' tests' setUp."""
+
+    def stop_during(self, wait_for):
+        async def go():
+            self.st.shots_step()
+            await asyncio.sleep(0)
+            await asyncio.get_running_loop().run_in_executor(None, wait_for)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                await ed_outrider.finish_shot(self.st)
+            return out.getvalue()
+        return asyncio.run(go())
+
+    def test_the_shot_being_converted_is_recorded(self):
+        started, real = threading.Event(), outrider.screenshots.convert
+
+        def slow(*a, **k):
+            started.set()
+            time.sleep(0.1)
+            return real(*a, **k)
+        self.shoot()
+        self.shoot("Screenshot_0002.bmp")
+        with unittest.mock.patch.object(outrider.screenshots, "convert", slow):
+            said = self.stop_during(lambda: started.wait(5))
+        [r] = self.db.execute("SELECT original, error, full FROM screenshots").fetchall()
+        self.assertIsNone(r["error"])
+        self.assertTrue(os.path.isfile(r["full"]))
+        self.assertIn("1 still waiting", said)
+        self.assertFalse(self.st.shots_queue)
+
+    def test_a_file_that_never_comes_holds_nothing_up(self):
+        self.shoot(make=False)
+        t = time.monotonic()
+        said = self.stop_during(lambda: time.sleep(0.05))
+        self.assertLess(time.monotonic() - t, 5)
+        self.assertIn("not converted: Outrider stopped first", said)
+        self.assertIsNone(self.st.notices.active() or None)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM screenshots").fetchone()[0], 0)   # given up, not failed
+
+    def test_a_picture_filed_late_is_said(self):
+        self.st.shots_cfg["codex"] = True
+        self.shoot()
+        self.j.shots_new[0]["ts"] = self.at(-600)       # taken ten minutes before its codex entry let it go
+        self.run_queue()
+        [m] = [m for m in self.j.moments if m["kind"] == "codex_picture"]
+        self.assertGreater(m["ts"], self.at(30))
 
 
 if __name__ == "__main__":

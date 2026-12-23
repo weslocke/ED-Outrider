@@ -1905,6 +1905,8 @@ upstream project's choices, not rules of the game.
   guidance changes (State.pin_watch: a distance step and a 10° turn), so it moves from orbit, above the map's 1,000 m.
   In the ship arrival is counted through the air (the ground distance with Status.json's altitude): flying over a pin
   high up never reaches it (complete review 2026-10-30: "arrived" at 30 km, and the next pin took over).
+  A pin made or reset where you are waits until you have been over 250 m away (`_pins_at`; in memory only, so a restart
+  of Outrider right there says "arrived").
 - **Pins at Guardian and Thargoid pickups** (2026-11-07, project PLAN-system-order-2026-11-06 part 2; the author: on by
   default, cargo pickups count too, silent). A site on the surface writes no line of its own, only the pickups do, so a
   live pickup on a body (`Journals.note_pickup_pin`) is the site. The choices:
