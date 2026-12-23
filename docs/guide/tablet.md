@@ -190,7 +190,7 @@ Any browser at `/tablet` works too, without the wake word and Ask, and with ever
 - **Icons:** Dark's icons and the icons on the Ship page's lights (every theme) are Lucide's (ISC licence, in
   `static/icons/`).
 - **A heading font of your own** goes in your git-ignored `data/` folder and is never shared:
-  `data/fonts/<theme>-display.ttf`: `lcars-display.ttf`, `elite-display.ttf` (a Eurostile-style face),
+  `data/fonts/<theme>-display.ttf`: `dark-display.ttf`, `lcars-display.ttf`, `elite-display.ttf` (a Eurostile-style face),
   `babylon5-display.ttf`, `narn-display.ttf`, `minbari-display.ttf`, `centauri-display.ttf`, `vorlon-display.ttf`,
   `shadow-display.ttf`, `sith-display.ttf` or `alliance-display.ttf`.
 

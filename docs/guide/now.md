@@ -229,7 +229,7 @@ plants, rigs, pins and sites around you, turning with you.
 - **In the Overview:** the same map, in the lower half of its system pane. A body panel you open takes its place until
   you close it. The body you are on is brought to the top of the list above it, and the firsts and the checklist under
   the system's name give it their room.
-- **On the other tabs:** a small one.
+- **On the other tabs:** a small one in the on-body strip, only if you tick it ([the map's settings](#the-maps-settings)).
 
 ### Your trail
 

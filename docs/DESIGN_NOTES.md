@@ -1427,7 +1427,8 @@ upstream project's choices, not rules of the game.
   populated system paid it, 208 of 208 elsewhere (`project/done/value-checks/RESULTS-2026-10-08.md`). A system's
   Population comes from its FSDJump / Location / CarrierJump (`system_population`); `own_firsts.bio_x5` holds the
   verdict per body, so every x5 reads one flag. Pioneer's other value rules were checked the same way and left
-  out where the sales did not support them (full-map bonus, honk value, terraformable ranges).
+  out where the sales did not support them (full-map bonus, terraformable ranges; the honk value too, put back on
+  2026-12-20: "The cartographic estimate is the community's whole formula").
 - **A Vista Genomics visit is one x5 check** (sales under 5 minutes apart): the runs aboard before its first sale
   against everything it sold; each sale stores what it adds, so the ledger's sum is the visit's check whatever order
   the entries came in (review F21).
@@ -2051,8 +2052,8 @@ upstream project's choices, not rules of the game.
 - **What a body orbits is its orbit's size, not today's distance** (2026-10-26, Hiner399's ask): Here's "↳ 15 ls · B",
   the card's and panel's "orbits B at 15 ls" and the schematic's "2,026 ls / 2.6 ls" (`sdistHtml`) are the semi-major
   axis from the Scan (or Spansh), with the closest and farthest points from the eccentricity of your own scans. Bodies'
-  current positions are not in the journals (the real body-to-body distances were found infeasible on 2026-10-25), and for "how tight is this moonlet's orbit" the
-  orbit's size is the right number. Shown only where it adds something: not for the arrival star's planets or the
+  current positions are worked out since 2026-11-07 (`outrider/orbits.py`, "Where the bodies are"), but for "how tight
+  is this moonlet's orbit" the orbit's size is the right number. Shown only where it adds something: not for the arrival star's planets or the
   barycentre the arrival star is in, whose distance from arrival says it.
 - **Five more curiosities, each counted first** (2026-10-25): a shepherd moon (it orbits inside its planet's rings), a
   tiny world (under 300 km in radius), a tiny star (under a twentieth of the Sun's radius; white dwarfs, neutron stars

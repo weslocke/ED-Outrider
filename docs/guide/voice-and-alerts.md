@@ -18,7 +18,7 @@ Alerts panel can show alerts over the game too, for a few seconds each.
   unfinished, each species completed, tank full, a high-gravity approach with a lot aboard, the Neutron Highway's next
   stop, auto-target's result, the jump line, auto honk's result, your carrier's jump stages (locked in, lockdown,
   cooldown over), and the Rhino's rigs (the co-pilot button's
-  confirmations, what a rig collected, rigs still marked out when you dock the Rhino). Also a planet mapped, surface
+  confirmations, what a rig collected, rigs still marked out when you dock the Rhino). Also surface
   pins and the mining alerts (rings to mine, limpets and the hold, the prospector call-out and the stint's best rock;
   their switches are in Settings → Mining).
 - **Notified:** discovery streaks (ten known systems in a row, or five undiscovered) are part of the arrival alert,
@@ -26,7 +26,8 @@ Alerts panel can show alerts over the game too, for a few seconds each.
 - **Not spoken until ticked:** scooping stopped early, supercharge and the body brief on approach. They repeat what the
   game or another alert already said.
 - **Off until ticked:** **jumponium** (see [What it says](#-what-it-says)), **Upload on hold** and **Carrier upkeep
-  low** (their cards come either way).
+  low** (their cards come either way), and a **planet mapped** (Settings → Voice → What the voice says → **Say when a
+  planet is mapped**).
 
 ### Jumps and arrivals
 

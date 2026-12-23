@@ -28,7 +28,7 @@ display ([ED Outrider for Android](https://github.com/weslocke/ED-Outrider-Andro
 also run 24/7 on a home server in Docker.
 
 <p align="center">
-  <img src="docs/images/overview.png" alt="The Overview: the neighbourhood on the left, the system you're in on the right" width="900">
+  <img src="docs/images/overview.png" alt="The Overview: the neighbourhood on the left, one system's bodies on the right (here a pinned one)" width="900">
 </p>
 
 <details>
@@ -75,7 +75,7 @@ also run 24/7 on a home server in Docker.
 Get Outrider:
 - **Windows:** download **Source code (zip)** from the [latest release](https://github.com/weslocke/ED-Outrider/releases/latest)
   and extract it into a folder of its own. No Git needed.
-- **Linux:** `git clone https://github.com/weslocke/ED-Outrider.git` (an update is then a `git pull`).
+- **Linux:** `git clone https://github.com/weslocke/ED-Outrider.git && cd ED-Outrider` (an update is then a `git pull`).
 
 ```bash
 ./launch_outrider.sh   # Linux, Python 3.11 or newer

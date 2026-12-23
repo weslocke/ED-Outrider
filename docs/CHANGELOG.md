@@ -2,6 +2,14 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 10: docs and a picture
+- **Why:** ten false statements from the same review.
+- **The change:** the README's Linux step enters the folder it cloned. The guides no longer say that a planet mapped is spoken
+  by default, or that a small surface map is always on the other tabs; Dark's own heading font is listed; the checklist
+  picture's cyan is explained, and the Overview picture's text says what it shows. DESIGN_NOTES no longer says that the honk
+  value is left out or that body positions cannot be known. AGENT_GUIDE names five more short line lists. boxel.png was
+  retaken: it called an ordinary boxel a hand-made sector.
+
 ## 2026-12-23 · Whole-codebase review, batch 9: the other tabs, Settings and the tablet
 - **Why:** sixteen bugs from the same review.
   - **Left behind:** with a per-species minimum, a body with a run under way lost that run's worth (the voice's answer too).
