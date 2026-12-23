@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import io
 import json
+import math
 import os
 import shutil
 import socket
@@ -21,6 +22,7 @@ import outrider.auth  # noqa: E402
 import outrider.cargo  # noqa: E402
 import outrider.log  # noqa: E402
 import outrider.materials  # noqa: E402
+import outrider.orbits  # noqa: E402
 import outrider.serverlog  # noqa: E402
 from test_cargo import trade_answer  # noqa: E402
 from test_settings import TempConfig  # noqa: E402
@@ -399,6 +401,83 @@ class Reading(unittest.TestCase):
         outrider.materials.apply(state, ev("2017-01-02T00:00:00Z", "EngineerCraft", Ingredients={"iron": 2, "painite": 1}))
         outrider.materials.apply(state, ev("2017-01-03T00:00:00Z", "EngineerCraft", Ingredients=[{"Name": "nickel", "Count": 3}]))
         self.assertEqual((state["counts"]["iron"], state["counts"]["nickel"], "painite" in state["counts"]), (7, 6, False))
+
+
+class Routes(unittest.TestCase):
+    """Batch 3: Plot Route and carrier trips (the page's half: tests/page_unit.js)."""
+
+    def setUp(self):
+        self.db = ed_outrider.open_db(":memory:")
+        self.addCleanup(self.db.close)
+        self.j = ed_outrider.Journals(self.db)
+        self.state = ed_outrider.State(self.db, self.j, types.SimpleNamespace(cached=lambda i: (None, None)), 25)
+
+    def test_eccentric_orbits(self):
+        """#175: Newton's method diverged for a negative mean anomaly at e >= 0.8, and offset() always gives one."""
+        for e in (0.8, 0.85, 0.9, 0.95, 0.99, 0.999):
+            for k in range(-628, 629):
+                m = k / 100
+                E = outrider.orbits.kepler(m, e)
+                self.assertLess(abs(E - e * math.sin(E) - m), 1e-6, (m, e))
+
+    def test_the_window_shows_a_resumed_loops_next_stop(self):
+        """#53: back at a long loop's start, the list and the Map showed only the stops already flown."""
+        n = 201
+        rows = [{"system": f"S{i % (n - 1)}", "id64": 1000 + i % (n - 1), "x": float(i), "y": 0.0, "z": 0.0, "jumps": 1,
+                 "bodies": [{"id64": i, "body_id": 1, "name": f"S{i} 1", "type": "Planet", "subtype": "x", "ls": 1, "scan": 1, "map": 1,
+                             "terraformable": False}]} for i in range(n)]
+        self.j.pos = {"id64": 1000, "name": "S0", "x": 0.0, "y": 0.0, "z": 0.0}
+        with unittest.mock.patch.object(self.state, "riches_state", lambda: ({"id": 1, "kind": "riches", "at": 0, "furthest": 150, "resume": 151}, rows)), \
+                unittest.mock.patch.object(self.state, "riches_next_open", lambda rc, r: (151, [])), \
+                unittest.mock.patch.object(self.state, "riches_system_out", lambda rc, r, i: {"i": i}), \
+                unittest.mock.patch.object(self.state, "route_newest", lambda: "riches"):
+            rt = self.state.riches_view()["route"]
+            self.assertEqual((rt["next"], rt["first"], rt["systems"][0]["i"], rt["systems"][-1]["i"]), (151, 141, 141, 200))
+            self.assertEqual(self.state.map_route()["rows"][0]["name"], "S151")
+
+    def trip(self, **c):
+        self.j.carrier = dict({"id": 7, "id64": 1, "system": "Sol", "name": "x"}, **c)
+
+    def test_a_replot_keeps_the_typed_hold_and_cargo(self):
+        """#52: re-plotting a trip planned from typed figures took the carrier for empty."""
+        self.trip()
+        req = {"from": "Sol", "to": "Colonia", "via": None, "fuel": 700, "hold": 3000, "used": 15000, "type": "fleet", "estimated": False}
+        for flown, want in ((110, (590, 3000, 15000)), (900, (0, 2800, 14800))):
+            legs = [{"system": "Sol", "fuel": 0}, {"system": "A", "fuel": flown}, {"system": "Colonia", "fuel": 110}]
+            ed_outrider.meta_set(self.db, "carrier_trip", {"request": req, "legs": legs, "at": 1, "off": {"system": "Elsewhere"}})
+            sent = []
+            with unittest.mock.patch.object(self.state, "_carrier_trip_plot", lambda params, request: sent.append((params, request))), \
+                    unittest.mock.patch("asyncio.get_running_loop") as loop:
+                loop.return_value.create_task = lambda x: None
+                out, status = self.state.carrier_trip_plot({"replot": True})
+            self.assertEqual(status, 202, out)
+            params, request = sent[-1]
+            self.assertEqual((request["fuel"], request["hold"], request["used"], request["estimated"]), (*want, True))
+            self.assertEqual((params["fuel_loaded"], params["tritium_stored"], params["capacity_used"]), want)
+
+    def plotted(self):
+        async def plot(*a, **k):
+            return {}
+        legs = [{"system": "Sol", "id64": 1, "fuel": 0}, {"system": "A", "id64": 2, "fuel": 110}]
+        self.state.carrier_trip_plotting = {"state": "running"}
+        self.state.spansh.plot = plot
+        with unittest.mock.patch.object(ed_outrider.outrider.cargo, "carrier_route_legs", lambda *a: (legs, {})):
+            asyncio.run(self.state._carrier_trip_plot({}, {"fuel": 700, "hold": 0}))
+        return self.state.carrier_trip_summary()["trip"]["ready_at"]
+
+    def test_a_trip_plotted_in_a_cooldown_counts_it_down(self):
+        """#69: a trip plotted just after a jump had no cooldown and never said it was over."""
+        now = int(time.time())
+        self.trip(jumped={"departure": ed_outrider.iso_ts(now - 120), "system": "Sol"})
+        self.assertEqual(self.plotted(), now - 120 + ed_outrider.CARRIER_COOLDOWN_S)
+        self.trip(jumped={"departure": ed_outrider.iso_ts(now - 900), "system": "Sol"})
+        self.assertIsNone(self.plotted())
+
+    def test_the_payload_has_the_games_target(self):
+        """#109: "← destination" used the target of the last time Plot Route's data was read."""
+        with unittest.mock.patch.object(self.state, "game_target", lambda: {"id64": 5, "name": "Colonia", "via": "fsd"}):
+            self.assertEqual(self.state.payload()["game_target"], {"name": "Colonia", "id": "5"})
+        self.assertIsNone(self.state.payload()["game_target"])
 
 
 if __name__ == "__main__":

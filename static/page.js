@@ -561,8 +561,8 @@ function carrierStageBit(s, aboard) {
 }
 // the stages said (the "carrierjump" row), each once and only near its moment (a page opened later says nothing):
 // locked in (within its first minute), lockdown (only aboard: away, the departure warning has said it), the cooldown
-// over (within 2 minutes; not for an assumed jump: the game was not running; not for your carrier on a trip: the trip's
-// own line says it). {tag: [{title, body, say}]}, both carriers' in one alert per tag
+// over (within 2 minutes; not for an assumed jump: the game was not running; not for your carrier on a trip that knows
+// when: the trip's own line says it). {tag: [{title, body, say}]}, both carriers' in one alert per tag
 const carrierStageSaid = new Set();
 function carrierStageDue(now = Date.now()) {
   const due = {};
@@ -583,7 +583,7 @@ function carrierStageDue(now = Date.now()) {
           () => line("carrier_lockdown", {carrier: name, system: s.system}, `${name} is in lockdown. Departure for ${s.system} in about three minutes.`));
     const j = !c.planned && c.jumped && c.jumped.departure ? c.jumped : null;
     const late = j ? (now - Date.parse(j.departure)) / 1000 - FC_COOLDOWN_S : NaN;
-    if (late >= 0 && late < 120 && !c.assumed && !(onTrip && !sq)) {
+    if (late >= 0 && late < 120 && !c.assumed && !(onTrip && !sq && t.ready_at)) {
       const where = c.system || j.system;
       add("carrier_ready", `${c.carrier_id || c.id}|${j.departure}|ready`, `${name} is ready to jump`, `its cooldown is over, at ${where}`,
           () => line("carrier_ready", {carrier: name, system: where}, `${name} has finished its cooldown and can jump again.`));
@@ -637,6 +637,7 @@ async function plotExactTo(to) {
   catch (err) { r = {error: err.message}; }
   if (r.error) { toast(`No route plotted: ${r.error}`); return false; }
   toast(`⏳ Plotting an exact route to ${to}`);
+  store.set("hwyShow", "hwy"); H.watch = true;   // the route just asked for is the one shown, as Plot Route's own form has it
   await loadHwy(true);   // starts Plot Route's poll while it runs
   return true;
 }
@@ -853,7 +854,9 @@ function carrierTripLineHtml(t, pl, c) {
   if (st) {
     const cd = `<b class="cd">${mmss(Math.max(0, st.left))}</b>`;
     when = st.stage === "booked" ? ` · departs ${cd}` : st.stage === "locked" ? ` · <span title="${esc(FC_STAGE_TITLE.locked)}">locked in</span> · departs ${cd}`
-      : st.stage === "lockdown" ? ` · <span title="${esc(FC_STAGE_TITLE.lockdown)}">lockdown</span> · departs ${cd}` : " · jumping";
+      : st.stage === "lockdown" ? ` · <span title="${esc(FC_STAGE_TITLE.lockdown)}">lockdown</span> · departs ${cd}`
+      : st.stage === "cooldown" ? ` · <span title="${esc(FC_STAGE_TITLE.cooldown)}">cooldown</span> ${cd}`
+      : st.stage === "unconfirmed" ? ` · <span title="${esc(FC_STAGE_TITLE.unconfirmed)}">jumped?</span>` : " · jumping";
   } else if (t.ready_at) {
     const left = t.ready_at - Date.now() / 1000;
     when = left > 0 ? ` · <span title="the cooldown after a jump (busy systems can take longer)">cooldown <span class="cd">${mmss(left)}</span></span>`
@@ -7762,7 +7765,7 @@ document.getElementById("nearRows").addEventListener("click", e => {
   // opened from Materials: Plot Route comes forward to show the plot
   if (NR.over && view !== "hwy") { const v = document.querySelector('[data-view="hwy"]'); if (v) v.click(); }
   NR.over = null;
-  hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
+  plotWhenFresh(true);
 });
 document.getElementById("nearDlg").addEventListener("close", () => { NR.over = null; });
 // Enter in the Around name box looks there (the dialog's form would close on it)
@@ -10744,9 +10747,21 @@ function renderSysAims() {
 }
 const PLOT_WHEN_LOADED_MS = 30000;   // a plot asked for while Plot Route's data loads goes ahead only this soon after
 // whether that plot goes now (the flag cleared either way): asked lately, this tab showing, no route followed meanwhile
+// (H.plotReplace: the Nearest finder's Plot here, which replaces the one you follow)
 function plotWhenLoadedDue(now = Date.now()) {
   const at = H.plotWhenLoaded; H.plotWhenLoaded = 0;
-  return !!at && now - at < PLOT_WHEN_LOADED_MS && view === "hwy" && !routeFollowed();
+  return !!at && now - at < PLOT_WHEN_LOADED_MS && view === "hwy" && (H.plotReplace || !routeFollowed());
+}
+// whether the plot form shows the ship, cargo and range as they are now: api/highway read, and nothing moved since
+// (a survey plotter's fields too: they come with api/riches)
+const hwyFresh = () => !!H.data && !H.loading && H.key === hwyKey()
+  && (!SURVEY[hwyPlotter()] || !!R.data && !R.loading && R.key === richKey());
+// the form sent by a button elsewhere: at once when it is fresh, else once its data is (renderHwy)
+function plotWhenFresh(replace = false) {
+  if (hwyFresh()) { hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true})); return; }
+  H.plotWhenLoaded = Date.now(); H.plotReplace = replace;
+  if (!H.loading) loadHwy();
+  if (SURVEY[hwyPlotter()]) loadRich();
 }
 function plotRouteTo(name) {
   hidePop();   // a tapped card (the Map's, S5-S5) does not linger over Plot Route
@@ -10755,10 +10770,10 @@ function plotRouteTo(name) {
   H.openForm = true;   // renderHwy opens the form (it folds away while a route is followed)
   if (view !== "hwy") { const v = document.querySelector('[data-view="hwy"]'); if (v) v.click(); } else renderHwy();
   if (routeFollowed()) { toast(`Plot Route: to ${name} · press Plot to replace the route you follow`); return; }
-  // the tab's data not read yet (it was never opened): its form is not filled (Conservative unticked, no range), so
-  // the plot waits for renderHwy to fill it (complete review 2026-10-30: Conservative went as false)
-  if (!H.data) { H.plotWhenLoaded = Date.now(); return; }
-  hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
+  // the tab's data not read yet (it was never opened): its form is not filled (Conservative unticked, no range), or it
+  // is filled with the ship and the cargo of the last time: the plot waits for renderHwy to fill it (complete review
+  // 2026-10-30: Conservative went as false; review 2026-12-23: another ship's plot)
+  plotWhenFresh();
 }
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-plotto]");
@@ -11139,11 +11154,11 @@ function drawHwyStatus() {
   else if (H.error) { text = `Could not load the highway: ${hwyErr(H.error)}.`; cls = "err"; }
   el.textContent = text.replace(/\.\.$/, "."); el.className = cls;
 }
-// #19: the carrier form's figures from the journal (the payload's carrier_trip.defaults), where nothing is typed
+// #19: the carrier form's figures from the journal (the payload's carrier_trip.defaults), where nothing is typed: they
+// move with the carrier (review 2026-12-23 #105: the depot stood as it was first filled, five jumps later)
 function fillFcForm() {
   const d = (data && data.carrier_trip && data.carrier_trip.defaults) || {};
-  for (const [id, v] of [["fcFuel", d.fuel], ["fcHold", d.hold], ["fcUsed", d.used]])
-    if (document.activeElement !== hEl(id) && hEl(id).value === "" && v != null) hEl(id).value = v;
+  followJournal("fcFuel", d.fuel); followJournal("fcHold", d.hold); followJournal("fcUsed", d.used);
   if (d.type && !hEl("fcType").dataset.touched) hEl("fcType").value = d.type;
   if (hwyPlotter() === "carrier") hEl("hwyFrom").placeholder = d.from ? `the carrier: ${d.from}` : "the carrier's system";
   // S4-S4: how old the depot reading is (it moves only when the carrier's management panel is opened)
@@ -11174,11 +11189,11 @@ async function carrierSubmit() {
 hEl("fcToMe").onclick = () => { const n = data && data.position && data.position.name; if (n) hEl("hwyTo").value = n; };
 // S9-S33: "← destination" fills To with the system targeted in the game (the galaxy map has no copy); nothing plots yet
 function drawHwyDest() {
-  const b = hEl("hwyDest"), g = H.data && H.data.game_target;
+  const b = hEl("hwyDest"), g = data && data.game_target;   // the payload's: it changes with every target, H.data does not
   b.hidden = !(g && g.name);
   if (g && g.name) b.title = `put the system targeted in the game in To: ${g.name}`;
 }
-hEl("hwyDest").onclick = () => { const g = H.data && H.data.game_target; if (g && g.name) hEl("hwyTo").value = g.name; };
+hEl("hwyDest").onclick = () => { const g = data && data.game_target; if (g && g.name) hEl("hwyTo").value = g.name; };
 hEl("fcViaBtn").onclick = () => { const w = hEl("fcViaWrap"); w.hidden = !w.hidden; hEl("fcViaBtn").textContent = w.hidden ? "+ via" : "− via"; if (!w.hidden) hEl("fcVia").focus(); };
 hEl("fcType").onchange = e => { e.target.dataset.touched = "1"; };
 // #29: the form is checked by hand (novalidate), only the fields on show: a hidden plotter's field out of its range (the
@@ -11225,7 +11240,9 @@ hEl("hwyClear").onclick = async () => {
   let r;
   try { r = await apiJson(rich ? "api/riches/clear" : "api/highway/clear", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}); }
   catch (err) { r = {error: err.message}; }
-  setHwyStatus(r.error ? `Could not clear the route: ${hwyErr(r.error)}.` : "Route cleared.", r.error ? "err" : "");
+  const only = rich && !(R.data && R.data.route);   // no route yet: its plot was stopped
+  if (rich && !r.error) R.watch = false;   // stopped by you: not said as a plot that failed
+  setHwyStatus(r.error ? `Could not clear the route: ${hwyErr(r.error)}.` : only ? "The plot was cancelled." : "Route cleared.", r.error ? "err" : "");
   store.set("hwyShow", "");
   await (rich ? loadRich(true) : loadHwy(true));
 };
@@ -11460,7 +11477,7 @@ function renderHwy() {
   fillHwyForm(hd);
   // the plot asked for before the tab's data came: only now, on this tab, with no route followed meanwhile (review round 9:
   // a flag left by a load that failed, or a tab left during it, plotted an hour later over the route you followed)
-  if (H.plotWhenLoaded && plotWhenLoadedDue()) hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
+  if (H.plotWhenLoaded && hwyFresh() && plotWhenLoadedDue()) hForm.dispatchEvent(new Event("submit", {cancelable: true, bubbles: true}));
   // a new route (or none): the form folds away while one is followed, and opens when there is none
   const rid = rich ? `rich|${rr.id}` : r ? r.id : null;
   if (rid !== H.routeId) {
@@ -11499,7 +11516,8 @@ async function loadRich(force = false) {
     const rt = R.data.route;
     setHwyStatus(p.state === "done" && rt ? (rt.kind === "trade" ? `Plotted: a trade route of ${rt.count - 1} hop${rt.count === 2 ? "" : "s"}.`
       : `Plotted: ${surveyOf(rt.kind).a} of ${rt.count} systems.`) + (p.note ? " " + p.note : "")
-      : `Could not plot the route: ${p.error || "?"}.`, p.state !== "done" ? "err" : p.note ? "warnc" : "ok");
+      : p.error === "cancelled" ? "The plot was cancelled." : `Could not plot the route: ${p.error || "?"}.`,
+      p.error === "cancelled" ? "" : p.state !== "done" ? "err" : p.note ? "warnc" : "ok");
   }
   renderHwy();
 }
@@ -11647,9 +11665,33 @@ function renderRichList(d) {
   const nk = rt ? `${rt.id}|${rt.at}|${rt.next}` : null;
   if (rt && R.nextShown !== nk) { R.nextShown = nk; const row = el.querySelector("tr.at, tr.next"); if (row && paneOf(row)) revealIn(row); }
 }
+// a form's figure from the journal: it follows the journal until you type your own (emptied, it follows again). At once
+// for the fields that have one: the trade form's Station, Capital and Hold, the carrier form's depot, hold and cargo in use
+const formTyped = id => !!hEl(id).dataset.typed;
+for (const id of ["tradeStation", "tradeCapital", "tradeCargo", "fcFuel", "fcHold", "fcUsed"])
+  hEl(id).addEventListener("input", e => { e.target.dataset.typed = e.target.value.trim() ? "1" : ""; });
+function followJournal(id, v) {
+  const el = hEl(id), s = String(v ?? "");
+  if (!formTyped(id) && document.activeElement !== el && el.value !== s) el.value = s;
+}
+// the trade form's figures as they are now (review 2026-12-23 #104: filled once per page load, they were hours old). The
+// station stays after you undock while you are still in its system
+function fillTradeNow(d) {
+  const t = d.trade || {}, rt = d.route && d.route.kind === "trade" ? d.route : null, to = (rt && rt.options) || {};
+  const here = d.position && d.position.name;
+  if (t.station) R.station = {name: t.station, system: here};
+  else if (!R.station && to.station) R.station = {name: to.station, system: rt.from};
+  followJournal("tradeStation", R.station && R.station.system === here ? R.station.name : "");
+  followJournal("tradeCapital", t.capital); followJournal("tradeCargo", t.max_cargo);
+  // your ship's pad: the box is yours, so only a swap to a ship of another size moves it
+  if (R.pad !== undefined && !!t.requires_large_pad !== R.pad) hEl("tradeLarge").checked = !!t.requires_large_pad;
+  R.pad = !!t.requires_large_pad;
+}
 // the form's Road to Riches options: the route's own, else the server's defaults (once, then they are yours)
 function fillRichForm(d) {
-  if (!d || R.filled) return;
+  if (!d) return;
+  fillTradeNow(d);
+  if (R.filled) return;
   const f = d.defaults || {}, o = (d.route && d.route.options) || {}, set = (id, v) => { hEl(id).value = v ?? ""; };
   set("richRadius", o.radius ?? f.radius); set("richMax", o.max_results ?? f.max_results);
   set("richDist", o.max_distance ?? f.max_distance); set("richMin", o.min_value ?? f.min_value);
@@ -11657,7 +11699,6 @@ function fillRichForm(d) {
   hEl("richThargoid").checked = !!(o.avoid_thargoids ?? f.avoid_thargoids);
   hEl("richLoop").checked = !!(o.loop ?? f.loop);
   const t = d.trade || {}, to = (d.route && d.route.kind === "trade" && d.route.options) || {};
-  set("tradeStation", t.station ?? to.station); set("tradeCapital", t.capital); set("tradeCargo", t.max_cargo ?? to.max_cargo);
   set("tradeHops", to.max_hops ?? t.max_hops); set("tradeHopLy", to.max_hop_distance ?? t.max_hop_distance);
   set("tradeLs", to.max_system_distance ?? t.max_system_distance); set("tradeAge", to.max_price_age_days ?? t.max_price_age_days);
   const flags = {tradeLarge: "requires_large_pad", tradePlanetary: "allow_planetary", tradePlayer: "allow_player_owned",

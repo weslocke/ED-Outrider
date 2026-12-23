@@ -10100,6 +10100,8 @@ class State:
             "dry_stretch": self.dry_stretch_summary(),   # S2: the last scoopable star before a stretch the fuel won't cover
             "docking": self.docking_shown(),   # #3: the pad you were given (#12: where, its diagram), or why a station refused
             "survey": self.survey_summary(),   # Road to Riches / Exomastery: the line under the tiles, as the Highway's
+            # Plot Route's "← destination" (S9-S33): the system targeted in the game, here so it moves with every target
+            "game_target": (lambda g: {"name": g["name"], "id": str(g["id64"])} if g and g.get("name") else None)(self.game_target()),
             "backup": dict(meta_get(self.db, "last_backup") or {}, running=bool(self.backup_task and not self.backup_task.done()),
                            every_days=BACKUP_EVERY_DAYS, keep=BACKUP_KEEP, restore=self.restore_command(None)),
             "last_session": self.last_session(),
@@ -21195,7 +21197,8 @@ class State:
             else:
                 kind, nx = "highway", self.highway_next(meta, rr)
             at = None if meta.get("off_route") else meta.get("at")
-            start = at if at is not None else nx
+            # a loop's start again (rc["resume"]): from the next stop, not the rows already flown
+            start = at if at is not None and not (nx is not None and meta.get("resume")) else nx
             for r in rr[start:] if start is not None else []:
                 if len(navroute) + len(rows) >= MAP_ROUTE_MAX:
                     break
@@ -21356,8 +21359,7 @@ class State:
 
     def highway_view(self):
         """GET /api/highway: the route with its progress (the next HIGHWAY_AHEAD rows and the HIGHWAY_DONE most recent
-        done above them), the plot under way, the fleet, the clipboard and auto-target; game_target (S9-S33: the
-        system the game aims at, for the form's "← destination")."""
+        done above them), the plot under way, the fleet, the clipboard and auto-target."""
         hw, rows = self.highway_state()
         route = None
         if hw:
@@ -21378,7 +21380,6 @@ class State:
         return {"route": route, "plotting": self.highway_plotting, "fleet": self.fleet_list(),
                 "ship_id": (self.journals.ship or {}).get("ship_id"), "cargo": (self.journals.cargo or {}).get("count"),
                 "position": with_id(pos), "clipboard": cb,
-                "game_target": (lambda g: {"name": g["name"], "id": str(g["id64"])} if g and g.get("name") else None)(self.game_target()),
                 "autotarget": self.autotarget_info(),
                 "defaults": {k: self.highway_cfg[k] for k in ("efficiency", "conservative", "conservative_ly")},
                 "background": self.highway_background()}
@@ -21778,6 +21779,8 @@ class State:
             at = rc.get("at")
             base = at if at is not None else (nx if nx is not None else len(rows))
             first = max(0, base - RICHES_DONE)
+            if nx is not None and nx >= first + RICHES_DONE + RICHES_AHEAD:
+                first = nx - RICHES_DONE   # back at a long loop's start: the next stop is far down the list, and listed
             route = dict({k: rc.get(k) for k in ("id", "options", "created_ts", "at", "furthest", "off_route",
                                                   "arrival_ts", "done_ts")},
                          **{"kind": kind_of(rc), "from": rows[0]["system"], "to": rows[-1]["system"],
@@ -22236,6 +22239,13 @@ class State:
                 # said estimated (bug check #23: the button could only ever answer "no carrier statistics read yet")
                 flown = sum(x.get("fuel") or 0 for x in t["legs"][1:at + 1])
                 body["fuel"], estimated = max(0, req["fuel"] - flown), True
+                # nor the hold: what the trip was planned with, less what the legs took beyond the depot (review 2026-12-23
+                # #52: it was planned again for an empty carrier, which burns far less)
+                hold0 = req.get("hold") or 0
+                hold = min(hold0, max(0, req["fuel"] + hold0 - flown - body["fuel"]))
+                body["hold"] = d["hold"] or hold
+                if d["used"] in (None, d["hold"]):   # no more known than that tritium
+                    body["used"] = max((req.get("used") or 0) - (hold0 - hold), body["hold"])
         frm, to, via = name(body.get("from")) or d["from"] or "", name(body.get("to")), name(body.get("via"))
         if not frm:
             return {"error": "no carrier seen yet: give the system it is in"}, 400
@@ -22289,9 +22299,12 @@ class State:
                 raise HighwayError("Spansh's answer was no carrier route")
             legs, totals = got
             c = self.journals.carrier or {}
+            # still cooling down from the jump that brought it here: the trip's line counts that down too
+            dep = (c.get("jumped") or {}).get("departure")
+            cooling = dep and not c.get("planned") and 0 <= time.time() - ts_seconds(dep) < CARRIER_COOLDOWN_S
             meta_set(self.db, "carrier_trip", {"id": int(time.time() * 1000), "created_ts": iso_ts(time.time()),
                                                "request": request, "legs": legs, "totals": totals, "at": 0,
-                                               "arrived_ts": None, "seen_id64": c.get("id64"), "off": None, "done_ts": None})
+                                               "arrived_ts": dep if cooling else None, "seen_id64": c.get("id64"), "off": None, "done_ts": None})
             self.db.commit()
             p.update(state="done")
         except HighwayError as e:

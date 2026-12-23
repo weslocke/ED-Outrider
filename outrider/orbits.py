@@ -32,6 +32,8 @@ def kepler(m, e):
     """Kepler's equation E - e·sin E = M solved for the eccentric anomaly E (radians), by Newton's method."""
     e = min(max(e or 0.0, 0.0), 0.999)
     m = math.fmod(m, 2 * math.pi)
+    if m < 0:
+        return -kepler(-m, e)   # the same orbit mirrored: Newton from E = π below diverges for a negative M
     big = e >= 0.8
     E = math.pi if big else m
     for _ in range(50):

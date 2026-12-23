@@ -2,6 +2,24 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · Whole-codebase review, batch 3: Plot Route and carrier trips
+- **Why:** twelve bugs from the same review.
+  - "Plot route" on another tab, and "Plot here" in the Nearest finder, sent Plot Route's form as it was last filled:
+    another ship's, without the cargo aboard, or empty when the tab was never opened.
+  - The trade form's Station, Capital and Hold were filled once per page load, and the Carrier plotter's depot, hold and
+    cargo in use once: hours later they were still the first ones.
+  - "← destination" offered the system targeted when the tab was opened.
+  - A survey plot you stopped ended in "Could not plot the route: cancelled." The carrier's 🛣 plotted a route that stayed
+    hidden behind a Road to Riches route.
+  - A carrier trip's line said "jumping" for five minutes, and one plotted during a cooldown had no cooldown and never
+    said it was over. Re-plotted from typed figures, the trip was planned for an empty carrier.
+  - Back at the start of a loop of over a hundred stops, its list and the Map showed only stops already flown.
+  - A body on a very eccentric orbit (0.8 or more) could be placed far from where it is, in the suggested order.
+- **The change:** one rule for the plot forms: a field you typed in stays, any other follows the journal
+  (`followJournal`), and a plot from another tab waits for the figures as they are now (`plotWhenFresh`). The payload has
+  `game_target`. `kepler` mirrors a negative mean anomaly.
+- **Tests:** test_review15 (Routes), page_unit.
+
 ## 2026-12-23 · Whole-codebase review, batch 2: reading the journals
 - **Why:** sixteen bugs from the same review.
   - A body first scanned before the game wrote `WasFootfalled` never got its first footfall bonus, however often it was

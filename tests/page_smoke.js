@@ -2839,6 +2839,8 @@ const releasePayloads = async () => {
           {kind: "carrier", name: "[IGAU] Paradox Destiny", callsign: "K3K-L1N", system: "Prai Hypoo TX-B d4", ly: 6826.5, jumps: 90, ls: null,
            services: ["UC", "Vista"], pads: "L M", warn: [], source: "DSSA", dssa: true, until: "September 1, 2032", age_s: 250000}]};
       };`);
+    const v0 = w.eval("view");
+    d.querySelector('[data-view="hwy"]').click(); await sleep(60);   // the button is Plot Route's
     d.getElementById("hwyNearest").click(); await sleep(60);
     const got = {};
     const dlg = d.getElementById("nearDlg");
@@ -2853,11 +2855,14 @@ const releasePayloads = async () => {
     if (nn.display !== "flex" || nn.gap !== "8px") throw new Error(`Nearest: Must have labels not spaced: ${nn.display} ${nn.gap}`);
     const uc = dlg.querySelector('[data-nneed="UC"]'); uc.checked = true; uc.dispatchEvent(new w.Event("change", {bubbles: true})); await sleep(60);
     got.stored = w.localStorage.getItem("nearest");
-    d.querySelector('#nearRows [data-nplot="Smojooe CX-A c27-15"]').click(); await sleep(80);
+    d.querySelector('#nearRows [data-nplot="Smojooe CX-A c27-15"]').click();
+    // at once, or when Plot Route's data has come (plotWhenFresh)
+    for (let i = 0; i < 60 && !w.eval('__nAsked.some(u => u.startsWith("api/highway/plot"))'); i++) await sleep(50);
     got.to = d.getElementById("hwyTo").value;
     got.closed = !dlg.open;
     got.asked = w.eval("__nAsked.slice()");
     w.eval("apiJson = __nReal; localStorage.removeItem('nearest')");
+    if (v0 !== "hwy") d.querySelector(`[data-view="${v0}"]`).click();
     d.getElementById("hwyTo").value = "";
     const bad = [];
     // in your carrier's system, not docked at it (the fixture's row has no `aboard`): "here" (complete review 2026-10-30)
@@ -8140,9 +8145,9 @@ const releasePayloads = async () => {
       const md = M.data; M.data = {center: {x: 0, y: 0, z: 0}};
       o.plot = /data-plotto="Far Away"/.test(mapPopHtml({name: "Far Away", id: "5", x: 1, y: 1, z: 1}, true));
       M.data = md;
-      const was = H.data; H.data = {game_target: {name: "Colonia", id: "3238296097059"}}; drawHwyDest();
+      const was = data.game_target; data.game_target = {name: "Colonia", id: "3238296097059"}; drawHwyDest();
       o.dest = !hEl("hwyDest").hidden; hEl("hwyDest").click(); o.to = hEl("hwyTo").value;
-      H.data = was; drawHwyDest(); hEl("hwyTo").value = "";
+      data.game_target = was; drawHwyDest(); hEl("hwyTo").value = "";
       return JSON.stringify(o); })()`));
     const want = {eta: ["10 min", "1 h 40", "1 hour 40", "1 hour"],
                   other: "plotted for your Old Krait; you fly the New Conda: its fuel stops and warnings don't apply ↻ Re-plot from here",
@@ -11584,7 +11589,7 @@ const releasePayloads = async () => {
       d.getElementById("fcToMe").click();
       d.getElementById("fcViaBtn").click();
       d.getElementById("fcVia").value = "Jaques";
-      d.getElementById("fcFuel").value = "500";
+      d.getElementById("fcFuel").value = "500"; d.getElementById("fcFuel").dispatchEvent(new w.Event("input", {bubbles: true}));
       d.getElementById("hwyForm").dispatchEvent(new w.Event("submit", {bubbles: true, cancelable: true}));
       await sleep(30);
       got.submit = posts.splice(0);
@@ -11592,7 +11597,7 @@ const releasePayloads = async () => {
       w.fetch = realFetch;
       w.eval(`const k = window.__ft; Object.assign(data, {carrier: k.carrier, carrier_trip: k.trip, position: k.pos}); speak = k.speak;
         [speechOn, isSpeaker] = k.flags; hushState = k.hush; carrierReadySaid = k.said; captions.length = 0; captions.push(...k.caps);
-        ["fcFuel", "fcHold", "fcUsed", "fcVia", "hwyTo"].forEach(id => { document.getElementById(id).value = ""; });
+        ["fcFuel", "fcHold", "fcUsed", "fcVia", "hwyTo"].forEach(id => { const e = document.getElementById(id); e.value = ""; e.dataset.typed = ""; });
         const r = hForm.querySelector('[name=hwyPlotter][value="' + k.plotter + '"]'); r.checked = true; r.dispatchEvent(new Event("change", {bubbles: true}));
         renderCarrier(); delete window.__ft; delete window.__spoken;`);
       await releasePayloads();

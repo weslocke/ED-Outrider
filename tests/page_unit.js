@@ -197,6 +197,67 @@ t("Plot route: a plot asked for while the tab loaded never goes ahead late, else
                          [[true, 0], [false, 0], [false, 0]]);
   assert.match(ev(`loadHwy.toString()`), /H\.error = d\.error; H\.key = null; H\.plotWhenLoaded = 0;/);   // a failed load drops it
 });
+// ---- the whole-codebase review of 2026-12-23, batch 3 ----
+t("A plot asked for from another tab waits for the ship and cargo as they are now (#93, #103)", () => {
+  const out = JSON.parse(ev(`(() => { const o = [], keep = [data, view, H.data, H.key, H.loading, loadHwy];
+    try {
+      data = Object.assign({}, data || {}, {highway: null, ship: {ship_id: 2, ts: "b"}}); view = "hwy"; __subs = 0;
+      loadHwy = () => { o.push("load"); };
+      H.data = {fleet: []}; H.loading = false; H.key = "the last ship"; H.plotWhenLoaded = 0;
+      plotWhenFresh(); o.push(__subs, H.plotWhenLoaded > 0);
+      H.loading = true; plotWhenFresh(true); o.push(__subs, H.plotReplace);   // under way: not asked twice
+      H.loading = false; H.key = hwyKey(); H.plotWhenLoaded = 0; plotWhenFresh(); o.push(__subs, H.plotWhenLoaded);
+      data.highway = {complete: false, index: 1};   // a route followed: only the Nearest finder's button replaces it
+      const due = r => { H.plotWhenLoaded = Date.now(); H.plotReplace = r; return plotWhenLoadedDue(); };
+      o.push(due(false), due(true));
+      return JSON.stringify(o);
+    } finally { [data, view, H.data, H.key, H.loading, loadHwy] = keep; H.plotWhenLoaded = 0; } })()`));
+  assert.deepStrictEqual(out, ["load", 0, true, 0, true, 1, 0, false, true]);
+  // a survey plotter's own fields come with api/riches: waited for too
+  assert.deepStrictEqual(JSON.parse(ev(`(() => { const was = hwyPlotter(), pick = p => { hForm.querySelector('[name=hwyPlotter][value=' + p + ']').checked = true; }, keep = [R.data, R.loading, R.key, H.data, H.loading, H.key], o = [];
+    try { H.data = {}; H.loading = false; H.key = hwyKey(); R.data = null; R.loading = true; R.key = richKey();
+      for (const p of ["exact", "riches"]) { pick(p); o.push(hwyFresh()); }
+      R.data = {}; R.loading = false; o.push(hwyFresh()); return JSON.stringify(o);
+    } finally { pick(was); [R.data, R.loading, R.key, H.data, H.loading, H.key] = keep; } })()`)), [true, false, true]);
+  assert.match(ev(`renderHwy.toString()`), /H\.plotWhenLoaded && hwyFresh\(\) && plotWhenLoadedDue\(\)/);
+});
+t("The trade and carrier forms' figures follow the journal until you type your own (#104, #105)", () => {
+  const out = JSON.parse(ev(`(() => { const o = [], keep = [data, R.filled, R.station, R.pad], ids = ["tradeStation", "tradeCapital", "tradeCargo", "fcFuel", "fcHold", "fcUsed"];
+    const vals = (...w) => w.map(id => hEl(id).value), type = (id, v) => { hEl(id).value = v; hEl(id).dispatchEvent(new Event("input", {bubbles: true})); };
+    const d = (sys, st, cap, hold) => ({trade: {station: st, capital: cap, max_cargo: hold}, position: {name: sys}, route: null, defaults: {}});
+    try {
+      ids.forEach(id => type(id, "")); R.filled = false; R.station = null; R.pad = undefined;
+      const trade = () => o.push(vals("tradeStation", "tradeCapital", "tradeCargo"));
+      fillRichForm(d("X", "A", 5000000, 100)); trade();
+      fillRichForm(d("X", null, 5000000, 100)); trade();      // undocked, still there
+      fillRichForm(d("Y", null, 6000000, 100)); trade();      // gone
+      type("tradeCapital", "1000"); fillRichForm(d("Y", "B", 80000000, 700)); trade();
+      type("tradeCapital", ""); fillRichForm(d("Y", "B", 80000000, null)); trade();
+      const fc = f => { data = Object.assign({}, data || {}, {carrier_trip: {defaults: f}}); fillFcForm(); o.push(vals("fcFuel", "fcHold", "fcUsed")); };
+      fc({fuel: 1000, hold: 0, used: 9000}); type("fcUsed", "12000"); fc({fuel: 450, hold: 200, used: 9000});
+      return JSON.stringify(o);
+    } finally { ids.forEach(id => type(id, "")); [data, R.filled, R.station, R.pad] = keep; } })()`));
+  assert.deepStrictEqual(out, [["A", "5000000", "100"], ["A", "5000000", "100"], ["", "6000000", "100"], ["B", "1000", "700"], ["B", "80000000", ""],
+                               ["1000", "0", "9000"], ["450", "200", "12000"]]);
+});
+t("A carrier trip's line in the cooldown and past it (#68), and who says it is over (#69)", () => {
+  const out = JSON.parse(ev(`(() => { const keep = data, now = Date.now(), o = [];
+    try {
+      const line = s => { const c = {carrier_id: "9", planned: {system: "B", departure: new Date(now - s * 1000).toISOString()}};
+        const x = document.createElement("div"); x.innerHTML = carrierTripLineHtml({at: 0, n: 2, next: {system: "B"}, sure: true}, c.planned, c); return x.textContent.replace(/\\d:\\d\\d/, "m:ss"); };
+      o.push(line(20), line(100), line(400));
+      const c = {carrier_id: "9", name: "Blue", system: "A", planned: null, jumped: {system: "A", departure: new Date(now - 310e3).toISOString()}};
+      for (const ready_at of [null, now / 1000 - 10]) { carrierStageSaid.clear(); data = Object.assign({}, data || {}, {carrier: c, squadron_carrier: null, carrier_trip: {trip: {next: {system: "C"}, ready_at}}});
+        o.push(Object.keys(carrierStageDue(now))); }
+      return JSON.stringify(o);
+    } finally { data = keep; carrierStageSaid.clear(); } })()`));
+  assert.deepStrictEqual(out, ["Leg 1/2 → B 📋 · jumping ✕", "Leg 1/2 → B 📋 · cooldown m:ss ✕", "Leg 1/2 → B 📋 · jumped? ✕", ["carrier_ready"], []]);
+});
+t("A survey plot you stop is cancelled, not failed (#106), and the carrier's 🛣 route is the one shown (#110)", () => {
+  assert.match(ev(`hEl("hwyClear").onclick.toString()`), /if \(rich && !r\.error\) R\.watch = false/);
+  assert.match(ev(`loadRich.toString()`), /p\.error === "cancelled" \? "The plot was cancelled\."/);
+  assert.match(ev(`plotExactTo.toString()`), /store\.set\("hwyShow", "hwy"\)/);
+});
 t("Plot route: a hidden plotter's field out of range never blocks a plot (#29: the trade hold at 0 t)", () => {
   // a ship with no cargo rack left the trade form's Hold at 0 (min 1): the browser refused the whole form, Exact included
   const pick = v => ev(`(() => { const x = hForm.querySelector('[name=hwyPlotter][value="${v}"]'); x.checked = true; hwyFormShow(); })()`);
@@ -1088,7 +1149,7 @@ t("carrierStageDue: locked in and the cooldown over once each near their moment,
       sc.planned = null; sc.jumped = {system: "R", departure: "2026-12-12T12:15:00Z"}; sc.system = "R"; sc.assumed = true;
       r.cooling = due(200); r.ready = due(310); r.readyAgain = due(320);
       carrierStageSaid.clear(); r.readyLate = due(500);
-      carrierStageSaid.clear(); data.carrier_trip = {trip: {next: {system: "C"}, off: null, done: false}}; r.onTrip = due(310);
+      carrierStageSaid.clear(); data.carrier_trip = {trip: {next: {system: "C"}, off: null, done: false, ready_at: 1}}; r.onTrip = due(310);
       return JSON.stringify(r);
     } finally { data = keep; carrierStageSaid.clear(); } })()`));
   assert.deepStrictEqual(out.early, {});
