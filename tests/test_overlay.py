@@ -1151,17 +1151,22 @@ class Strip(unittest.TestCase):
               "SystemFaction": {"Name": "Pilots' Federation Local Branch"},
               "Factions": [{"Name": "Other", "MyReputation": -50.0}, {"Name": "Pilots' Federation Local Branch", "MyReputation": 100.0}]}
         self.assertEqual(ed_outrider.system_standing(ev),
-                         {"security": "High Security", "faction": "Pilots' Federation Local Branch", "rep": 100.0})
+                         {"security": "High Security", "kind": "high", "faction": "Pilots' Federation Local Branch", "rep": 100.0})
         self.assertEqual(ed_outrider.system_standing(dict(ev, SystemSecurity_Localised=None))["security"], "High Security")
         self.assertIsNone(ed_outrider.system_standing({"SystemSecurity": "$GAlAXY_MAP_INFO_state_anarchy;", "Population": 0}))
         # 4.5 (Law & Disorder): a populated anarchy's three criminal levels (EDDN since 4.5: LTT 7548 is high_criminal)
         crim = {"SystemSecurity": "$GALAXY_MAP_SECURITY_high_criminal;", "SystemGovernment": "$government_Anarchy;",
                 "Population": 19918087, "SystemFaction": {"Name": "Diamond Frogs"}}
-        self.assertEqual(ed_outrider.system_standing(crim), {"security": "High Criminal", "faction": "Diamond Frogs", "rep": None})
+        self.assertEqual(ed_outrider.system_standing(crim), {"security": "High Criminal", "kind": "criminal",
+                                                              "faction": "Diamond Frogs", "rep": None})
         self.assertEqual([ed_outrider.system_standing(dict(crim, SystemSecurity=f"$GALAXY_MAP_SECURITY_{w}_criminal;"))["security"]
                           for w in ("low", "medium")], ["Low Criminal", "Medium Criminal"])
         self.assertEqual(ed_outrider.system_standing(dict(crim, SystemSecurity_Localised="Hoher Krimineller"))["security"],
                          "Hoher Krimineller")   # the game's own words first
+        # #35: the kind (the page's colour) comes from the symbol, whatever the game's language
+        self.assertEqual([ed_outrider.system_standing(dict(crim, SystemSecurity=s, SystemSecurity_Localised="Sicherheit"))["kind"]
+                          for s in ("$SYSTEM_SECURITY_medium;", "$SYSTEM_SECURITY_low;", "$GALAXY_MAP_SECURITY_low_criminal;",
+                                    "$GAlAXY_MAP_INFO_state_anarchy;", None)], ["medium", "low", "criminal", None, None])
         self.assertEqual(ed_outrider.system_standing({"SystemSecurity": "$GAlAXY_MAP_INFO_state_anarchy;", "Population": 0,
                                                       "SystemFaction": {"Name": "Settlers"}})["security"], "Un-policed")
         db = ed_outrider.open_db(":memory:")
@@ -1170,9 +1175,12 @@ class Strip(unittest.TestCase):
         j.handle(dict(ev, event="FSDJump", timestamp="2026-10-14T20:00:00Z", StarSystem="Shinrarta Dezhra",
                       SystemAddress=3932277478106, StarPos=[55.7, 17.6, 27.2], StarClass="K"))
         self.assertEqual(j.pos["standing"]["rep"], 100.0)
+        self.assertEqual(ed_outrider.with_level(j.pos)["standing"]["level"], "Allied")   # the page's word (#35)
+        self.assertNotIn("level", j.pos["standing"])   # the stored position is left as it was
         j.handle({"event": "FSDJump", "timestamp": "2026-10-14T20:10:00Z", "StarSystem": "Empty", "SystemAddress": 77,
                   "StarPos": [60.0, 17.6, 27.2], "StarClass": "M", "Population": 0})
         self.assertNotIn("standing", j.pos)
+        self.assertIs(ed_outrider.with_level(j.pos), j.pos)
 
     def test_star_words(self):
         self.assertEqual([O.star_words(c) for c in ("K", "M", "N", "DA", "H", "Y", "TTS", "B_BlueWhiteSuperGiant", "")],

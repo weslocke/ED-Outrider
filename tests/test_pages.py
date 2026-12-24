@@ -626,7 +626,7 @@ class ShipNames(unittest.TestCase):
                              ("panthermkii", "Panther Clipper Mk II"), ("python_nx", "Python Mk II"),
                              ("cobramkv", "Cobra Mk V"), ("mandalay", "Mandalay"), ("corsair", "Corsair"),
                              ("type8", "Type-8 Transporter"), ("type9_military", "Type-10 Defender"),
-                             ("anacondamkii", "Anaconda Mk II")):
+                             ("anacondamkii", "Anaconda Mk II"), ("mediumsmuggler01", "Copperhead")):
             self.assertEqual(names.get(symbol), name, symbol)
 
 

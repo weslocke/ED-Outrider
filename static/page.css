@@ -1253,6 +1253,10 @@ details.speechlog { margin-top: 12px; } details.speechlog summary { cursor: poin
 .vclist .vcphr { margin-top: 2px; }
 .vclist .vcnarrow { margin: 2px 0 0; padding-left: 1.4em; color: var(--muted); }
 .spacing.elsewhere { color: var(--warn); }
+/* Where I am: a populated system's security and your standing (standHtml, #35) */
+#standLn b { font-weight: 600; } #standLn b.s-good { color: var(--good); } #standLn b.s-info { color: var(--info); }
+#standLn b.s-warn { color: var(--warn); } #standLn b.s-low { color: var(--accent); } #standLn b.s-bad { color: var(--bad); }
+#standLn b.s-plain { color: var(--muted); }
 #refLn .regionnew { color: var(--good); font-weight: 600; }
 #tripRows tr.hasnote td { border-bottom: none; padding-bottom: 1px; }
 #tripRows tr.tripnote td { font-size: calc(12px * var(--text-scale)); padding-top: 0; padding-left: 24px; white-space: normal; }

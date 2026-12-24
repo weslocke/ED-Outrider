@@ -1734,6 +1734,17 @@ t("The Log's \"not sent\" box with EDDB2 the only upload; its version hold has n
               uploadHoldsHtml("eddb2", {key_held: "x", supported: true}).includes("data-uretry")];
     } finally { [data, lUnsent.checked] = keep; } })()`, [true, true, false, true]);
 });
+t("Where I am: a populated system's security and your standing, the level words coloured (#35)", () => {
+  const of = st => `(() => { const s = standHtml(${JSON.stringify(st)}); return s && s.html; })()`;
+  eq(of({security: "High Security", kind: "high", faction: "A & B", rep: 100, level: "Allied"}),
+    '<b class="s-good">High Security</b> · <b class="s-good">Allied</b> with A &amp; B');
+  eq(of({security: "Medium Criminal", kind: "criminal", faction: "X", rep: -95, level: "Hostile"}),
+    '<b class="s-bad">Medium Criminal</b> · <b class="s-bad">Hostile</b> with X');
+  eq(of({security: "Low Security", kind: "low", faction: "X", rep: null, level: null}), '<b class="s-low">Low Security</b> · controlled by X');
+  eq(of({security: "Lawless", kind: null, faction: null}), '<b class="s-plain">Lawless</b>');
+  eq(of(null), null);
+  eq(`/Enforcers/.test(standHtml({security: "Low Criminal", kind: "criminal", faction: "X", level: "Neutral"}).title)`, true);
+});
 (async () => {
   for (const [name, fn] of later) {
     try { await fn(); ok++; console.log("OK |", name); }

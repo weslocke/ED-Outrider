@@ -2821,11 +2821,19 @@ SECURITY_WORDS = {"$system_security_high;": "High Security", "$system_security_m
                   "$galaxy_map_security_high_criminal;": "High Criminal"}
 
 
+# The same symbol as the kind of policing, for the page's colours: read from the symbol, never the words (they follow the
+# game's language). 4.5's scale: high to low is a lawful faction's police, any _criminal a criminal faction's Enforcers.
+SECURITY_KINDS = {"$system_security_high;": "high", "$system_security_medium;": "medium", "$system_security_low;": "low",
+                  "$galaxy_map_security_low_criminal;": "criminal", "$galaxy_map_security_medium_criminal;": "criminal",
+                  "$galaxy_map_security_high_criminal;": "criminal"}
+
+
 def system_standing(ev):
     """A populated system's security and your reputation with its controlling faction, from an FSDJump, Location or
-    CarrierJump: {security, faction, rep (the journal's MyReputation, -100..100, or None)}; None for an unpopulated
+    CarrierJump: {security, kind (SECURITY_KINDS, or None), faction, rep (the journal's MyReputation, -100..100, or
+    None)}; None for an unpopulated
     system (in the black every one is "Un-policed", "Anarchy" before 4.5, with no faction: nothing worth showing). The overlay's system strip
-    shows it (the author, 2026-10-14)."""
+    shows it (the author, 2026-10-14), and the page's Where I am tile (#35)."""
     sf = ev.get("SystemFaction")
     faction = sf.get("Name") if isinstance(sf, dict) else sf if isinstance(sf, str) else None
     if not faction and not ev.get("Population"):
@@ -2834,7 +2842,14 @@ def system_standing(ev):
     rep = next((f.get("MyReputation") for f in ev.get("Factions") or []
                 if isinstance(f, dict) and f.get("Name") == faction), None)
     rep = rep if isinstance(rep, (int, float)) and not isinstance(rep, bool) else None
-    return {"security": sec, "faction": faction, "rep": rep} if sec or faction else None
+    kind = SECURITY_KINDS.get(str(ev.get("SystemSecurity") or "").lower())
+    return {"security": sec, "kind": kind, "faction": faction, "rep": rep} if sec or faction else None
+
+
+def with_level(pos):
+    """The position for the page: its standing gains `level`, the overlay's word for the reputation (rep_level)."""
+    st = pos.get("standing")
+    return dict(pos, standing=dict(st, level=outrider.overlay.rep_level(st.get("rep")))) if st else pos
 
 
 def module_rank(item):
@@ -10185,7 +10200,7 @@ class State:
             "modules": self.modules_summary(),
             "last_sale": self.journals.last_sale,
             # id: the exact id64 as a string (a JSON number above 2^53 loses digits in the browser), as rows have
-            "position": dict(pos, id=str(pos["id64"]), visits=self.visit_count(pos["id64"])) if pos else pos,
+            "position": dict(with_level(pos), id=str(pos["id64"]), visits=self.visit_count(pos["id64"])) if pos else pos,
             "previous": with_id(self.journals.prev),
             "commander": self.commander_summary(),
             "commander_version": self.journals.commander_version,   # the Commander view asks again when it moves

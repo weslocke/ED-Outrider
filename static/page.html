@@ -26,7 +26,7 @@ try { var s = JSON.parse(localStorage.getItem("textScale") || "null");
   </div>
   <div class="tilewrap">
   <div class="tiles" id="tiles">
-    <div class="tile" id="tWhere"><div class="lbl">Where I Am Currently:</div><div class="val" id="here">loading…</div><div class="ln" id="refLn" title="distance from Sol and from Colonia (Eol Prou RS-T d3-94)"></div>
+    <div class="tile" id="tWhere"><div class="lbl">Where I Am Currently:</div><div class="val" id="here">loading…</div><div class="ln" id="standLn" hidden></div><div class="ln" id="refLn" title="distance from Sol and from Colonia (Eol Prou RS-T d3-94)"></div>
       <div class="ln" id="sub"><b id="subKnown">…</b> known within <select id="radiusSel" title="how far around you Nearby lists systems (a bigger sphere takes longer to fill in the first time)"></select> ly<span id="subAround"></span> · <b id="subUnvisited">…</b> not visited<span id="subCut"></span></div>
       <div class="ln" id="whereLn"></div><div class="ln" id="streakLn"></div><div class="ln" id="nextStopLn"></div></div>
     <div class="tile" id="tCmdr"><div class="lbl" id="cmdrLbl">Commander</div><div id="cmdrLine"></div></div>

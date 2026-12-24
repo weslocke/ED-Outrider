@@ -71,6 +71,10 @@ keeps its own choice, and the tablet has its own.
 The **header** across the top of the page shows:
 
 - the galactic region and your ranks;
+- in a populated system, its security and your standing with the controlling faction, under the system's name: "High
+  Security · Allied with Mother Gaia". High is green, Medium yellow, Low orange, and the three Criminal levels red: a
+  criminal faction runs the system, and its Enforcers may attack you for valuable cargo unless you stand well with it. The
+  standing is as of your arrival or login, the only times the journal gives it;
 - fuel and hull;
 - any core module under your level (`module_warn`, 80%). It is as of the last Loadout or repair, since the journal logs
   nothing in between;

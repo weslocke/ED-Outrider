@@ -424,14 +424,33 @@ const SHIP_NAMES = {sidewinder: "Sidewinder", eagle: "Eagle", hauler: "Hauler", 
   belugaliner: "Beluga Liner", type9_military: "Type-10 Defender", anaconda: "Anaconda", federation_corvette: "Federal Corvette",
   cutter: "Imperial Cutter", mandalay: "Mandalay", type8: "Type-8 Transporter", cobramkv: "Cobra Mk V", corsair: "Corsair",
   panthermkii: "Panther Clipper Mk II", explorer_nx: "Caspian Explorer", lakonminer: "Type-11 Prospector", smallcombat01_nx: "Kestrel Mk II",
-  mediumtransport01: "Lynx Highliner", anacondamkii: "Anaconda Mk II"};
+  mediumtransport01: "Lynx Highliner", anacondamkii: "Anaconda Mk II", mediumsmuggler01: "Copperhead"};
 // hulls Almanac has no illustration of yet (no picture until scripts/build_ship_images.py can render one)
-const SHIP_NO_PICTURE = new Set(["anacondamkii"]);
+const SHIP_NO_PICTURE = new Set(["anacondamkii", "mediumsmuggler01"]);
 const shipName = t => SHIP_NAMES[(t || "").toLowerCase()] || (t || "").replace(/_/g, " ");
 // A ship type's picture (the CMDR tab's Inventory, 2026-10-15): static/ships/<symbol>.webp, one per SHIP_NAMES key
 // (test_tablet checks both ways), Frontier's ship rendered from Elite Dangerous Almanac's illustration by
 // scripts/build_ship_images.py (static/ships/CREDITS.txt); a type not in the table (a hull newer than it) has none
 const shipPicture = t => { const k = String(t || "").toLowerCase(); return Object.prototype.hasOwnProperty.call(SHIP_NAMES, k) && !SHIP_NO_PICTURE.has(k) ? `static/ships/${k}.webp` : null; };
+// Where I am's line in a populated system (#35): its security and your standing with the controlling faction, the level
+// words coloured. The security's colour goes by `kind` (the server's, from the journal's symbol: the words follow the game's
+// language); since 4.5 a criminal faction polices its system too, so every Criminal level is one colour and the word says
+// which. {html, title}, or null in an unpopulated system.
+const SECURITY_LOOK = {high: ["s-good", "a lawful faction's police"], medium: ["s-warn", "a lawful faction's police"],
+  low: ["s-low", "a lawful faction's police, few of them"],
+  criminal: ["s-bad", "a criminal faction runs this system: its Enforcers may attack you for valuable cargo unless you stand well with it or are near a station; a higher level is more tightly run, not more lawless"]};
+const STANDING_LOOK = {Allied: "s-good", Friendly: "s-good", Cordial: "s-info", Neutral: "s-plain", Unfriendly: "s-warn", Hostile: "s-bad"};
+function standHtml(st) {
+  if (!st || !(st.security || st.faction)) return null;
+  const look = SECURITY_LOOK[st.kind] || ["s-plain", ""], level = st.level, html = [], title = [];
+  if (st.security) { html.push(`<b class="${look[0]}">${esc(st.security)}</b>`); title.push(st.security + (look[1] ? `: ${look[1]}` : "")); }
+  if (st.faction) {
+    html.push(level ? `<b class="${STANDING_LOOK[level] || "s-plain"}">${esc(level)}</b> with ${esc(st.faction)}` : `controlled by ${esc(st.faction)}`);
+    title.push((level ? `${level} with ${st.faction}, the controlling faction` : `controlled by ${st.faction}; the journal gave no standing with it`) +
+      " (as of your arrival or login: the journal says it only then)");
+  }
+  return {html: html.join(" · "), title: title.join("\n")};
+}
 const SHIP_CARD_MS = 2000;   // a hover this long on an Inventory ship row shows its picture
 const SC = {timer: null, key: null};   // the ship card: the hover's pending timer, the ship shown ("symbol|name") or null
 // what to call a ship: its own name, or its type's proper name when it has none (the journal gives an unnamed
@@ -1060,7 +1079,9 @@ function renderStrip() {
     (ns.distance != null ? ` · <b>${ns.distance.toLocaleString("en-US", {maximumFractionDigits: 1})} ly</b>${jr ? ` ≈ ${jumpsFor(ns.distance)} jump${jumpsFor(ns.distance) === 1 ? "" : "s"}` : ""}` : "") +
     sysAimBtn(ns.name, ns.id) + plotBtn(ns.name) +
     ` <span class="unk" id="nsClear" title="clear the next stop" style="cursor:pointer">✕</span>` : "";
-  const p0 = data.position, wl = document.getElementById("whereLn");
+  const p0 = data.position, wl = document.getElementById("whereLn"), standEl = document.getElementById("standLn");
+  const standing = standHtml(p0 && p0.standing);
+  standEl.hidden = !standing; standEl.innerHTML = standing ? standing.html : ""; standEl.title = standing ? standing.title : "";
   wl.innerHTML = p0 ? `<span title="galactic coordinates (x / y / z)">Coord: ${[p0.x, p0.y, p0.z].map(v => v.toFixed(2)).join(" / ")}</span>` +
     (p0.visits ? ` · <span title="arrivals in this system, from your journals">visit ${p0.visits}</span>` : "") : "";
   document.getElementById("streakLn").innerHTML = streakHtml(data.streak);

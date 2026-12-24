@@ -37,6 +37,7 @@ SHIP_PAD = {
                      "panthermkii", "empire_trader", "orca", "explorer_nx",
                      "anacondamkii"), LARGE),   # Anaconda Mk II: its symbol from EDDN's shipyards on its day, 2026-10-20
     "mediumtransport01": MEDIUM,   # Lynx Highliner (the author checked, 2026-10-14)
+    "mediumsmuggler01": MEDIUM,   # Copperhead (Frontier's ship page, 2026-12-24)
     **dict.fromkeys(("python", "python_nx", "krait_mkii", "krait_light", "mandalay", "corsair", "typex", "typex_2",
                      "typex_3", "federation_gunship", "federation_dropship", "federation_dropship_mkii", "ferdelance",
                      "mamba", "asp", "asp_scout", "independant_trader", "type6", "type8", "lakonminer"), MEDIUM),

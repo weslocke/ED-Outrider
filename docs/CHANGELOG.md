@@ -2,6 +2,17 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-24 · Where I am: the system's security and your standing (#35); the Copperhead's name (#36)
+- **Why:** Kurbo26 keeps the overlay off and wanted the strip's security and standing on the page; the Copperhead read
+  "mediumsmuggler01".
+- **Where I am:** in a populated system a line under the name, "High Security · Allied with Mother Gaia" (`standHtml`), the
+  level words coloured. The security's colour goes by `standing.kind`, from the journal's symbol (`SECURITY_KINDS`), as the
+  words follow the game's language. Every Criminal level is red: since 4.5 a criminal faction polices its system
+  (Enforcers), and a higher level is more tightly run. `level` is the overlay's `rep_level`, added for the page only.
+- **The Copperhead** (`mediumsmuggler01`): its name, and its medium pad (Frontier's ship page) for the nearest place to
+  dock. No picture yet: Almanac has none. Needs a restart, then a jump or a login for the security's colour.
+- **Tests:** test_overlay, page_unit, test_pages, test_earnings_data.
+
 ## 2026-12-24 · Here's violet highlight follows Count first footfall
 - **Why:** the call-out does (below), by the same level: a body was called out and not violet (the author).
 - **The change:** with it on, a body's bio turns violet when its value with the first-footfall ×5 reaches the level

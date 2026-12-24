@@ -9077,6 +9077,11 @@ const releasePayloads = async () => {
                 (document.querySelector("#here .from") || {}).title];
       const where = document.getElementById("tWhere").textContent;
       o.where = [/came|max jump/.test(where), where.includes("nearest known unvisited")];
+      // #35: a populated system's line right under the name; none at all in the black
+      const el = document.getElementById("standLn"), st = p.standing;
+      p.standing = {security: "Medium Criminal", kind: "criminal", faction: "Diamond Frogs", rep: 50, level: "Friendly"}; render();
+      o.stand = [el.hidden, el.textContent, el.previousElementSibling.id, [...el.querySelectorAll("b")].map(b => b.className).join()];
+      delete p.standing; render(); o.stand.push(el.hidden); if (st) p.standing = st;
       data.boost = 4; render();
       o.boosted = (document.querySelector("#cmdrLine .boosted") || {}).textContent;
       data.boost = null;
@@ -9088,6 +9093,7 @@ const releasePayloads = async () => {
       return JSON.stringify(o); })()`);
     const g = JSON.parse(got);
     const want = {cmdr: [true, "max jump 83.0 ly · 75.9 laden"], from: [true, "from Smojooe YC-D c12-1 (5.0 ly)"], where: [false, false],
+                  stand: [false, "Medium Criminal · Friendly with Diamond Frogs", "here", "s-bad,s-good", true],
                   boosted: "boosted ×4 → 304 ly", now: true};
     const good = JSON.stringify(g) === JSON.stringify(want) && errors.length === before;
     allOk = allOk && good;
