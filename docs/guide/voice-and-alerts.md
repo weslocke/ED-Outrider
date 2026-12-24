@@ -47,7 +47,7 @@ Alerts panel can show alerts over the game too, for a few seconds each.
   warned about when you leave). The first one in a system gets one line instead: "Already mapped, but there are still
   valuable bodies to map if you want to jump on the train".
 - **Biology over your highlight level** as the FSS finds it, with what it could pay you: the first-footfall ×5 is in where
-  nobody had set foot. The level itself goes by the value without it.
+  nobody had set foot. The level itself goes by the value without it, unless you tick **Count first footfall**.
 - **Leaving work behind:** leaving with mapping or bio over your levels undone, a first-discovered Earth-like, water,
   ammonia or terraformable world unmapped, or first-discovery scans lost with a ship still to redo.
 - **The FSS debrief, a planet mapped and jumponium:** what they say is under [What it says](#-what-it-says).
@@ -276,7 +276,7 @@ what a new browser starts with.
 | Unsold data | 50M / 250M | When the header turns amber and red, or as a multiple of your rebuy (none for a ship bought with Arx: its hull has no credit value). |
 | Body highlights | 500k / 10M | Here's row turns green (scan + map) or its bio violet (species) over these. Bonuses left out. |
 | Approach warning | 2 g | Gravity at which orbital cruise at a landable body warns you, with data over the amber level. |
-| Count first footfall | off | Both Exobiology levels above judge a species with its ×5 on a body nobody had set foot on when you scanned it (👣×5): with a 10M minimum, a 7.8M species there counts as 39M. Only what counts changes, not the values shown. The PC's tick reaches the tablets, the overlay and the voice. |
+| Count first footfall | off | Both Exobiology levels above judge a species with its ×5 on a body nobody had set foot on when you scanned it (👣×5): with a 10M minimum, a 7.8M species there counts as 39M. The call-out for biology found in the FSS judges a body by it too. Only what counts changes, not the values shown. The PC's tick reaches the tablets, the overlay and the voice. |
 | Max with bonuses | on | Whether Here's Max column counts first-discovery, mapping and footfall bonuses. |
 | Codex finds count | on | A body whose likeliest species is new to your codex in this region (✦) is worth stopping for, whatever its value. Before the DSS, a body whose signals could be such a species (Here lists it beside the likeliest, marked ✦ or ✪) counts too, so a DSS settles it: in Now's next stops, the leaving warnings, Left behind, the overlay and the voice's "what did I leave behind" (which says "new to your codex"), and such a species is never skipped by the per-species minimum. The PC's tick reaches the tablets, the overlay and the voice. On an Exomastery route, the arrival line adds the species new to your codex there ("two would be new to your codex: the best, Frutexa Flammasis") and Next counts them ("3 species to sample there, 2 new ✦"). |
 | Discovery streak | 10 / 5 | Known or undiscovered systems in a row for a spoken line (0 turns it off). |

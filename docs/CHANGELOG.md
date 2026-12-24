@@ -2,6 +2,12 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-24 · The bio call-out follows Count first footfall
+- **Why:** a 7.8M Frutexa that pays 38.9M was never called out in the FSS: the 10M level judged it without the ×5 (the author).
+- **The change:** with Count first footfall on, the call-out's level judges the body with its ×5. Off, as before. Here's violet
+  highlight still goes by the value without it.
+- **Tests:** the smoke block `find_value`.
+
 ## 2026-12-24 · The bio call-out says its value with the first-footfall ×5
 - **Why:** as the valuable planet's below: "Biology on B 7, worth up to 12.0M" on a body that pays 60.0M (the author).
 - **The change:** the bio moment carries `factor`; the voice, the card and the toast say the value with it, the card also

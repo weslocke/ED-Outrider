@@ -13273,8 +13273,9 @@ function onData() {
           alertOut("find", `${m.body}: ${what}`, value ? `${value} cr scanned and mapped${plain && plain !== value ? ` (${plain} without your bonuses)` : ""}` : "", {say: () => line("find_body", {what, body: m.body, value}, `${what}, ${m.body}.`)});
           toast(`✦ ${m.body}: ${what}`);
         }
-      } else if (m.kind === "bio" && m.bio_value != null && m.bio_value >= hlLevel("bio")) {
-        // said with the first-footfall ×5 where the body pays it, as every bio figure on the page; the level judges without
+      } else if (m.kind === "bio" && m.bio_value != null && m.bio_value * ffFactor(m.factor) >= hlLevel("bio")) {
+        // said with the first-footfall ×5 where the body pays it, as every bio figure on the page; the level
+        // judges with it only when first footfall counts (ffFactor)
         const ff = m.factor > 1, value = credits(m.bio_value * (m.factor || 1));
         alertOut("find", `Bio on ${m.body}: up to ${value} cr`, `${m.signals} signal${m.signals === 1 ? "" : "s"}${ff ? ` · 👣×${m.factor} (${credits(m.bio_value)} without)` : ""}`,
                  {say: () => line("find_bio", {body: m.body, value}, `Biology on ${m.body}, worth up to ${value} credits.`)});

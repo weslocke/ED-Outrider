@@ -873,7 +873,7 @@ const releasePayloads = async () => {
   find_value: { if (skip("find_value")) break find_value;
     holdPayloads();
     const w = dom.window, before = errors.length;
-    const got = w.eval(`(() => { const s0 = lastMomentSeq, saved = data.moments, fn = [alertOut, line, toast], out = [];
+    const got = w.eval(`(() => { const s0 = lastMomentSeq, saved = data.moments, fn = [alertOut, line, toast], ffc = bioFootfallCounts, out = [];
       const mk = (n, m) => Object.assign({seq: s0 + n, ts: new Date().toISOString(), kind: "scan", system: "71", body: "8", subtype: "Water world", first_discovered: false}, m);
       try {
         alertOut = (kind, title, body, opts) => { if (kind === "find") out.push([body, opts.say()]); };
@@ -881,14 +881,20 @@ const releasePayloads = async () => {
         data.moments = [mk(1, {base_value: 591384, bonus_value: 1696767}), mk(2, {base_value: 591384, bonus_value: 591384}),
                         mk(3, {base_value: 591384}), mk(4, {base_value: 400000, bonus_value: 1200000}),
                         // bio: said with the ×5, the 10M level judging without it (the last pays 25M and is not said)
+                        // until Count first footfall is on (below)
                         mk(5, {kind: "bio", signals: 2, bio_value: 12000000, factor: 5}), mk(6, {kind: "bio", signals: 1, bio_value: 12000000, factor: 1}),
                         mk(7, {kind: "bio", signals: 1, bio_value: 5000000, factor: 5})];
+        bioFootfallCounts = () => false;
         onData();
-      } finally { data.moments = saved; [alertOut, line, toast] = fn; lastMomentSeq = s0; }
+        bioFootfallCounts = () => true;
+        data.moments = [mk(8, {kind: "bio", signals: 1, bio_value: 5000000, factor: 5}), mk(9, {kind: "bio", signals: 1, bio_value: 5000000, factor: 1})];
+        onData();
+      } finally { data.moments = saved; [alertOut, line, toast] = fn; bioFootfallCounts = ffc; lastMomentSeq = s0; }
       return JSON.stringify(out); })()`);
     // the third: a server from before the bonus; the fourth is under the 500k level, whatever its bonuses
     const ok = got === JSON.stringify([["1.7M cr scanned and mapped (591k without your bonuses)", "1.7M"], ["591k cr scanned and mapped", "591k"],
-                                       ["591k cr scanned and mapped", "591k"], ["2 signals · 👣×5 (12.0M without)", "60.0M"], ["1 signal", "12.0M"]]) && errors.length === before;
+                                       ["591k cr scanned and mapped", "591k"], ["2 signals · 👣×5 (12.0M without)", "60.0M"], ["1 signal", "12.0M"],
+                                       ["1 signal · 👣×5 (5.0M without)", "25.0M"]]) && errors.length === before;
     allOk = allOk && ok;
     console.log(ok ? "OK" : "FAIL", "| a valuable planet's value, and bio's |", ok ? "said with your bonuses, the card has both, the level judges the plain one" : got, errors.slice(before));
     await releasePayloads();

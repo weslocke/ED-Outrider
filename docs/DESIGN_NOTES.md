@@ -2249,7 +2249,8 @@ and every value shown stay what they were, so nothing is counted ×5 twice.
 - **Where:** bioCounting / worthLeavingFor (Now, the suggested order, the leaving warnings, Here's to-do line),
   speciesIsSmall (Here and the surface legend's "small"), bioSmall / bioDoneKey (the species-complete lines), leftWorth
   (Left behind), the run elsewhere's reminder (`elsewhereText`: the run's value and factor apart, 0b1a8d8); overlay
-  plan_items / bio_counting / bio_blocks; ask.left_behind. Not the arrival brief's "biology on A 1, up to …" (judged
+  plan_items / bio_counting / bio_blocks; ask.left_behind; the bio call-out in the FSS (`find_bio`, against the bio
+  highlight level; the author, 2026-12-24). Not Here's violet highlight, which that level also sets, nor the arrival brief's "biology on A 1, up to …" (judged
   at the jump, before any Scan of yours).
 
 ### One way to write a species (2026-12-12)
