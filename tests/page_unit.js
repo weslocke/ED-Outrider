@@ -1012,7 +1012,7 @@ t("issue #31: the per-species minimum skips cheap species before the body minimu
     } finally { [bioSpeciesMinCfg, bioMinCfg] = was; } })()`));
   assert.deepStrictEqual(out, {
     off: [["C 1", "C 2", "C 3", "C 4"], "only 2 small ones"],          // the body minimum judges each species, as before (6M < 10M)
-    on: [["C 2", "C 3", "C 4"], ["Stratum"], 19000000, 1, "Tussock, plus 1 small one", "only 1 small one"],
+    on: [["C 2", "C 3", "C 4"], ["Stratum"], 19000000, 1, "only 2 small ones", "only 1 small one"],   // the 6M Tussock passes 5M, the body not 10M (2026-12-24)
     same: true, leftRow: [["C 2", 19000000, ["Stratum"]]]});
 });
 t("Left behind keeps codex finds (2026-12-12): under the per-species minimum and the bio minimum, marked; off: the levels decide", () => {
@@ -1317,6 +1317,30 @@ t("sampleValueHtml: a Samples row's value, by code else name, with the first-foo
     txt(`sampleValueHtml({species: "Stratum Paleas"}, null)`)],                         // no body data
     [" · 38.9M", " · 6.8M", "", "", ""]);
   eq(`sampleValueHtml({species: "Stratum Paleas"}, {organics: [{species: "Stratum Paleas", value: 1362000}]})`, ` <span class="unk lg-nw"><span class="lg-sep">· </span>1.4M</span>`);
+});
+t("leaving a body and species complete: with a species minimum, what is left must also reach the body minimum", () => {
+  const out = JSON.parse(ev(`(() => { const keep = [bioSpeciesMinCfg, bioMinCfg, bioFootfallCounts, codexNewCounts], o = {};
+    const bac = {genus: "Bacterium", value: 1000000}, tus = {genus: "Tussock", value: 1800000};
+    const m = (untouched, more) => ({body: "2 c", species: "Tubus Compagibus", partial: {}, untouched, unidentified: 0, touched: true, factor: 5, ...more});
+    const said = x => [leftBodyText(x), bioLeftText(x), bioDoneKey(x)];
+    try {
+      bioMinCfg = 10000000; bioSpeciesMinCfg = 2000000; bioFootfallCounts = () => true; codexNewCounts = () => true;
+      o.alone = said(m([bac]));                                   // 5.0M: over 2M, under 10M (the author's 2 c)
+      o.together = said(m([bac, tus]));                           // 5.0M + 9.0M reach it
+      o.run = said(m([bac], {partial: {Frutexa: 1}}));            // a run under way: you would go back anyway
+      o.codex = said(m([{...bac, codex_new: true}]));
+      o.unpriced = said(m([bac, {genus: "Fungoida", value: null}]));
+      o.unidentified = said(m([bac], {unidentified: 1}));
+      return JSON.stringify(o);
+    } finally { [bioSpeciesMinCfg, bioMinCfg, bioFootfallCounts, codexNewCounts] = keep; } })()`));
+  assert.deepStrictEqual(out, {
+    alone: ["", "only 1 small one", "bio_done_enough"],
+    together: ["Bacterium untouched, up to 5.0M, and Tussock untouched, up to 9.0M", "Bacterium and Tussock", "bio_done_more"],
+    run: ["Frutexa 1 of 3, and Bacterium untouched, up to 5.0M", "Frutexa and Bacterium", "bio_done_more"],
+    codex: ["Bacterium untouched, up to 5.0M", "Bacterium", "bio_done_more"],
+    unpriced: ["Fungoida untouched", "Fungoida, plus 1 small one", "bio_done_more"],
+    unidentified: ["1 signal not identified", "1 more signal not identified, plus 1 small one", "bio_done_more"],
+  });
 });
 t("issue #34: Count first footfall judges both bio levels with a body's ×5, the values shown stay bonus-free", () => {
   const out = JSON.parse(ev(`(() => { const keep = [bioSpeciesMinCfg, bioMinCfg, bioFootfallCounts, data && data.defaults], o = {};

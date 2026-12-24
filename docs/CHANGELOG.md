@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-24 · Leaving a body: what is left must reach the bio minimum too
+- **Why:** "Left 2 c unfinished: Bacterium untouched, up to 5.0M" with a 10M bio minimum (the author). With a species
+  minimum set (2M, first footfall counted) the alert judged by that alone, while Here called the body done.
+- **The change:** the leaving-a-body warning and the species-complete line judge what is left on the body by both levels, as
+  Here does (`bioSmallHere`). A run under way, a codex find, an unpriced species and an unidentified signal still count.
+- **Tests:** page_unit (the author's body, and each exception); issue #31's test expected the old answer for a 6M species.
+
 ## 2026-12-24 · A bell for the alert sounds
 - **Why:** the header's sound button showed 🔇 when off, which reads as "no audio at all", while Piper still spoke (the
   author). The page also uses 🔇 for the browser holding back all audio, the voice included.

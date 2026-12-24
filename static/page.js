@@ -4882,8 +4882,9 @@ function wrongSuitText(m) {
 function leftBodyText(m) {
   const parts = Object.entries(m.partial || {}).map(([g, n]) => `${g} ${n} of 3`);
   if (m.touched) {
+    const small = bioSmallHere(m);
     for (const u of m.untouched || [])
-      if (!bioSmall(u, m.factor)) parts.push(`${u.genus} untouched${u.value ? `, up to ${credits(u.value * (m.factor || 1))}` : ""}`);
+      if (!small(u)) parts.push(`${u.genus} untouched${u.value ? `, up to ${credits(u.value * (m.factor || 1))}` : ""}`);
     if (m.unidentified) parts.push(`${m.unidentified} signal${m.unidentified === 1 ? "" : "s"} not identified`);
   }
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}` : parts[0] || "";
@@ -4895,9 +4896,21 @@ function leftBodyText(m) {
 // (review round 13 D: bioCounting's rule; the moment's untouched carry codex_new / codex_galaxy). `f`: the body's
 // first-footfall factor (the moment's `factor`), the value judged with it when first footfall counts (issue #34)
 const bioSmall = (u, f = 1) => !u.started && u.value != null && u.value * ffFactor(f) < speciesLevel() && !(codexNewCounts() && (u.codex_new || u.codex_galaxy));
+// the same for a moment's body (its untouched, partial, factor), as a test for one species. With a species minimum set, what
+// is left must also add up to the body minimum, as Here and the leaving warnings judge it (worthLeavingFor): else every
+// priced one is small. Not with a run under way or a codex find there: you would stop at that body anyway.
+// (the author, 2026-12-24: "Bacterium untouched, up to 5.0M" with 2M and 10M set, first footfall counted)
+function bioSmallHere(m) {
+  const kept = (m.untouched || []).filter(u => !bioSmall(u, m.factor));
+  const under = !!bioSpeciesMinNow() && !Object.keys(m.partial || {}).length
+    && !(codexNewCounts() && kept.some(u => u.codex_new || u.codex_galaxy))
+    && kept.reduce((n, u) => n + (u.value || 0), 0) * ffFactor(m.factor) < bioMinNow();
+  return u => bioSmall(u, m.factor) || (under && !u.started && u.value != null);
+}
 function bioLeftParts(m) {
+  const isSmall = bioSmallHere(m);
   const all = [...Object.keys(m.partial || {}).map(g => ({genus: g, value: null, started: true})), ...(m.untouched || [])];
-  const big = all.filter(u => !bioSmall(u, m.factor)), smalls = all.filter(u => bioSmall(u, m.factor)), small = smalls.length;
+  const big = all.filter(u => !isSmall(u)), smalls = all.filter(isSmall), small = smalls.length;
   const names = big.map(u => u.genus);
   if (m.unidentified > 0) names.push(`${m.unidentified} more signal${m.unidentified === 1 ? "" : "s"} not identified`);
   return {names, small: small ? `${small} small one${small === 1 ? "" : "s"}` : "", smallSum: smalls.reduce((n, u) => n + u.value, 0)};

@@ -84,7 +84,8 @@ profane ones included: the co-pilot likes new things.
 
 - **Sampling:** leaving a body with sampling unfinished and each species completed are spoken (see
   [What it says](#-what-it-says)). When the species you just finished was the last one worth sampling and only small
-  ones are left, it says so and that there is nothing worth staying for. Small means under your per-species minimum;
+  ones are left, it says so and that there is nothing worth staying for. Small means under your per-species minimum,
+  or that everything left on the body together is under the bio minimum;
   with that off, each is under the bio minimum and together they still are (with Count first footfall ticked, judged
   with the body's ×5). While codex finds count, a species new to
   your codex is never small: "Stratum Tectonicas complete, 19.2M credits. Only 2 small ones left here. Nothing worth staying for."

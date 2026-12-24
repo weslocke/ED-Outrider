@@ -2147,6 +2147,11 @@ brief's "biology on A 1, up to …" and the approach card keep the body's whole 
 its own key for that case, `bio_done_enough` (the author's idea: "nothing worth staying for, let's head on"): said when
 no species worth sampling and no unidentified signal is left but small ones are (page.js `bioLeftParts`); with nothing
 at all left it stays `bio_done_last`, with anything worth it `bio_done_more`.
+- **Both levels in the sampling alerts (2026-12-24).** With a species minimum set, "Left 2 c unfinished" and the
+  species-complete line judged each species by it alone, so with 2M and 10M a 5.0M Bacterium left alone was named while
+  Here called the body done. What is left must now reach the body minimum too (page.js `bioSmallHere`), as
+  `worthLeavingFor` judges it. Always named: a run under way (and what is beside it), a codex find, an unpriced species,
+  an unidentified signal. With the species minimum off nothing changed.
 - **Shown, not hidden (2026-12-12).** The surface legend and Here's Bio column mark a species under the minimum
   "small", its name dimmed and in italics (`speciesIsSmall` / `speciesSmallHtml`, page.css `.lg-row.small`, Here's
   `.sp.small`), by `bioCounting`'s rule: the bonus-free value, never one new to your codex while codex finds count
