@@ -2,6 +2,12 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-24 · Here's violet highlight follows Count first footfall
+- **Why:** the call-out does (below), by the same level: a body was called out and not violet (the author).
+- **The change:** with it on, a body's bio turns violet when its value with the first-footfall ×5 reaches the level
+  (`hotClasses`), in Here's table and the schematic. The green highlight stays bonus-free.
+- **Tests:** page_unit.
+
 ## 2026-12-24 · The bio call-out follows Count first footfall
 - **Why:** a 7.8M Frutexa that pays 38.9M was never called out in the FSS: the 10M level judged it without the ×5 (the author).
 - **The change:** with Count first footfall on, the call-out's level judges the body with its ×5. Off, as before. Here's violet

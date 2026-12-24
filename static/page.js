@@ -16962,8 +16962,9 @@ const jumpsFor = d => {
 const hazardNote = sc => !sc ? "" : /^N$/.test(sc) ? "neutron star: throttle down on arrival, mind the jet cone"
   : /^D/.test(sc) ? "white dwarf: throttle down on arrival, mind the jet cone"
   : /^(H|SupermassiveBlackHole)$/.test(sc) ? "black hole: throttle down on arrival" : "";
+// the bio level judges with the first-footfall ×5 when Count first footfall is on, as its call-out does
 function hotClasses(b) {
-  return (b.base_value != null && b.base_value >= hlLevel("body") ? " hot" : "") + (bioWorth(b) >= hlLevel("bio") ? " biohot" : "");
+  return (b.base_value != null && b.base_value >= hlLevel("body") ? " hot" : "") + (bioWorth(b) * ffFactor(bioFactor(b)) >= hlLevel("bio") ? " biohot" : "");
 }
 // rebuy multiples: blank = off
 for (const [id, key] of [["rebuyWarn", "rebuyWarn"], ["rebuyUrgent", "rebuyUrgent"]]) {

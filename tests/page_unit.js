@@ -1342,6 +1342,14 @@ t("leaving a body and species complete: with a species minimum, what is left mus
     unidentified: ["1 signal not identified", "1 more signal not identified, plus 1 small one", "bio_done_more"],
   });
 });
+t("Here's violet bio highlight follows Count first footfall; the green one never does", () => {
+  const out = JSON.parse(ev(`(() => { const keep = bioFootfallCounts;
+    const b = (v, f) => ({base_value: 400000, bio_potential: v, organics: [], value_parts: {bio_factor: f}});
+    const all = () => [b(7774700, 5), b(7774700, 1), b(12000000, 1), b(1000000, 5)].map(x => hotClasses(x));
+    try { bioFootfallCounts = () => false; const off = all(); bioFootfallCounts = () => true; return JSON.stringify([off, all()]); }
+    finally { bioFootfallCounts = keep; } })()`));
+  assert.deepStrictEqual(out, [["", "", " biohot", ""], [" biohot", "", " biohot", ""]]);
+});
 t("issue #34: Count first footfall judges both bio levels with a body's ×5, the values shown stay bonus-free", () => {
   const out = JSON.parse(ev(`(() => { const keep = [bioSpeciesMinCfg, bioMinCfg, bioFootfallCounts, data && data.defaults], o = {};
     const txt = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };
