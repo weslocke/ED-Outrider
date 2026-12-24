@@ -3044,6 +3044,19 @@ const releasePayloads = async () => {
     allOk = allOk && goodA;
     console.log(goodA ? "OK" : "FAIL", "| play on this PC |", goodA ? "503 from the PC: no Piper, the browser's voice; with Piper never the browser's voice; the sound played here" : JSON.stringify({got, asked}), errors.slice(before));
   }
+  // the header's alert sounds: a bell, never 🔇 (that is all audio held back), and its hover says the voice is 🗣; a click
+  // leaves the voice as it was
+  sound_bell: { if (skip("sound_bell")) break sound_bell;
+    const w = dom.window, before = errors.length;
+    const got = w.eval(`(() => { const was = soundOn, voice = speechOn, kept = localStorage.getItem("sound"), seen = [];
+      soundOn = true; drawSoundBtn();
+      for (let i = 0; i < 2; i++) { seen.push([soundBtn.textContent, /the voice is 🗣/.test(soundBtn.title), speechOn === voice]); soundBtn.click(); }
+      soundOn = was; kept === null ? localStorage.removeItem("sound") : localStorage.setItem("sound", kept); drawSoundBtn();
+      return JSON.stringify(seen); })()`);
+    const ok = got === JSON.stringify([["🔔", true, true], ["🔕", true, true]]) && errors.length === before;
+    allOk = allOk && ok;
+    console.log(ok ? "OK" : "FAIL", "| the sounds' bell |", ok ? "🔔 / 🔕, the hover names 🗣, the voice left alone" : got, errors.slice(before));
+  }
   // Speak with this browser's voice (issue #21's question, 2026-11-01): chosen, every line goes to the browser in the
   // picked voice (the co-pilot's too), never to Piper or the PC; the picker groups the browser's voices, this browser's
   // language first; Piper chosen again is as before; with no Piper the picked voice speaks

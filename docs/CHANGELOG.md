@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-24 · A bell for the alert sounds
+- **Why:** the header's sound button showed 🔇 when off, which reads as "no audio at all", while Piper still spoke (the
+  author). The page also uses 🔇 for the browser holding back all audio, the voice included.
+- **The change:** the button is 🔔 / 🔕 and its hover says that the voice is 🗣. The tablet's alert choices, the Settings
+  hovers and the guide use 🔔 too. What it switches is unchanged.
+- **Tests:** the smoke block `sound_bell`.
+
 ## 2026-12-23 · A key for Nearby's icons
 - **Why:** nothing on the page said what Nearby's icons mean but their hovers (the author's ask).
 - **The change:** a key under the list, in Boxel mode under the boxel's systems and above Boxels nearby. As Here's, it

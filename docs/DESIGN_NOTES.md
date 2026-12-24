@@ -1090,7 +1090,7 @@ upstream project's choices, not rules of the game.
   and switched in the browser (speech.json's personality lines, each kind's notify / sound / speak ticks in
   localStorage), so the page posts each alert it shows (POST `/api/overlay/alert`, `pc_only`) and the server keeps the
   last `ALERT_KEEP` in memory; a Python copy of every alert's wording would be large and drift. "Switched on" is any of
-  the kind's three ticks in the browser that saw it (the plan's recommended default), whatever 🗣, 🔊 or a hush say at
+  the kind's three ticks in the browser that saw it (the plan's recommended default), whatever 🗣, 🔔 or a hush say at
   that moment; every window posts, the tablet too, and the same title and text within `ALERT_SAME_S` counts once. Each
   stays `ALERT_SECONDS` (8 s), danger `ALERT_DANGER_SECONDS` (15 s, in red: the speech queue's danger rank or the
   danger sound), newest first, three at most. It shows over the galaxy map too (beside the Target panel: an alert is

@@ -71,7 +71,7 @@ cartographic + exobiology estimate from outrider/unsold.py. Targeting a system p
 neither Spansh nor EDSM has heard of it, upbeat if it is not fully scanned, thud if you have been
 there or it is fully scanned, plus an alert if you are leaving unfinished work behind. Arriving
 somewhere undiscovered is announced by the voice (a sound only corrects a targeting call that was
-wrong). Desktop notifications are optional (🔔 alerts). A link pill says whether the page is linked to Outrider
+wrong). Desktop notifications are optional (Settings > Alerts). A link pill says whether the page is linked to Outrider
 (linked / stale / no link), and the last line said sits beside the header's icons with ▶ to hear it again.
 
 Alerts can be spoken (🗣): with Piper (outrider/tts.py; Cori by default, any Piper voice from Settings > Voice > More
@@ -1590,7 +1590,7 @@ unsold_urgent = {st["unsold_urgent"]}   # red "go sell"
 bio_min = {st["bio_min"]}         # a body only counts as unfinished bio if it could pay over this
 bio_species_min = {st["bio_species_min"]}   # a species worth less than this is skipped (0 = sample everything)
 bio_min_footfall = {"true" if st["bio_min_footfall"] else "false"}   # the two levels above count the first-footfall x5 where a body pays it
-sounds = {"true" if st["sounds"] else "false"}   # the alert sounds on (the page's 🔊)
+sounds = {"true" if st["sounds"] else "false"}   # the alert sounds on (the page's 🔔)
 body_highlight_level = {st["body_highlight"]}     # Here: a body's row turns green if scan + map pays this, no bonuses
 biology_highlight_value = {st["bio_highlight"]}  # Here: a body's bio turns violet if it could pay this, no x5 bonus
 body_max_value_include_bonus = {"true" if st["max_include_bonus"] else "false"}  # Here: Max counts first-discovery/mapped/footfall bonuses

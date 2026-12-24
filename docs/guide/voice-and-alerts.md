@@ -4,8 +4,11 @@
 
 ## 🔔 Alerts
 
-Alerts fire only for something out of the ordinary. Each can play a sound (🔊), show a desktop notification and be
+Alerts fire only for something out of the ordinary. Each can play a sound (🔔), show a desktop notification and be
 spoken (🗣), chosen per alert in **⚙ Settings → Alerts**. A few also put a card at the top of the page.
+
+Two buttons in the header switch them off as a whole: **🔔** the sounds (🔕 when off) and **🗣** the voice. Each leaves
+the other alone, so with 🔕 the voice still speaks.
 
 The table in ⚙ Settings → Alerts is in groups, and the sections below follow them in the same order. Each row gives
 the alert's name and when it fires, and a dotted line has more in its hover. Mining's alerts are switched in

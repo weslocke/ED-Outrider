@@ -3705,7 +3705,7 @@ function uncool(it) {
 // how long each sound plays before the voice starts (the fanfare's held chord runs to 1.7 s); others 900 ms
 const SOUND_LEAD = {fanfare: 1700, chime: 1000};
 // Is this alert kind switched on in this browser: any of its ticks in Settings → Alerts (notify with notifications on,
-// its sound, speak), whatever the 🗣 and 🔊 buttons or a hush say right now
+// its sound, speak), whatever the 🗣 and 🔔 buttons or a hush say right now
 const alertOn = kind => {
   const snd = (ALERTS.find(a => a[0] === kind) || [])[2];
   return !!((alertCfg.enabled && alertCfg[kind]) || ((snd || kind === "arrival") && alertSound[kind]) || (alertSpeak[kind] && !UNSPOKEN.has(kind)));
@@ -12872,8 +12872,9 @@ function play(name) {
 }
 function drawSoundBtn() {
   const blocked = soundOn && !serverPlay() && actx && actx.state !== "running";   // the PC needs no click
-  soundBtn.textContent = soundOn ? "🔊" : "🔇";
-  soundBtn.title = !soundOn ? "sounds off — click to turn on" : blocked ? "sounds on, but the browser needs one click on the page to allow audio" : "sounds on — click to turn off";
+  soundBtn.textContent = soundOn ? "🔔" : "🔕";   // never 🔇: that is all audio held back, and this leaves the voice on
+  soundBtn.title = (!soundOn ? "alert sounds off — click to turn on" : blocked ? "alert sounds on, but the browser needs one click on the page to allow audio" : "alert sounds on — click to turn off") +
+    " (the sounds only: the voice is 🗣)";
   // a silent second window should not look broken
   if (!speakerHere()) soundBtn.title += speakMode() === "never" ? " (this browser never plays alert sounds: see Settings)" : " (another window is speaking)";
   soundBtn.style.opacity = speakerHere() ? "" : .45;
@@ -14164,7 +14165,7 @@ window.addEventListener("storage", e => {
     for (const k of Object.keys(a[0])) delete a[0][k];
     Object.assign(a[0], a[2](), store.get(e.key, {}));
     alertDialog.querySelectorAll(`[data-${a[1]}]`).forEach(cb => { cb.checked = !!a[0][cb.dataset[a[1]]]; });
-    if (e.key === "alerts") drawAlertsBtn();   // F2-4: the 🔔 button follows the notification switch too
+    if (e.key === "alerts") drawAlertsBtn();   // F2-4: the settings button (⚙) follows the notification switch too
   }
 });
 window.addEventListener("storage", e => { if (e.key === "speakMode") drawSpeaker();
@@ -18991,7 +18992,7 @@ function tabDrawAlerts() {
     (ALERT_GROUPS[k] ? `<h4 class="tb-alertgroup">${esc(ALERT_GROUPS[k])}</h4>` : "") +
     `<div class="tb-alertrow"><div class="tb-alertname"><b>${esc(ALERT_NAMES[k] || k)}</b><span class="tb-note">${esc(label)}</span></div>` +
     `<div class="tb-alerttogs">${UNSPOKEN.has(k) ? "" : tog("tspeak", k, alertSpeak[k], "🗣 Voice")}` +
-    `${snd || k === "arrival" ? tog("tsound", k, alertSound[k], "🔊 Sound") : ""}</div></div>`).join("");
+    `${snd || k === "arrival" ? tog("tsound", k, alertSound[k], "🔔 Sound") : ""}</div></div>`).join("");
   const sd = serverSettings();
   document.getElementById("tabAlertsCopy").hidden = !(isObj(sd.alertSpeak) || isObj(sd.alertSound));
 }

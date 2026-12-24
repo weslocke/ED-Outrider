@@ -83,7 +83,7 @@ power, and a board of lights that stays dark while all is well.
 - **The voice stays on the PC,** unless you tick **Play alerts here** in the tablet's Settings. Then the tablet speaks
   (in Piper, from Outrider) and plays the alert sounds itself, whether or not a PC browser does too. That is just the
   thing with a Docker server and no browser open; turn one off if you hear both.
-- **Choose alerts…** under it picks which alerts the tablet says (🗣) and plays (🔊), apart from the PC's choices. It
+- **Choose alerts…** under it picks which alerts the tablet says (🗣) and plays (🔔), apart from the PC's choices. It
   uses the same groups and the same names as Settings → Alerts, and starts from what the PC saved as defaults for new
   browsers.
 
