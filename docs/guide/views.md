@@ -249,6 +249,9 @@ the main star and whether it scoops, notable bodies, curiosities and a credit es
 
 ### The marks
 
+A **key** under the list says in a few words what each icon means, for the icons the list shows now. In Boxel mode it is
+under the boxel's systems, above *Boxels nearby*. The marks in more detail:
+
 - **🔭** is a curiosity: odd orbits, shepherd moons inside their planet's rings, close binary stars, tiny worlds and
   stars, ringed landables, rare classes such as water giants, helium giants, Sudarsky class V and green gas giants.
 - **⛏ N** counts planetary mining locations on ground worth a Rhino.

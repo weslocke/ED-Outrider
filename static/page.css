@@ -1680,6 +1680,15 @@ body.app #richPane { grid-column: 1; grid-row: 2; }
   background: var(--bg); border-top: 1px solid var(--line); font-size: calc(12px * var(--text-scale)); color: var(--muted); }
 #hereLegend[hidden] { display: none; }
 #hereLegend .lg { white-space: nowrap; } #hereLegend .lgi { color: var(--text); }
+/* Nearby's key: under the list, and under a boxel's systems (it scrolls away with them, above Boxels nearby). In app mode
+   it stays in view at the bottom of the pane (over its padding, so no row shows beneath); on a scrolling page it is
+   only the list's end, or it would cover a short window's few rows */
+.nearlegend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; padding: 4px 2px;
+  background: var(--bg); border-top: 1px solid var(--line); font-size: calc(12px * var(--text-scale)); color: var(--muted); }
+body.app .pane > .nearlegend { position: sticky; bottom: -8px; z-index: 2; }
+.nearlegend[hidden], table:not(.compact) ~ .nearlegend .narrow { display: none; }
+.nearlegend .lg { display: inline-flex; align-items: center; gap: 4px; } .nearlegend .lgi { color: var(--text); display: inline-flex; align-items: center; min-height: 0; white-space: nowrap; }
+.nearlegend .lgi > * { cursor: default; margin-left: 0; margin-right: 0; font-size: inherit; }
 body.app #hereMain.halves > #hereLegend { flex: 0 0 auto; position: static; margin: 0; padding: 4px 8px; }
 /* Settings -> In-game overlay: each panel's place, size and transparency */
 dialog ul.ovhelp { margin: 6px 0 0; padding-left: 18px; } dialog ul.ovhelp li { margin: 2px 0; }

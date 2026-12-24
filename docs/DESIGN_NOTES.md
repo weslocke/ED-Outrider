@@ -1105,6 +1105,9 @@ upstream project's choices, not rules of the game.
   icons the list or schematic shows now, not every icon there is (the author's call, 2026-10-10), and is absent when
   there are none; sticky to the bottom of the scrolling pane so it stays in view. The codex marks write the new
   colour after them ("✪ Cobalt"): their tooltip never shows under the body summary that pops up over a row.
+- **Nearby's icon key follows the same rule** (`NEAR_LEGEND`; the author's ask, 2026-12-23): only the icons shown, under
+  the list, and in Boxel mode under the boxel's systems, above Boxels nearby. Sticky in app mode only: on a short
+  scrolling window it covered the few rows in view. 🏁 has one entry, sold or not: an emoji takes no colour.
 - **Too much fuel, or too little: one fuel window (S1).** Spansh's exact plotter simulates the fuel, so a long neutron
   jump may be in range only with about the fuel it expects aboard (the Caspian's 487.9 ly ×6 jump: at most about 36 t;
   a full 160 t tank gives 75.3 × 6 = 452 ly), and a tank not filled at a refuel stop may run dry before the next.

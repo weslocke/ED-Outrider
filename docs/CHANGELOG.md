@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-23 · A key for Nearby's icons
+- **Why:** nothing on the page said what Nearby's icons mean but their hovers (the author's ask).
+- **The change:** a key under the list, in Boxel mode under the boxel's systems and above Boxels nearby. As Here's, it
+  names only the icons shown; a narrow table's short marks (✓, —, 🗺) are in it only while the table is narrow. It stays in view
+  while the list scrolls, but not on a page that scrolls as a whole.
+- **Tests:** the smoke block `nearby_icon_key`; looked at in a browser at 1600, 1000 and 420 px and on the tablet page.
+
 ## 2026-12-23 · Auto-target says that a system is the target already
 - **Why:** a 🎯, Target next or the co-pilot button on the system targeted already said so in the console only: it looked as
   if it did nothing (the author).

@@ -693,6 +693,45 @@ const releasePayloads = async () => {
                errors.length === before;
     console.log(ok ? "OK" : "FAIL", "| boxel rows open in Here, hover card |", JSON.stringify(res), errors.slice(before));
   }
+  // Nearby's key (the author, 2026-12-23): the icons the rows show and only those, under the list; in Boxel mode under
+  // the boxel's systems and above Boxels nearby; a compact table's short marks only while it is compact
+  nearby_icon_key: { if (skip("nearby_icon_key")) break nearby_icon_key;
+    const w = dom.window, before = errors.length;
+    const res = JSON.parse(w.eval(`(() => {
+      const saved = [data.systems, view, boxelData, boxelNear, showVisited.checked, showExplored.checked, REC.d], pane = document.getElementById("boxelPane"), wasHidden = pane.hidden;
+      const sys = more => Object.assign({id: "9101", id64: 9101, name: "Kx AB-C d1-0", distance: 3, status: "explored", visited: false, source: "spansh",
+        stars: 0, planets: 0, ringed: 0, bodies_known: 0, body_count: 0, main_class: "G", main_star: "G", main_scoopable: true}, more);
+      const el = document.getElementById("nearLegend"), words = r => [...r.querySelectorAll(".lg")].map(e => e.textContent.trim());
+      const show = s => { data.systems = [s]; render(); return words(el); };
+      const o = {}; view = "near"; showVisited.checked = showExplored.checked = true; REC.d = null;
+      o.plain = show(sys({}));
+      o.shown = !el.hidden;
+      o.rich = show(sys({main_scoopable: false, stars: 2, planets: 3, ringed: 1, bodies_known: 5, body_count: 5, notable: {WW: 1}, curiosities: 1, bio_potential: 5e6,
+        bio_bodies_guessed: 1, bio_unknown: 2, codex_sure: {galaxy: [], region: ["Bacterium"]}, firsts: {system: true, system_state: "unsold", footfall: 1},
+        sites: [{body: "1", sites: {guardian: 1}}], pois: [{kind: "titan", name: "Titan X"}], sights: ["A sight"]}));
+      const near = document.getElementById("nearTable");
+      o.place = near.nextElementSibling === el;
+      const tick = [...el.querySelectorAll(".lg")].find(e => /fully scanned/.test(e.textContent)), was = near.className;
+      near.classList.remove("compact"); o.wide = getComputedStyle(tick).display; near.classList.add("compact"); o.narrow = getComputedStyle(tick).display; near.className = was;
+      data.systems = []; render(); o.none = el.hidden && !words(el).length;
+      // every entry has its icon and words, none twice
+      o.dup = NEAR_LEGEND.map(x => x[2]).filter((x, i, a) => a.indexOf(x) !== i); o.blank = NEAR_LEGEND.filter(x => !x[1] || !x[2]).length;
+      boxelData = {boxel: {prefix: "Kx AB-C d1-", label: "Kx AB-C d1", mc: "d", size: 80, kind: "x", standard: true, here: true, picked: false},
+        rows: [{n: 0, name: "Kx AB-C d1-0", id: "9101", visited: true, spansh: false, distance: 1, summary: sys({stars: 1, bodies_known: 1, body_count: 1})}], next: null, end: null, top: 0, visited: 1, spansh: 0};
+      boxelNear = {boxels: [{mc: "d", label: "Kx AB-C d2", prefix: "Kx AB-C d2-", distance: 90}], codes: {d: {size: 80, kind: "x"}}};
+      pane.hidden = false; drawBoxel();
+      const key = pane.querySelector(".nearlegend");
+      o.boxel = key && words(key); o.after = !!key && key.previousElementSibling.id === "boxelTable"; o.above = !!key && key.nextElementSibling.classList.contains("bxnear");
+      [data.systems, view, boxelData, boxelNear, showVisited.checked, showExplored.checked, REC.d] = saved; pane.hidden = wasHidden; drawBoxel(); render();
+      return JSON.stringify(o); })()`));
+    const has = (list, ...ws) => ws.every(x => list.some(y => y.includes(x)));
+    const ok = has(res.plain, "bookmark it", "scoopable star", "no bodies known") && !has(res.plain, "ringed planets") && !has(res.plain, "not scoopable") && res.shown &&
+      has(res.rich, "not scoopable", "stars", "ringed planets", "planets without rings", "water world", "something unusual", "the most its exobiology could pay",
+        "check the FSS", "surely new to your codex in this region", "you discovered it", "first footfall", "Guardian sites", "Titan", "catalogue of sights") &&
+      !has(res.rich, "Earth-like") && !has(res.rich, "Thargoid") && !has(res.rich, "scoopable star") && res.place && res.wide === "none" && res.narrow !== "none" && res.none &&
+      !res.dup.length && !res.blank && has(res.boxel || [], "scoopable star", "stars") && !has(res.boxel || [], "bookmark") && res.after && res.above && errors.length === before;
+    console.log(ok ? "OK" : "FAIL", "| Nearby's icon key |", JSON.stringify(res), errors.slice(before));
+  }
   // the records a body holds said on its card and in its panel, not only in the 🏆's hover (the author, 2026-10-26)
   records_on_the_bodys_card: { if (skip("records_on_the_bodys_card")) break records_on_the_bodys_card;
     const w = dom.window, before = errors.length;

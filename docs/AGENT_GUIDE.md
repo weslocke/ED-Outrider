@@ -727,6 +727,9 @@ scratch server neither plots nor touches the desktop clipboard. Moments about th
 what it means); the footer lists only the icons shown, so a missing entry leaves the icon unexplained. The smoke
 test's Here check shows the pattern.
 
+**A new icon in Nearby's rows (Standard or Boxel).** The same with `NEAR_LEGEND` (`nearLegendHtml`, both modes); `narrow`
+for a mark only a compact table shows in place of words. The smoke block `nearby_icon_key`.
+
 **A new journal event.** Add its name to the right `*_EVENTS` tuple (or `WANTED` never lets the line through),
 handle it, decide journal-derived vs live-only, bump `PARSER_VERSION` if past journals matter, add a
 summary in `outrider/log.py` if the Log should word it, and add the event to `tests/fixtures/journals` if the page

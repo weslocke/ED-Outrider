@@ -5371,6 +5371,71 @@ function sysRowHtml(s, c) {
     <td>${star(s)}</td><td class="bodies" data-pop data-id="${esc(s.id)}">${bodies(s)}${nb ? `<div class="sf3 sub2 notable">${nb}</div>` : ""}</td>
     <td class="notable c3hide">${nb}</td><td class="num hide-sm" title="${valueTitle(s)}">${valueCell(s)}</td><td class="num hide-sm c2hide">${known}</td></tr>`;
 }
+// Nearby's key (the author, 2026-12-23): what the icons mean, under the list in Standard mode and under the boxel's
+// systems (above Boxels nearby) in Boxel mode. As Here's (HERE_LEGEND): only the icons these rows show, a few words
+// each. Each entry: [test, the icon as shown, what it means, narrow]; a test gets q(selector), has(selector, text)
+// and is(selector, text: all of it); narrow: a mark that only a compact table shows in place of words (page.css hides
+// the entry beside a full one)
+const NEAR_LEGEND = [
+  [q => q(".bm:not(.on)"), `<span class="bm">☆</span>`, "bookmark it"],
+  [q => q(".bm.on"), `<span class="bm on">★</span>`, "bookmarked"],
+  [q => q(".hwyaim"), mk("destination", {gap: false}), "target it in the galaxy map"],
+  [q => q(".prevmark"), `<span class="prevmark">↩</span>`, "you just came from here"],
+  [q => q('.first[title^="You discovered"]'), "🏁", "you discovered it"],   // sold or not: its hover (a flag takes no colour)
+  [q => q('.first[title^="First footfall"]'), "👣", "first footfall"],
+  [q => q(".rec"), "🏆", "holds one of Your records (My firsts)"],
+  [q => q(".s-nobodies"), "—", "no scan data", true],
+  [q => q(".s-unreported"), "?", "unreported", true],
+  [q => q(".s-unasked"), "…", "not looked up", true],
+  [q => q(".s-explored"), "✓", "fully scanned", true],
+  [q => q(".s-mapped"), "🗺", "bodies you mapped", true],
+  [q => q(".s-own"), "own", "data from your scans only", true],
+  [q => q(".s-old"), "🪦", "Spansh's data is from before Odyssey"],
+  [q => q(".scoop"), `<span class="scoop">⛽</span>`, "scoopable star"],
+  [q => q(".noscoop"), `<span class="noscoop">✕</span>`, "not scoopable"],
+  [(q, has, is) => is("td > .unk, .ic", "?"), `<span class="unk">?</span>`, "not known yet"],
+  [(q, has, is) => is("td > .unk", "—"), `<span class="unk">—</span>`, "no bodies known"],
+  [q => q(".ic.star"), icon("star", "i-star", "", "stars"), "stars"],
+  [q => q(".ic.ring"), icon("ring", "i-ring", "", "ringed planets"), "ringed planets"],
+  [q => q(".ic.plain"), icon("plain", "i-plain", "", "planets without rings"), "planets without rings"],
+  [q => q(".ic.hot"), icon("hot", "i-hot", "", "ring hotspots"), "ring hotspots"],
+  [q => q(".ic.mine"), `<span class="ic mine">⛏</span>`, "planetary mining locations"],
+  [q => q(".nb.ELW"), `<span class="nb ELW">ELW</span>`, "Earth-like world"],
+  [q => q(".nb.WW"), `<span class="nb WW">WW</span>`, "water world"],
+  [q => q(".nb.AW"), `<span class="nb AW">AW</span>`, "ammonia world"],
+  [q => q(".nb.T"), `<span class="nb T">T</span>`, "terraformable"],
+  [q => q(".nb.bio"), "🧬≤", "the most its exobiology could pay"],
+  [q => q(".nb.bio .cxn:not(.cxgal)"), `🧬<span class="cxnew">✦</span>`, "a species surely new to your codex in this region"],
+  [q => q(".nb.bio .cxn.cxgal"), `🧬<span class="cxnew cxgal">✪</span>`, "a species surely new to your codex anywhere"],
+  [(q, has) => has(".nb:not(.bio)", "🧬?"), "🧬?", "bio possible: check the FSS"],
+  [q => q(".ggg:not(.sure)"), gggIcon(false, ""), "potential green gas giant"],
+  [q => q(".ggg.sure"), gggIcon(true, ""), "green gas giant"],
+  [q => q(".nb.cxtype:not(.cxgal)"), `<span class="cxnew cxtype">✦</span>`, "a star or planet type new to your codex in this region"],
+  [q => q(".nb.cxtype.cxgal"), `<span class="cxnew cxtype cxgal">✪</span>`, "a star or planet type new to your codex anywhere"],
+  [q => q(".nb.nsp"), "🌀", "stellar phenomena (dimmed: all visited)"],
+  [q => q(".nb.rarestar"), "⭐", "rare star"],
+  [(q, has) => has(".nb.sites", "🏛"), "🏛", "Guardian sites"],
+  [(q, has) => has(".nb.sites", "👾"), "👾", "Thargoid sites"],
+  [(q, has) => has(".nb.sites", "❔"), "❔", "a planetary anomaly"],
+  [(q, has) => has(".nb.sites", "📡"), "📡", "other surface signals the game does not name"],
+  [q => q(".nb.poi .mk-titan"), mk("titan", {gap: false}), "Titan"],
+  [(q, has) => has(".nb.poi", "📍"), "📍", "a signal worth a detour"],
+  [q => q(".nb.old"), "old", "data from before Odyssey", true],
+  [q => q(".nb.cur"), "🔭", "something unusual"],
+  [q => q(".nb.sight"), "📜", "in EDAstro's catalogue of sights"],
+];
+function nearLegendHtml(root) {
+  const q = sel => !!root.querySelector(sel);
+  const has = (sel, text) => [...root.querySelectorAll(sel)].some(e => e.textContent.includes(text));
+  const is = (sel, text) => [...root.querySelectorAll(sel)].some(e => e.textContent.trim() === text);
+  return NEAR_LEGEND.filter(([t]) => t(q, has, is)).map(([, ic, what, narrow]) =>
+    `<span class="lg${narrow ? " narrow" : ""}"><span class="lgi badges">${ic}</span> ${what}</span>`).join("");
+}
+function drawNearLegend() {
+  const el = document.getElementById("nearLegend"), html = nearLegendHtml(document.getElementById("rows"));
+  el.hidden = !html;
+  if (el.dataset.drawn !== html) { el.dataset.drawn = html; el.innerHTML = html; }
+}
 // whether Nearby's table (#rows) is on screen: render() builds its rows only then (S24)
 const nearRowsShown = () => view === "near" || view === "overview";
 function render() {
@@ -5544,6 +5609,7 @@ function render() {
     document.getElementById("rows").innerHTML = rows.map(s => sysRowHtml(s, rowCtx)).join("") ||
       `<tr><td colspan="11" class="unk">${emptyMessage(rows)}</td></tr>`;
     refocus("rows", fkRows);
+    drawNearLegend();
   }
   renderBoxelMode();
   renderRoutePane();
@@ -5906,8 +5972,11 @@ function drawBoxel() {
         `<td>${r.visited ? `<span class="ok" title="you have been here">✓ visited</span>` : r.spansh ? boxelKnown(r) : `<span class="unk">to try</span>`}</td>` +
         `<td>${s ? star(s) : ""}</td><td${s && s.id ? ` class="bodies" data-pop data-id="${esc(s.id)}"` : ""}>${s ? bodies(s) : ""}</td><td class="num"${s ? ` title="${valueTitle(s)}"` : ""}>${s ? valueCell(s) : ""}</td>` +
         `<td>${pc && b.standard && !r.visited ? hwyAimBtn(r.name, "boxel", r.n, true) : ""}</td></tr>`; };
+    const rowsHtml = d.rows.map(rowHtml).join(""), tpl = document.createElement("template");
+    tpl.innerHTML = rowsHtml;
+    const key = nearLegendHtml(tpl.content);   // the icons' key, as under Nearby's list
     html += `<table id="boxelTable"><thead><tr><th class="num">#</th><th>System</th><th class="num">Dist</th><th>Status</th><th>Main star</th><th>Bodies</th><th class="num">Value now / max</th><th></th></tr></thead>` +
-      `<tbody>${d.rows.map(rowHtml).join("")}</tbody></table>`;
+      `<tbody>${rowsHtml}</tbody></table>` + (key ? `<div class="nearlegend" aria-label="what the icons mean">${key}</div>` : "");
   }
   // the recommendations: the nearest boxels per mass code, in sectors you have systems in
   const nb = boxelNear;
