@@ -13274,9 +13274,11 @@ function onData() {
           toast(`✦ ${m.body}: ${what}`);
         }
       } else if (m.kind === "bio" && m.bio_value != null && m.bio_value >= hlLevel("bio")) {
-        alertOut("find", `Bio on ${m.body}: up to ${credits(m.bio_value)} cr`, `${m.signals} signal${m.signals === 1 ? "" : "s"}`,
-                 {say: () => line("find_bio", {body: m.body, value: credits(m.bio_value)}, `Biology on ${m.body}, worth up to ${credits(m.bio_value)} credits.`)});
-        toast(`🧬 ${m.body}: up to ${credits(m.bio_value)} cr`);
+        // said with the first-footfall ×5 where the body pays it, as every bio figure on the page; the level judges without
+        const ff = m.factor > 1, value = credits(m.bio_value * (m.factor || 1));
+        alertOut("find", `Bio on ${m.body}: up to ${value} cr`, `${m.signals} signal${m.signals === 1 ? "" : "s"}${ff ? ` · 👣×${m.factor} (${credits(m.bio_value)} without)` : ""}`,
+                 {say: () => line("find_bio", {body: m.body, value}, `Biology on ${m.body}, worth up to ${value} credits.`)});
+        toast(`🧬 ${m.body}: up to ${value} cr`);
       } else if (m.kind === "heat") alertOut("hull", m.warning ? "Overheating" : "Heat damage", "", {tag: "heat", say: () => line("heat", {}, m.warning ? "Overheating." : "Heat damage.")});
       else if (m.kind === "life_support") alertOut("modules", "Life support is off", "Switch it back on", {tag: "life_support_off", say: () => line("life_support_off", {}, "Life support is off. Switch it back on.")});
       else if (m.kind === "modules_off" && (m.modules || []).length) {

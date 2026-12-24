@@ -385,6 +385,17 @@ class Batch1Server(unittest.TestCase):
         told = next(x for x in self.state.moments_summary() if x["kind"] == "scan" and x["body"] == "5")
         self.assertEqual(told["bonus_value"], told["base_value"])   # no bonus of yours
 
+    def test_bio_moment_carries_the_first_footfall_factor(self):
+        for bid, trod in ((4, False), (5, True)):
+            ev = scan("2026-01-01T00:05:00Z", "Sys", 1, bid, f"Sys {bid}")[2]
+            ev["WasFootfalled"] = trod
+            self.j.handle({"event": "FSSBodySignals", "timestamp": "2026-01-01T00:04:59Z", "SystemAddress": 1, "BodyID": bid,
+                           "BodyName": f"Sys {bid}", "Signals": [{"Type": "$SAA_SignalType_Biological;", "Count": 1}]})
+            self.j.handle(ev)   # the game writes the Scan just after the signals
+        self.db.commit()
+        got = {x["body"]: x["factor"] for x in self.state.moments_summary() if x["kind"] == "bio"}
+        self.assertEqual(got, {"4": 5, "5": 1})
+
     def test_leaving_lists_increments(self):
         ev = scan("2026-01-01T00:05:00Z", "Sys", 1, 4, "Sys 4", disc=True)[2]
         ev.update(PlanetClass="Sudarsky class II gas giant", MassEM=300)

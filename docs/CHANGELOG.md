@@ -2,6 +2,12 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-24 · The bio call-out says its value with the first-footfall ×5
+- **Why:** as the valuable planet's below: "Biology on B 7, worth up to 12.0M" on a body that pays 60.0M (the author).
+- **The change:** the bio moment carries `factor`; the voice, the card and the toast say the value with it, the card also
+  without. Which bodies are called out is unchanged. Needs a restart.
+- **Tests:** test_state, the smoke block `find_value`.
+
 ## 2026-12-24 · A valuable planet's call-out says its value with your bonuses
 - **Why:** the voice said 591k for a water world that Here showed at 1.7M (the author): it left out the first-discovery and
   first-mapped bonuses, which every other mapping line gives.

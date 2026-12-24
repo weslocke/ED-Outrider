@@ -12467,6 +12467,10 @@ class State:
                                              star["star_class"] if star else None)
                     ctx, star = ctxs[m["system"]]
                     m["bio_value"], _ = bio_guess(dict(rec, bio=m.get("signals") or 1), star, None, ctx)
+                    # what it pays you is said with the first-footfall x5 (bio_value alone judges)
+                    f = self.db.execute("SELECT bio_x5 FROM own_firsts WHERE system=? AND body_id=?",
+                                        (int(m["system"]), m["body_id"])).fetchone()
+                    m["factor"] = 5 if f and f["bio_x5"] == 1 else 1
             if m["kind"] in self.MOMENT_EXTRA:
                 extra = self.moment_extra(m)
                 if extra is None:

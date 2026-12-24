@@ -879,15 +879,18 @@ const releasePayloads = async () => {
         alertOut = (kind, title, body, opts) => { if (kind === "find") out.push([body, opts.say()]); };
         line = (key, f) => f.value; toast = () => {};
         data.moments = [mk(1, {base_value: 591384, bonus_value: 1696767}), mk(2, {base_value: 591384, bonus_value: 591384}),
-                        mk(3, {base_value: 591384}), mk(4, {base_value: 400000, bonus_value: 1200000})];
+                        mk(3, {base_value: 591384}), mk(4, {base_value: 400000, bonus_value: 1200000}),
+                        // bio: said with the ×5, the 10M level judging without it (the last pays 25M and is not said)
+                        mk(5, {kind: "bio", signals: 2, bio_value: 12000000, factor: 5}), mk(6, {kind: "bio", signals: 1, bio_value: 12000000, factor: 1}),
+                        mk(7, {kind: "bio", signals: 1, bio_value: 5000000, factor: 5})];
         onData();
       } finally { data.moments = saved; [alertOut, line, toast] = fn; lastMomentSeq = s0; }
       return JSON.stringify(out); })()`);
     // the third: a server from before the bonus; the fourth is under the 500k level, whatever its bonuses
     const ok = got === JSON.stringify([["1.7M cr scanned and mapped (591k without your bonuses)", "1.7M"], ["591k cr scanned and mapped", "591k"],
-                                       ["591k cr scanned and mapped", "591k"]]) && errors.length === before;
+                                       ["591k cr scanned and mapped", "591k"], ["2 signals · 👣×5 (12.0M without)", "60.0M"], ["1 signal", "12.0M"]]) && errors.length === before;
     allOk = allOk && ok;
-    console.log(ok ? "OK" : "FAIL", "| a valuable planet's value |", ok ? "said with your bonuses, the card has both, the level judges the plain one" : got, errors.slice(before));
+    console.log(ok ? "OK" : "FAIL", "| a valuable planet's value, and bio's |", ok ? "said with your bonuses, the card has both, the level judges the plain one" : got, errors.slice(before));
     await releasePayloads();
   }
   // one speaker: a window that is not the speaker still shows the alert but plays and says nothing; the

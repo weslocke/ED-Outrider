@@ -46,6 +46,8 @@ Alerts panel can show alerts over the game too, for a few seconds each.
   first-discovery and first-mapped bonuses in. A body someone else has already mapped is never pointed out (nor
   warned about when you leave). The first one in a system gets one line instead: "Already mapped, but there are still
   valuable bodies to map if you want to jump on the train".
+- **Biology over your highlight level** as the FSS finds it, with what it could pay you: the first-footfall ×5 is in where
+  nobody had set foot. The level itself goes by the value without it.
 - **Leaving work behind:** leaving with mapping or bio over your levels undone, a first-discovered Earth-like, water,
   ammonia or terraformable world unmapped, or first-discovery scans lost with a ship still to redo.
 - **The FSS debrief, a planet mapped and jumponium:** what they say is under [What it says](#-what-it-says).
