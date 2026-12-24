@@ -1441,7 +1441,9 @@ upstream project's choices, not rules of the game.
   review Q5): "Next: map 7 (771k/2.2M)", spoken "771 thousand, 2.2 million with bonuses", one number when no bonus
   of yours applies; on Now's Next line, the system map's list and cards, the mapped call-out, the status report, the
   FSS debrief, the leaving warning and the targeted body's line (page.js `mapValueSaid`, 2026-11-08). Which bodies make the list and
-  their order still go by the bonus-free increment (what mapping adds), as the green-row level does.
+  their order still go by the bonus-free increment (what mapping adds), as the green-row level does. The valuable-planet
+  line (`find_body`) says one number, with the bonuses (`bonus_value`, 2026-12-24): its lines read "worth {value}
+  credits". The card has both, and the level still judges the plain `base_value`.
 - **A malformed speech file is not installed** (Codex F7): valid JSON whose lists hold anything but strings keeps
   the last good document in use, with the problem shown; bans keep working.
 - **"Lost contact" is the server's silence only** (review S13): said after 30 s without an answer, by the browser's

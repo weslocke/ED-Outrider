@@ -869,6 +869,27 @@ const releasePayloads = async () => {
     console.log(ok ? "OK" : "FAIL", "| mapped by someone else |", said.length, JSON.stringify(res), errors.slice(before));
     await releasePayloads();
   }
+  // a valuable planet found: the value said is with your bonuses, the card has both, your level judges the plain one
+  find_value: { if (skip("find_value")) break find_value;
+    holdPayloads();
+    const w = dom.window, before = errors.length;
+    const got = w.eval(`(() => { const s0 = lastMomentSeq, saved = data.moments, fn = [alertOut, line, toast], out = [];
+      const mk = (n, m) => Object.assign({seq: s0 + n, ts: new Date().toISOString(), kind: "scan", system: "71", body: "8", subtype: "Water world", first_discovered: false}, m);
+      try {
+        alertOut = (kind, title, body, opts) => { if (kind === "find") out.push([body, opts.say()]); };
+        line = (key, f) => f.value; toast = () => {};
+        data.moments = [mk(1, {base_value: 591384, bonus_value: 1696767}), mk(2, {base_value: 591384, bonus_value: 591384}),
+                        mk(3, {base_value: 591384}), mk(4, {base_value: 400000, bonus_value: 1200000})];
+        onData();
+      } finally { data.moments = saved; [alertOut, line, toast] = fn; lastMomentSeq = s0; }
+      return JSON.stringify(out); })()`);
+    // the third: a server from before the bonus; the fourth is under the 500k level, whatever its bonuses
+    const ok = got === JSON.stringify([["1.7M cr scanned and mapped (591k without your bonuses)", "1.7M"], ["591k cr scanned and mapped", "591k"],
+                                       ["591k cr scanned and mapped", "591k"]]) && errors.length === before;
+    allOk = allOk && ok;
+    console.log(ok ? "OK" : "FAIL", "| a valuable planet's value |", ok ? "said with your bonuses, the card has both, the level judges the plain one" : got, errors.slice(before));
+    await releasePayloads();
+  }
   // one speaker: a window that is not the speaker still shows the alert but plays and says nothing; the
   // ▶ voice button still speaks; a danger line comes only from business and never swears
   one_speaker: { if (skip("one_speaker")) break one_speaker;

@@ -42,7 +42,8 @@ Alerts panel can show alerts over the game too, for a few seconds each.
 
 ### Exploring a system
 
-- **A valuable body**, the moment the FSS resolves it. A body someone else has already mapped is never pointed out (nor
+- **A valuable body**, the moment the FSS resolves it, with what it pays you scanned and mapped, your
+  first-discovery and first-mapped bonuses in. A body someone else has already mapped is never pointed out (nor
   warned about when you leave). The first one in a system gets one line instead: "Already mapped, but there are still
   valuable bodies to map if you want to jump on the train".
 - **Leaving work behind:** leaving with mapping or bio over your levels undone, a first-discovered Earth-like, water,

@@ -12451,6 +12451,9 @@ class State:
                 if rec.get("ed") and outrider.unsold:
                     m["base_value"] = outrider.unsold.body_value(dict(rec["ed"], first_discovered=False, first_mapped=False),
                                                            True, True, True)
+                    # what it would pay you, your first-discovery / first-mapped bonuses in (said; base_value judges)
+                    m["bonus_value"] = outrider.unsold.body_value(dict(rec["ed"], first_discovered=rec.get("was_discovered") is False,
+                                                                       first_mapped=rec.get("was_mapped") is False), True, True, True)
                 if m["kind"] == "bio":
                     if m["system"] not in ctxs:
                         recs = [json.loads(r["record"]) for r in self.db.execute(

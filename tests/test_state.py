@@ -376,8 +376,14 @@ class Batch1Server(unittest.TestCase):
         scanm = next(x for x in m if x["kind"] == "scan")
         self.assertEqual((scanm["body"], scanm["terraformable"]), ("4", True))
         self.assertGreater(scanm["base_value"], 500000)
+        self.assertGreater(scanm["bonus_value"], 2 * scanm["base_value"])   # first discovered and mapped by you: what is said
         self.assertTrue(any(x["kind"] == "heat" for x in m))
         self.assertEqual(m[-1]["seq"], self.j.moment_seq)
+        ev2 = dict(ev, BodyName="Sys 5", BodyID=5, WasDiscovered=True, WasMapped=True)
+        self.j.handle(ev2)
+        self.db.commit()
+        told = next(x for x in self.state.moments_summary() if x["kind"] == "scan" and x["body"] == "5")
+        self.assertEqual(told["bonus_value"], told["base_value"])   # no bonus of yours
 
     def test_leaving_lists_increments(self):
         ev = scan("2026-01-01T00:05:00Z", "Sys", 1, 4, "Sys 4", disc=True)[2]

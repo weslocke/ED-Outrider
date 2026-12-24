@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-24 · A valuable planet's call-out says its value with your bonuses
+- **Why:** the voice said 591k for a water world that Here showed at 1.7M (the author): it left out the first-discovery and
+  first-mapped bonuses, which every other mapping line gives.
+- **The change:** the scan moment carries `bonus_value`; the voice says it, the card adds the value without bonuses.
+  Which planets are called out is unchanged. Needs a restart.
+- **Tests:** test_state (`test_moments_priced`), the smoke block `find_value`.
+
 ## 2026-12-24 · Leaving a body: what is left must reach the bio minimum too
 - **Why:** "Left 2 c unfinished: Bacterium untouched, up to 5.0M" with a 10M bio minimum (the author). With a species
   minimum set (2M, first footfall counted) the alert judged by that alone, while Here called the body done.

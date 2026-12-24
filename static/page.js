@@ -13268,7 +13268,9 @@ function onData() {
           }
         } else if (special || (m.base_value != null && m.base_value >= hlLevel("body"))) {
           const what = [m.subtype, m.terraformable && "terraformable", m.first_discovered && "undiscovered"].filter(Boolean).join(", ");
-          alertOut("find", `${m.body}: ${what}`, m.base_value ? `${credits(m.base_value)} cr scanned and mapped` : "", {say: () => line("find_body", {what, body: m.body, value: m.base_value ? credits(m.base_value) : ""}, `${what}, ${m.body}.`)});
+          // the value said is what it pays you, bonuses in, as Here's Max (one number: the lines say "worth {value} credits")
+          const plain = m.base_value ? credits(m.base_value) : "", value = m.bonus_value ? credits(m.bonus_value) : plain;
+          alertOut("find", `${m.body}: ${what}`, value ? `${value} cr scanned and mapped${plain && plain !== value ? ` (${plain} without your bonuses)` : ""}` : "", {say: () => line("find_body", {what, body: m.body, value}, `${what}, ${m.body}.`)});
           toast(`✦ ${m.body}: ${what}`);
         }
       } else if (m.kind === "bio" && m.bio_value != null && m.bio_value >= hlLevel("bio")) {
