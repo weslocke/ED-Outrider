@@ -270,6 +270,11 @@ upstream project's choices, not rules of the game.
   2026-10-20) is the place it refined the most tons in, the others in a "+N" hover: each mining line's place is set as
   the line is read (the SRV's body, else the open stint's ring, else the system), so it follows the session's own
   counts, and a line older than what is known (a legacy folder read late) has none rather than a guess.
+- **A hotspot is rated by its own mineral** (the author, 2026-12-25), never by the game's High / Medium / Low content
+  (engineering materials). "Per rock" (its share over every rock) is the one figure to compare by: found and avg each say
+  half of it. "Hits" stays the call-out's threshold. Which of a ring's same-mineral hotspots you dropped on is in no file
+  the game writes, so it is asked, never guessed; a trip with no known hotspot is a guess by what it refined the most, which
+  flatters it, so it stays out of the figures elsewhere. The graph runs by rock, not by the clock: trips are hours or months apart.
 - **The mining recap, the wrong suit and a bounty on you** (round 10's S21, S4 and S22, 2026-11-06). All three are
   live moments in plain words under alert rows (no speech keys, the author's answer 1: lines can follow for one that
   proves itself), never said for a line read late.

@@ -600,6 +600,22 @@ h3.subhead { font-size: calc(13px * var(--text-scale)); font-weight: 600; color:
 .emseg.carto { fill: var(--earn-carto); } .emseg.bio { fill: var(--earn-bio); } .emseg.mining { fill: var(--earn-mine); }
 .emhit { fill: transparent; } .embar { cursor: pointer; } .embar:hover .emhit { fill: var(--line); fill-opacity: .45; }
 .embar.dim { opacity: .35; } .emband { fill: var(--line); fill-opacity: .45; }
+/* a hotspot opened in CMDR → Sessions: its note, its rocks (one hue, three strengths), its trips */
+.cmtable tr.cmsub td { border-top: 0; padding-top: 0; color: var(--muted); } .cmtable tr.cmsub b { color: var(--text); }
+.hsopen { min-width: 22px; } .cmtable tr.hsdetail > td { border-top: 0; }
+.hsbox { contain: inline-size; padding: 2px 0 10px 26px; } .hsnote { font-size: calc(13px * var(--text-scale)); color: var(--muted); }
+.hsnote input { width: min(420px, 80%); }
+.hstrips { border-collapse: collapse; margin-top: 8px; font-size: calc(12px * var(--text-scale)); display: block; overflow-x: auto; }
+.hstrips td, .hstrips th { padding: 3px 14px 3px 0; text-align: left; white-space: nowrap; } .hstrips .num { text-align: right; font-variant-numeric: tabular-nums; }
+.hstrips th { color: var(--muted); font-weight: 600; }
+.rcchart circle { fill: var(--info); } .rcchart .b2, .rcsw.b2 { opacity: .7; } .rcchart .b1, .rcsw.b1 { opacity: .45; }
+.rcchart circle.b0 { fill: var(--muted); opacity: .6; }
+.rchit { fill: transparent; } .rcrock:hover .rchit { fill: var(--line); fill-opacity: .6; } .rcrule { stroke: var(--muted); stroke-dasharray: 3 3; }
+.rcrun { pointer-events: none; } .rcrun polyline { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.rcsw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--info); margin-right: 5px; } .rcsw.b0 { background: var(--muted); opacity: .6; width: 6px; height: 6px; }
+.rcln { display: inline-block; width: 16px; height: 2px; background: var(--text); margin-right: 5px; vertical-align: 3px; }
+.hotrec { color: var(--info); font-size: calc(11px * var(--text-scale)); white-space: nowrap; } .mrec { color: var(--info); }
+.spotpick .mini { padding: 0 7px; }
 .emtrio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0 24px; }
 .emnotes { margin: 16px 0 0; padding-left: 18px; font-size: calc(13px * var(--text-scale)); } .emnotes li { margin: 2px 0; }
 

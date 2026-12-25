@@ -102,6 +102,9 @@ it holds most, limpets, minutes to full and this stint's hits.
 
 - **Limpets:** under 10, how many more your materials could make: "limpets 4 (+12 by synthesis)".
 - **Hits:** with minerals ticked for the call-out, this stint's hits ("hits 3/8").
+- **Which hotspot:** at a ring with several of the mineral you dropped on, "Platinum: 1 2": click the one you are at, since
+  the game names them alike. Hover a number for your note on it
+  ([CMDR's Hotspots](views.md#sessions-and-hotspots)).
 - **Warnings:** [Voice and alerts](voice-and-alerts.md#-alerts) has them.
 
 ### Here

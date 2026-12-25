@@ -155,6 +155,43 @@ t("planItems: from the body you are at, skip? from the detour, ≈ legs, the ord
   assert.deepStrictEqual(out.kept[0], out.kept[1]);
   assert.ok(out.notKept);
 });
+t("rockStats: found, the average of those, per rock over them all; few rocks marked (2026-12-25)", () => {
+  eq(`rockStats([30, 0, 10, 0])`, {rocks: 4, found: 2, pct: 50, avg: 20, per: 10, few: true});
+  eq(`rockStats([])`, {rocks: 0, found: 0, pct: null, avg: null, per: null, few: true});
+  eq(`rockStats(Array(30).fill(0)).few`, false);
+});
+const HSG = {system: "9", system_name: "Sys", ring: "4 B Ring", ring_full: "Sys 4 B Ring", hotspot: "platinum", spot: null, guess: null, mineral: "platinum", note: null,
+  stints: 1, seconds: 3600, tons: 40, refined: {platinum: 40}, ships: [{id: 7, name: "Digger", type: "python", tons: 40, seconds: 3600}], prospectors: 4,
+  prospects: [[{platinum: 55}, 1], [{platinum: 35}, 1], [{}, 1]], last: "2026-12-25T00:00:00Z",
+  trips: [{start: "2026-12-25T00:00:00Z", end: "2026-12-25T01:00:00Z", ship: "Digger", type: "python", seconds: 3600, tons: 40, prospectors: 4, rocks: [55, 35, 0]}]};
+t("A ring's same-mineral hotspots: named by number once marked, one record at the drop, a guess never in Here (2026-12-25)", () => {
+  const d = {names: {}, spots: {"9|Sys 4 B Ring": {platinum: 2}}, hotspots: []}, one = {...HSG, spot: 1, note: "by the <planet>"}, guess = {...HSG, hotspot: null, guess: "platinum"};
+  eq(`(() => { const d = ${JSON.stringify(d)}; return [${JSON.stringify([HSG, one, guess])}.map(g => hotspotName(g, d)), cmHotName(${JSON.stringify(guess)}, d)]; })()`,
+     [["Platinum, not marked", "Platinum 1", "hotspot not known"], "Platinum?"]);
+  eq(`(() => { const m = hotspotsMerged([{...${JSON.stringify(one)}, open_stint: {start: "S"}}, ${JSON.stringify(HSG)}]); return [m.stints, m.tons, m.trips.length, m.prospects.length, m.ships[0].tons, m.note, !!m.open_stint]; })()`,
+     [2, 80, 2, 6, 80, null, true]);
+  eq(`[hotspotLine(${JSON.stringify(one)}), hotspotLine(${JSON.stringify(guess)})]`,
+     ["Platinum 1: 1 stint · 40 t/h · found 67 %, avg 45 % · 30 % per rock (3 rocks) · “by the <planet>”", "hotspot not known: 1 stint · 40 t/h"]);
+});
+t("A hotspot opened: a dot per rock by strength, a line and a rule per trip, its trips with the hotspots to choose (2026-12-25)", () => {
+  const d = {names: {}, spots: {"9|Sys 4 B Ring": {platinum: 2, opal: 1}}, hotspots: []}, g = {...HSG, spot: 2, note: `a "b" <i>`, trips: [HSG.trips[0], {...HSG.trips[0], start: "2026-12-26T00:00:00Z", rocks: [20, 10]}]};
+  const doc = new w.DOMParser().parseFromString(ev(`hotspotDetailHtml(${JSON.stringify(g)}, ${JSON.stringify(d)}, 900)`), "text/html"), q = s => [...doc.querySelectorAll(s)];
+  assert.deepStrictEqual(q("circle").map(c => c.getAttribute("class")), ["b3", "b2", "b0", "b1", "b1"]);
+  assert.deepStrictEqual([q("polyline").length, q(".rcrule").length, q(".hsnote input")[0].value], [2, 1, `a "b" <i>`]);
+  assert.deepStrictEqual(q(".hstrips tbody tr").map(tr => [...tr.children].slice(0, 9).map(x => x.textContent)),
+    [["2026-12-26 00:00", "Digger", "2", "2 · 100 %", "15 %", "15.0 %", "40 t", "40", "10.0"], ["2026-12-25 00:00", "Digger", "3", "2 · 67 %", "45 %", "30.0 %", "40 t", "40", "10.0"]]);
+  assert.deepStrictEqual([...q("select")[0].options].map(o => o.value), ["-", "|", "opal|", "platinum|", "platinum|1", "platinum|2"]);
+  assert.strictEqual(q("select")[0].value, "platinum|2");
+});
+t("A session's hotspots: one beside the count, several a row each (2026-12-25)", () => {
+  const h = (hotspot, rocks, tons) => ({system: "9", system_name: "Sys", ring: "4 B Ring", hotspot, spot: null, guess: null, mineral: hotspot, note: null, tons, prospected: rocks.length, rocks});
+  const page = hs => new w.DOMParser().parseFromString(ev(`cmdrSessionsHtml(${JSON.stringify({sessions: [{start: "2026-12-25T00:00:00Z", ship: "python", mining: {ships: [], tons: 5, refined: {}, prospected: 3,
+    content: {High: 3}, places: [], hotspots: hs}}], totals: {combat: {}, mining: {}}, hotspots: {hotspots: [], names: {}, spots: {}}})})`), "text/html");
+  const rows = p => [...p.querySelectorAll("#cmMining tbody tr")].map(tr => [...tr.children].map(x => x.textContent));
+  assert.strictEqual(rows(page([h("platinum", [30, 0, 20], 5)]))[0][6], "3 · Platinum 2/3 (67 %) · avg 25 %");
+  const two = rows(page([h("platinum", [30, 0], 5), h("painite", [0], null)]));
+  assert.deepStrictEqual(two.map(r => [r[2], r[3], r[6]]), [["", "5 t", "3"], ["↳ 4 B Ring · Platinum", "5 t", "2 · Platinum 1/2 (50 %) · avg 30 %"], ["↳ 4 B Ring · Painite", "", "1 · Painite 0/1 (0 %)"]]);
+});
 t("hotspotAgo: whole minutes, then hours, never 60 min (review 8)", () => {
   const ago = sec => ev(`hotspotAgo(new Date(Date.now() - ${sec} * 1000).toISOString())`);
   eq(`[${[30, 3590, 3600, 7150, 7190, 10795].map(x => `hotspotAgo(new Date(Date.now() - ${x * 1000}).toISOString())`).join(", ")}]`,

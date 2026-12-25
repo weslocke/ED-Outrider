@@ -2041,7 +2041,7 @@ function nowSystemRest(c) {
   rows.push(nowRow("boxel", "Boxel", nowParts(splitTop(nowBoxelHtml({row: true}))), [], "now-boxel"));
   if (data.sight_near) rows.push(nowRow("sight", "Sight", nowParts(splitTop(sightNearHtml(data.sight_near))), [], "now-sight"));   // explorer ideas, 9
   if (data.mining_live && data.mining_live.text)   // mining D: while you mine in a ring (the overlay's strip too)
-    rows.push(nowRow("mining", "Mining", nowParts(splitTop(esc(data.mining_live.text) + miningHitsNow(data.mining_live))), [], "now-mine"));
+    rows.push(nowRow("mining", "Mining", nowParts(splitTop(esc(data.mining_live.text) + miningHitsNow(data.mining_live) + spotPickHtml(data.mining_live))), [], "now-mine"));
   rows.push(nowRow("here", "Here", nowParts(nowHereChips(c.hd))));
   out.push(`<div class="now-rows">${rows.join("")}</div>`);
   // the foot: the streak and nearest unvisited, the session, the spoken captions (as many as fit), the hint
@@ -3396,7 +3396,12 @@ function fitTable(t) {
   t._fitSig = [tableRoom(t), t.offsetWidth, t.rows.length, t.textContent.length, t.className.replace(/\s*\bcompact[23]?\b/g, "")].join("|");
 }
 let fitQueued = false;
-function fitTables() { fitQueued = false; FIT_TABLES.forEach(id => fitTable(document.getElementById(id))); }
+function fitTables() {
+  fitQueued = false;
+  document.querySelectorAll("#sRows .hotrec").forEach(x => { x.hidden = true; });   // no part in the table's width
+  FIT_TABLES.forEach(id => fitTable(document.getElementById(id)));
+  fitHotRecs();
+}
 // after a redraw or a resize, once per frame (outside the ResizeObserver's callback, whose own changes would loop)
 function fitSoon() {
   if (fitQueued) return;
@@ -4469,7 +4474,30 @@ const miningMaybeLoad = () => { if (data && data.mining_version != null && data.
 function miningRedraw() {
   if (view === "here" && hereData) renderHere();
   if (view === "cmdr" && CM.tab === "sessions" && CM.data.sessions) cmdrDrawBody();
+  if (view === "search" && search) renderSearch();
 }
+// your word on a trip's hotspot or a note on one (POST api/mining/hotspots); the answer is the record as it is now
+async function miningPost(body) {
+  try {
+    const r = await fetch("api/mining/hotspots", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const got = await r.json();
+    if (!r.ok) throw new Error(got.error || `HTTP ${r.status}`);
+    MINING.d = got;
+    if (CM.data.sessions) { CM.data.sessions.hotspots = got; if (view === "cmdr" && CM.tab === "sessions") loadCmdr(true); else delete CM.key.sessions; }
+    miningRedraw();
+    return true;
+  } catch (e) { toast(`Not saved: ${e.message}`, 4000); return false; }
+}
+// a hotspot's own mineral in its rocks (the share in each rock not mined before, 0 without it): how many had it, the
+// average of those, and per rock over them all, the figure to compare hotspots by. few: too few rocks to go by
+const ROCKS_FEW = 30;
+function rockStats(rocks) {
+  const n = (rocks || []).length, got = (rocks || []).filter(v => v > 0), sum = got.reduce((a, v) => a + v, 0);
+  return {rocks: n, found: got.length, pct: n ? Math.round(got.length * 100 / n) : null,
+          avg: got.length ? sum / got.length : null, per: n ? sum / n : null, few: n < ROCKS_FEW};
+}
+const groupRocks = g => (g.trips || []).flatMap(t => t.rocks || []);
+const pc0 = v => v == null ? "" : `${Math.round(v)} %`;
 // a hotspot group's figures against your call-out: hits among the rocks not mined before (null with no mineral
 // ticked), the best ship's t/h (a minute of mining at least), cr/h at what your ore sold for (partial: some of its
 // minerals never sold, so not priced)
@@ -4484,7 +4512,11 @@ function hotspotStats(g, cfg = miningCfg(), d = MINING.d) {
           best, tph: best ? best.tons * 3600 / best.seconds : null,
           crh: g.seconds >= 60 && pricedT ? cr * 3600 / g.seconds : null, partial: pricedT > 0 && pricedT < g.tons};
 }
-const hotspotName = (g, d = MINING.d) => g.hotspot ? ((d && d.names && d.names[g.hotspot]) || PROSPECT_NAMES[g.hotspot] || g.hotspot)
+const mineralWord = (k, d = MINING.d) => (d && d.names && d.names[k]) || PROSPECT_NAMES[k] || k;
+// how many hotspots of a group's mineral its ring has, as your DSS counted them (0 when it did not)
+const ringSpots = (g, d = MINING.d) => ((d && d.spots && d.spots[`${g.system}|${g.ring_full}`]) || {})[g.hotspot] || 0;
+// "Platinum", "Platinum 2" (which of the ring's, as you marked it), "Platinum, not marked" when it has several
+const hotspotName = (g, d = MINING.d) => g.hotspot ? mineralWord(g.hotspot, d) + (g.spot ? ` ${g.spot}` : ringSpots(g, d) > 1 ? ", not marked" : "")
   : g.hotspot === "" ? "no hotspot" : "hotspot not known";
 // a hotspot group as it was before its stint under way began at `start` (the review's #9: the record said as you drop in
 // leaves out the stint just opened, whether or not MINING.d has caught up with it yet). An older open stint in it is
@@ -4495,6 +4527,7 @@ function hotspotBefore(g, start) {
   if (!os) return g;
   if (os.start !== start && (os.tons || os.prospects || os.cracked || Object.keys(os.refined || {}).length))
     return {...g, open: false, open_stint: null};
+  const trips = (g.trips || []).filter(t => t.start !== os.start);
   const refined = {...(g.refined || {})};
   for (const [k, t] of Object.entries(os.refined || {})) refined[k] = (refined[k] || 0) - t;
   const tph = s => s.seconds ? s.tons / s.seconds : 0;
@@ -4502,7 +4535,23 @@ function hotspotBefore(g, start) {
     .filter(s => s.seconds > 0 || s.tons > 0).sort((a, b) => tph(b) - tph(a));
   const ps = g.prospects || [];
   return {...g, stints: g.stints - 1, tons: g.tons - os.tons, seconds: g.seconds - os.seconds, refined, ships,
-          prospects: ps.slice(0, Math.max(0, ps.length - os.prospects)), open: false, open_stint: null};
+          prospects: ps.slice(0, Math.max(0, ps.length - os.prospects)), trips, open: false, open_stint: null};
+}
+// a ring's hotspots of one mineral as one record (which of them you dropped on is not known until you say), the one with
+// the stint under way last: hotspotBefore takes it off the end
+function hotspotsMerged(gs) {
+  if (gs.length < 2) return gs[0];
+  const order = [...gs].sort((a, b) => !!a.open_stint - !!b.open_stint), last = order[order.length - 1], out = {...last, spot: null, note: null};
+  for (const k of ["stints", "tons", "seconds"]) out[k] = order.reduce((n, g) => n + (g[k] || 0), 0);
+  out.prospects = order.flatMap(g => g.prospects || []); out.trips = order.flatMap(g => g.trips || []);
+  out.last_end = order.map(g => g.last_end).filter(Boolean).sort().pop() || null;
+  out.refined = {}; const ships = new Map();
+  for (const g of order) {
+    for (const [k, t] of Object.entries(g.refined || {})) out.refined[k] = (out.refined[k] || 0) + t;
+    for (const s of g.ships || []) { const x = ships.get(s.id); ships.set(s.id, x ? {...x, tons: x.tons + s.tons, seconds: x.seconds + s.seconds} : {...s}); }
+  }
+  out.ships = [...ships.values()].sort((a, b) => (b.seconds ? b.tons / b.seconds : 0) - (a.seconds ? a.tons / a.seconds : 0));
+  return out;
 }
 // "1 h 20 min ago", "35 min ago", "on 2026-10-12" (past two days)
 const hotspotAgo = ts => {
@@ -4517,12 +4566,12 @@ const hotspotAgo = ts => {
 // the moment hotspot_drop: "⛏ Alexandrite hotspot · you, 3 stints · 38 t/h · 41 % hits · last here 1 h 20 min ago",
 // said in plain words; nothing at a hotspot you have never mined (alerts are for the out of the ordinary)
 function hotspotDropOut(m) {
-  const g = ((MINING.d && MINING.d.hotspots) || []).find(x => x.system === m.system && x.ring === m.ring && x.hotspot === m.hotspot);
+  const g = hotspotsMerged(((MINING.d && MINING.d.hotspots) || []).filter(x => x.system === m.system && x.ring === m.ring && x.hotspot === m.hotspot));
   const b = g && hotspotBefore(g, m.start);
   if (!b || !b.stints) return;
-  const s = hotspotStats(b), name = m.name || hotspotName(b);
+  const s = hotspotStats(b), name = m.name || hotspotName(b), r = rockStats(groupRocks(b));
   const bits = [`${b.stints} stint${b.stints === 1 ? "" : "s"}`, s.tph != null && `${Math.round(s.tph)} t/h`,
-                s.rate != null && `${s.rate} % hits`, b.last_end && `last here ${hotspotAgo(b.last_end)}`].filter(Boolean);
+                s.rate != null && `${s.rate} % hits`, r.rocks && `found ${r.pct} %`, r.rocks && `${pc0(r.per)} per rock`, b.last_end && `last here ${hotspotAgo(b.last_end)}`].filter(Boolean);
   alertOut("ring", `⛏ ${name} hotspot`, `you, ${bits.join(" · ")}`, {tag: "hotspot_drop",
     say: () => `${name} hotspot: you've mined here ${b.stints === 1 ? "once" : `${b.stints} times`}` +
       (s.tph != null ? `, ${Math.round(s.tph)} tons an hour` : "") + (s.rate != null ? `, ${s.rate} percent hits` : "") + "."});
@@ -4537,12 +4586,34 @@ function miningHitsNow(ml) {
   if (!rated.length) return "";
   return ` · <span title="this stint's untouched rocks that passed your prospector call-out (Settings → Mining)">hits ${rated.filter(p => prospectHit(p[0], cfg)).length}/${rated.length}</span>`;
 }
-// "Alexandrite: 3 stints · 38 t/h · 41 % hits" (Here's ring hover and body card)
-function hotspotLine(g) {
-  const s = hotspotStats(g), n = g.stints;
-  return `${hotspotName(g)}: ${n} stint${n === 1 ? "" : "s"}` + (s.tph != null ? ` · ${Math.round(s.tph)} t/h` : "") +
-    (s.rate != null ? ` · ${s.rate} % hits` : "");
+// Now's "Platinum: 1 | 2" at a ring with several hotspots of the one you dropped on: which it is, as only you can say (a
+// click on the one lit takes it back); each one's hover has your note on it
+function spotPickHtml(ml) {
+  if (!ml || !(ml.spots > 1) || !ml.hotspot) return "";
+  const btn = n => { const note = (ml.spot_notes || {})[n];
+    return `<button type="button" class="mini${ml.spot === n ? " on" : ""}" data-minespot="${n}" aria-pressed="${ml.spot === n}" title="${esc(
+      `this ring has ${ml.spots} ${ml.hotspot_name} hotspots and the game names them alike: say which one you are at` + (note ? `\n${n}: ${note}` : ""))}">${n}</button>`; };
+  return ` · <span class="spotpick">${esc(ml.hotspot_name)}: ${Array.from({length: ml.spots}, (_, i) => btn(i + 1)).join(" ")}</span>`;
 }
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-minespot]"), ml = data && data.mining_live;
+  if (!b || !ml) return;
+  e.stopPropagation();
+  const n = +b.dataset.minespot, spot = ml.spot === n ? null : n;
+  miningPost({action: "trip", system: ml.system, start: ml.start, hotspot: ml.hotspot, spot}).then(ok => {
+    if (ok && data.mining_live && data.mining_live.start === ml.start) { data.mining_live = {...data.mining_live, spot}; if (view === "now") renderNow(); } });
+});
+// "Alexandrite: 3 stints · 38 t/h · 41 % hits · found 53 % · 16 % per rock" (Here's ring hover and body card); a guessed
+// hotspot has no figures of its mineral here
+function hotspotLine(g) {
+  const s = hotspotStats(g), n = g.stints, r = rockStats(g.hotspot ? groupRocks(g) : []);
+  return `${hotspotName(g)}: ${n} stint${n === 1 ? "" : "s"}` + (s.tph != null ? ` · ${Math.round(s.tph)} t/h` : "") +
+    (s.rate != null ? ` · ${s.rate} % hits` : "") + (r.rocks ? ` · found ${r.pct} %, avg ${pc0(r.avg) || "0 %"} · ${pc0(r.per)} per rock${r.few ? ` (${r.rocks} rocks)` : ""}` : "") +
+    (g.note ? ` · “${g.note}”` : "");
+}
+// your records of a ring by its full or short name in system `sys`, the known hotspots only (of `minerals`, when given)
+const ringGroups = (sys, ring, minerals = null) => ((MINING.d && MINING.d.hotspots) || []).filter(g => g.hotspot && g.system === String(sys) &&
+  (g.ring === ring || g.ring_full === ring) && (!minerals || minerals.includes(g.hotspot)));
 // your record of the rings of body `b` in system `sys` (an id64 string): {ring short name: [groups]}
 function ringRecord(b, sys) {
   const out = {};
@@ -7179,7 +7250,8 @@ function renderBodyInto(panel, d, bodyName, closeJs, sys = null) {
     d.rings.map(r => {
       const hs = Object.entries(r.hotspots || {}).sort((a, b) => a[0].localeCompare(b[0]));
       return `<tr class="ring"><td>${esc(short(r.name))}</td><td>${esc(r.type || "")}</td><td class="num">${r.mass != null ? n(r.mass, 0) : ""}</td><td class="num">${r.inner_km != null ? n(r.inner_km, 0) : ""}</td><td class="num">${r.outer_km != null ? n(r.outer_km, 0) : ""}</td><td class="num">${r.width_km != null ? n(r.width_km, 0) : ""}</td><td class="num">${r.density != null ? n(r.density, 4) : ""}</td></tr>` +
-        `<tr class="hs"><td colspan="7">${hs.length ? `<ul>${hs.map(([k, v]) => `<li><b>${esc(k)}</b> ×${v}</li>`).join("")}</ul>` : r.mapped ? "mapped · no hotspots" : "not mapped"}</td></tr>`;
+        `<tr class="hs"><td colspan="7">${hs.length ? `<ul>${hs.map(([k, v]) => `<li><b>${esc(k)}</b> ×${v}</li>`).join("")}</ul>` : r.mapped ? "mapped · no hotspots" : "not mapped"}` +
+        `${(sys != null ? ringGroups(sys, r.name) : []).map(g => `<div class="mrec">you, ${esc(hotspotLine(g))}</div>`).join("")}</td></tr>`;
     }).join("") + `</tbody></table>` + (sys != null && bodyHotMinerals(d).length
       ? `<div class="ringprices">${ringPricesLine(d, sys, true) || `<span class="unk">${esc(ringPricesWait(d, sys))}</span>`}</div>` : ""));
   // Order: bio first (it decides whether to land), then rings and composition, then physical | orbit, then value.
@@ -12537,8 +12609,24 @@ function closeSearchBody() {
   document.getElementById("sBodyPanel").hidden = true; document.getElementById("sMain").classList.remove("detail");
   renderSearch();
 }
-const hitHtml = (h, sys) => typeof h === "string" ? sfText("text", h)
-  : `<span class="shit${sBody.sys === sys && sBody.name === h.body ? " sel" : ""}" data-sbodypop="${esc(h.body)}" data-sys="${esc(sys)}"${h.here ? ` data-here="1" title="open the system in Here"` : ""}>${sfText("text", h.t, h.here ? {title: `${h.t} · open the system in Here`} : {})}</span>`;
+// a hotspot hit you have mined: "yours, Platinum: 16 % per rock" beside it while its line has room (fitHotRecs), all of it in the hover
+function hitRecord(h, sys) {
+  const gs = h.minerals ? ringGroups(sys, h.ring, h.minerals) : [];
+  if (!gs.length) return null;
+  const short = gs.map(g => [g, rockStats(groupRocks(g))]).filter(([, r]) => r.rocks).map(([g, r]) => `${mineralWord(g.hotspot)}${g.spot ? ` ${g.spot}` : ""}: ${pc0(r.per)} per rock`);
+  return {title: gs.map(g => `you, ${hotspotLine(g)}`).join("\n"), short: short.length ? `yours, ${short.join(", ")}` : ""};
+}
+// each record beside a search hit is shown only where it does not make its line wrap
+function fitHotRecs() {
+  const all = [...document.querySelectorAll("#sRows .hotrec")];
+  if (!all.length) return;
+  all.forEach(x => { x.hidden = true; });
+  for (const x of all) { const box = x.closest("div"), h = box.offsetHeight; x.hidden = false; if (box.offsetHeight > h || box.scrollWidth > box.clientWidth) x.hidden = true; }
+}
+const hitHtml = (h, sys) => { const rec = typeof h === "string" ? null : hitRecord(h, sys);
+  return hitSpan(h, sys, rec) + (rec && rec.short ? ` <span class="hotrec" title="${esc(rec.title)}">${esc(rec.short)}</span>` : ""); };
+const hitSpan = (h, sys, rec) => typeof h === "string" ? sfText("text", h)
+  : `<span class="shit${sBody.sys === sys && sBody.name === h.body ? " sel" : ""}" data-sbodypop="${esc(h.body)}" data-sys="${esc(sys)}"${h.here ? ` data-here="1" title="open the system in Here"` : ""}>${sfText("text", h.t, h.here ? {title: `${h.t} · open the system in Here`} : rec ? {title: `${h.t}\n${rec.title}`} : {})}</span>`;
 document.getElementById("sRows").addEventListener("click", e => {
   const h = e.target.closest("[data-sbodypop]"); if (!h) return;
   if (h.dataset.here) showInHere(h.dataset.sys);   // a mining hit: Here, with the ⛏ column and its survey odds
@@ -15545,7 +15633,8 @@ function starWords(cls, lum) {
 // (Engineering's filter), open (its modules unfolded), period (Earnings': {year, month}, "" for none), chartW (the
 // box's width at the last draw: how many of the chart's months get a label)
 const CM = {tab: "profile", data: {}, error: {}, key: {}, loading: {}, q: "", craft: false, open: {}, period: {year: "", month: ""}, chartW: 0,
-            hotSort: "tph"};   // Sessions' Hotspots: sorted by t/h, hit rate or last visit (mining B)
+            hotSort: "per",    // Sessions' Hotspots: sorted by per rock, t/h, hit rate or last visit (mining B)
+            hotOpen: null};    // ... and the one opened (hotKey)
 const CM_TABS = ["profile", "inventory", "engineering", "missions", "sessions", "earnings"];
 const CM_SOON_S = 1800;   // a mission expiring within this is marked (outrider.commander.MISSION_SOON_S)
 // Earnings on earnings_version instead: it moves only with the lines Earnings reads (a MarketSell, a ship), as an answer
@@ -15596,7 +15685,8 @@ document.getElementById("cmEarnMonth").addEventListener("change", e => setEarnPe
 // the chart's month labels are thinned to the box's width: drawn again when it changes (nothing is written when the
 // labels stay the same)
 if (typeof ResizeObserver === "function") new ResizeObserver(() => {
-  if (view === "cmdr" && CM.tab === "earnings") (window.requestAnimationFrame || setTimeout)(() => { if (view === "cmdr" && CM.tab === "earnings") cmdrDrawBody(); });
+  const wide = () => view === "cmdr" && (CM.tab === "earnings" || (CM.tab === "sessions" && CM.hotOpen));
+  if (wide()) (window.requestAnimationFrame || setTimeout)(() => { if (wide()) cmdrDrawBody(); });
 }).observe(document.getElementById("cmdrBody"));
 document.getElementById("cmRefresh").addEventListener("click", () => loadCmdr(true));
 document.getElementById("cmFilter").addEventListener("input", e => { CM.q = e.target.value; cmdrDrawBody(); });
@@ -15612,6 +15702,8 @@ function cmdrGo(el) {
   const t = el.closest("[data-trader]"), m = el.closest("[data-cmmat]"), h = el.closest("[data-cmgo]"), e = el.closest("[data-emmonth]");
   const hs = el.closest("[data-hotsort]");
   if (hs) { CM.hotSort = hs.dataset.hotsort; cmdrDrawBody(); return true; }
+  const ho = el.closest("[data-hsopen]");
+  if (ho) { CM.hotOpen = CM.hotOpen === ho.dataset.hsopen ? null : ho.dataset.hsopen; cmdrDrawBody(); return true; }
   if (t) openNearest({need: [t.dataset.trader]});
   else if (m) {   // the grid redrawn here: a Materials tab drawn already is not fetched again on the switch
     mFilter.value = m.dataset.cmmat; mHeld.checked = false; store.set("mHeld", false);
@@ -15623,6 +15715,30 @@ function cmdrGo(el) {
   return !!(t || m || h || e);
 }
 document.getElementById("cmdrBody").addEventListener("click", e => cmdrGo(e.target));
+// a hotspot's note and a trip's hotspot (Sessions' Hotspots): saved as changed. What you are typing is never redrawn under
+// you (cmdrDrawBody waits for the field to be left)
+document.getElementById("cmdrBody").addEventListener("change", async e => {
+  const el = e.target, find = k => ((MINING.d && MINING.d.hotspots) || []).concat((CM.data.sessions && CM.data.sessions.hotspots && CM.data.sessions.hotspots.hotspots) || []).filter(g => hotKey(g) === k);
+  if (el.matches("[data-hsnote]")) {
+    const gs = find(el.dataset.hsnote), g = gs[0]; if (!g) return;
+    const note = el.value, was = g.note;
+    gs.forEach(x => { x.note = note.trim() || null; });
+    if (!await miningPost({action: "note", system: g.system, ring: g.ring_full, hotspot: g.hotspot, spot: g.spot, note})) { gs.forEach(x => { x.note = was; }); cmdrDrawBody(); }
+  } else if (el.matches("[data-hstrip]")) {
+    const [hotspot, spot] = el.value === "-" ? [null, ""] : el.value.split("|");
+    const start = el.dataset.hstrip;
+    el.blur();
+    if (await miningPost({action: "trip", system: el.dataset.sys, start, hotspot, spot: spot ? +spot : null})) {
+      // the opened hotspot may have lost its last trip: the one the trip went to is opened then
+      const gs = (MINING.d && MINING.d.hotspots) || [];
+      if (!gs.some(g => hotKey(g) === CM.hotOpen)) { const to = gs.find(g => (g.trips || []).some(t => t.start === start)); CM.hotOpen = to ? hotKey(to) : null; cmdrDrawBody(); }
+    } else { document.getElementById("cmdrBody")._drawn = null; cmdrDrawBody(); }
+  }
+});
+document.getElementById("cmdrBody").addEventListener("focusout", e => {
+  if (e.target.matches && e.target.matches("[data-hsnote], [data-hstrip]")) setTimeout(() => { if (view === "cmdr" && CM.tab === "sessions") cmdrDrawBody(); }, 0);
+});
+document.getElementById("cmdrBody").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-hsnote]")) e.target.blur(); });
 document.getElementById("cmdrBody").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset && e.target.dataset.cmmat != null && cmdrGo(e.target)) e.preventDefault(); });
 // Inventory's ship pictures (2026-10-15): a mouse resting SHIP_CARD_MS on a ship's row shows its type's picture in a
 // card beside the row (#shipCard: fixed, kept inside the window, never scrolling the page), gone when the pointer leaves
@@ -15975,9 +16091,14 @@ function cmdrSessionsHtml(d) {
     `<td>${cmPlacesHtml(m.places)}</td>` +
     `<td class="num">${cmRefined(m.tons, m.srv_tons)}</td><td class="c2hide">${list(m.refined)}${m.srv_tons ? `${m.tons ? " · " : ""}<span class="unk">SRV:</span> ${list(m.srv_refined)}` : ""}</td>` +
     `<td class="num">${cmNum(m.per_hour)}</td>` +
-    `<td>${cmNum(m.prospected)}${m.prospected ? ` <span class="unk c1hide">${list(m.content)}${m.motherlodes ? ` · ${cmNum(m.motherlodes)} core${m.motherlodes === 1 ? "" : "s"}` : ""}</span>` : ""}</td>` +
+    `<td>${cmNum(m.prospected)}${m.motherlodes ? ` <span class="unk c1hide">· ${cmNum(m.motherlodes)} core${m.motherlodes === 1 ? "" : "s"}</span>` : ""}` +
+    `${(m.hotspots || []).length === 1 ? ` · ${cmRocks(m.hotspots[0], d.hotspots)}` : ""}</td>` +
     `<td class="num c2hide" title="prospector / collector limpets launched">${m.prospectors || m.collectors ? `${cmNum(m.prospectors)} / ${cmNum(m.collectors)}` : ""}</td>` +
-    `<td class="num">${cmSpanDual(m.seconds != null ? m.seconds : m.srv_seconds)}</td><td class="num">${cmCrS(m.sold)}</td></tr>`; });
+    `<td class="num">${cmSpanDual(m.seconds != null ? m.seconds : m.srv_seconds)}</td><td class="num">${cmCrS(m.sold)}</td></tr>` +
+    // several hotspots in one session: a row each under it
+    ((m.hotspots || []).length > 1 ? m.hotspots.map(h => `<tr class="cmsub"><td></td><td></td><td${h.note ? ` title="${esc(h.note)}"` : ""}>↳ ${esc(h.ring)} · <b>${esc(cmHotName(h, d.hotspots))}</b></td>` +
+      `<td class="num"${h.tons == null ? ` title="mined on through a relog: its tons are in Hotspots below"` : ""}>${h.tons != null ? `${cmNum(h.tons)} t` : ""}</td><td class="c2hide"></td><td></td>` +
+      `<td>${cmNum(h.prospected)} · ${cmRocks(h, d.hotspots)}</td><td class="c2hide"></td><td></td><td></td></tr>`).join("") : ""); });
   const days = d.days || 30, c = t.combat, m = t.mining;
   const latest = `<span class="unk" title="each from a login to the next">your sessions of the last ${cmNum(days)} days, ${cmNum(d.max || 40)} at most</span>`;
   return `<h3 class="subhead">Combat ${latest}</h3>` +
@@ -15990,24 +16111,104 @@ function cmdrSessionsHtml(d) {
       cmTable([["Session"], ["Ship"], ["Where"], ["Refined", 1], ["What", 0, "c2hide"], ["t/h", 1], ["Prospected"], ["Limpets", 1, "c2hide"], ["Mining", 1], ["Sold", 1]], mining, "cmMining")
       : `<div class="unk">No mining in the last ${cmNum(days)} days.</div>`) + hotspotsHtml(d.hotspots || MINING.d);
 }
-// Sessions' Hotspots (mining B): every ring you mined, by hotspot (all time), best first by the chosen figure: the
-// best ship's t/h, the hit rate (the call-out's minerals), the last visit; ≈ cr/h at what your ore sold for; 🎯
+// a group's or a session's hotspot by name: a guess (the mineral refined the most) with its question mark
+const cmHotName = (g, d = MINING.d) => g.hotspot == null && g.guess ? `${mineralWord(g.guess, d)}?` : hotspotName({...g, ring_full: g.ring_full || `${g.system_name || ""} ${g.ring}`}, d);
+// "Platinum 54/101 (53 %), avg 30 %": the session's rocks with the hotspot's mineral
+function cmRocks(h, d) {
+  const r = rockStats(h.rocks);
+  if (!h.mineral || !r.rocks) return "";
+  return `<span title="${esc(cmRocksTitle(h, r, d))}"><span class="c2hide">${esc(mineralWord(h.mineral, d))} </span><b>${r.found}/${r.rocks}</b> (${r.pct} %)${r.avg != null ? ` · avg <b>${pc0(r.avg)}</b>` : ""}</span>`;
+}
+const cmRocksTitle = (g, r, d) => `${r.found} of ${r.rocks} rocks not mined before had ${mineralWord(g.mineral, d)}` + (r.avg != null ? `, ${r.avg.toFixed(1)} % of the rock on average; ${r.per.toFixed(1)} % per rock over them all` : "") +
+  (g.hotspot == null ? "\nthe hotspot is not known: the mineral refined the most is taken for it" : g.hotspot === "" ? "\nno hotspot: the mineral refined the most there" : "") + (r.few ? `\nfewer than ${ROCKS_FEW} rocks: not much to go by yet` : "");
+// Sessions' Hotspots (mining B; the author, 2026-12-25: which one is worth going back to): every ring you mined, by hotspot
+// (all time), best first by the chosen figure: per rock (its mineral's share over every rock), the best ship's t/h, the hit
+// rate (the call-out's minerals), the last visit; ≈ cr/h at what your ore sold for; 🎯. ▸ opens one: hotspotDetailHtml
+const hotKey = g => [g.system, g.ring_full || g.ring, g.hotspot, g.spot, g.guess].map(x => x == null ? "-" : x).join("|");
 function hotspotsHtml(d) {
   const list = (d && d.hotspots) || [];
-  const head = `<h3 class="subhead">Hotspots <span class="unk">· every ring you mined, by hotspot: hit rate by the call-out's minerals and thresholds (Settings → Mining)</span></h3>`;
+  const head = `<h3 class="subhead">Hotspots <span class="unk">· every ring you mined, by hotspot, rated by its own mineral; hits by the call-out's minerals and thresholds (Settings → Mining)</span></h3>`;
   if (!list.length) return head + `<div class="unk">Your mining in rings shows here, ring by ring and hotspot by hotspot.</div>`;
-  const rows = list.map(g => ({g, s: hotspotStats(g, miningCfg(), d)}));
-  const key = {tph: x => x.s.tph ?? -1, rate: x => x.s.rate ?? -1, last: x => x.g.last}[CM.hotSort] || (x => x.s.tph ?? -1);
+  const rows = list.map(g => ({g, s: hotspotStats(g, miningCfg(), d), r: rockStats(groupRocks(g))}));
+  // by per rock: the known hotspots with enough rocks first, then the few-rocks ones, then the guesses
+  const perKey = x => x.r.per == null ? -1 : x.r.per + (x.g.hotspot ? 1000 : 0) + (x.r.few ? 0 : 500);
+  const key = {per: perKey, tph: x => x.s.tph ?? -1, rate: x => x.s.rate ?? -1, last: x => x.g.last}[CM.hotSort] || perKey;
   rows.sort((a, b) => key(b) > key(a) ? 1 : key(b) < key(a) ? -1 : 0);
   const sortBtn = (k, label) => `<button type="button" class="mini${CM.hotSort === k ? " on" : ""}" data-hotsort="${k}" title="sort by ${label}">${label}</button>`;
-  const html = rows.map(({g, s}) => `<tr><td>${esc(g.system_name || "")} <b>${esc(g.ring)}</b> · ${g.hotspot ? `<b>${esc(hotspotName(g, d))}</b>` : `<span class="unk">${esc(hotspotName(g, d))}</span>`}` +
-    `${sysAimBtn(g.system_name, g.system)}</td><td class="num">${cmNum(g.stints)}</td>` +
-    `<td class="num" title="${s.hits != null ? `${s.hits} of ${s.rated} rocks not mined before` : "tick the call-out's minerals in Settings → Mining"}">${s.rate != null ? `${s.rate} %` : ""}</td>` +
-    `<td class="num">${s.tph != null ? `<b>${Math.round(s.tph)}</b> <span class="unk c2hide">${esc(shipLabel(s.best.name, s.best.type) || "")}</span>` : ""}</td>` +
-    `<td class="num"${s.partial ? ` title="only the minerals you have sold are priced"` : ""}>${s.crh != null ? `${esc(credits(s.crh))}${s.partial ? "*" : ""}` : ""}</td>` +
-    `<td class="num">${cmNum(g.tons)} t</td><td>${cmWhenDual(g.last)}</td></tr>`);
-  return head + `<div class="hint">sort: ${sortBtn("tph", "t/h")} ${sortBtn("rate", "hit rate")} ${sortBtn("last", "last visit")} · t/h: your best ship there; ≈ cr/h at what your ore sold for</div>` +
-    cmTable([["Hotspot"], ["Stints", 1], ["Hits", 1], ["Best t/h", 1], ["≈ cr/h", 1], ["Refined", 1], ["Last"]], html, "cmHotspots");
+  const html = rows.map(({g, s, r}) => { const k = hotKey(g), open = CM.hotOpen === k, name = cmHotName(g, d), dim = r.few || g.hotspot == null ? " unk" : "";
+    const rt = r.rocks && g.mineral ? ` title="${esc(cmRocksTitle(g, r, d))}"` : "";
+    return `<tr><td${g.note ? ` title="${esc(g.note)}"` : ""}><button type="button" class="mini hsopen" data-hsopen="${esc(k)}" aria-expanded="${open}" title="${open ? "close" : "its trips, the graph of its rocks, your note"}">${open ? "▾" : "▸"}</button> ` +
+      `${esc(g.system_name || "")} <b>${esc(g.ring)}</b> · ${g.hotspot ? `<b>${esc(name)}</b>` : `<span class="unk"${g.guess ? ` title="the hotspot is not known: the mineral you refined the most there. Open it to say which it was"` : ""}>${esc(name)}</span>`}${g.note ? ` <span class="unk">✎</span>` : ""}` +
+      `${sysAimBtn(g.system_name, g.system)}</td><td class="num c1hide">${cmNum(g.stints)}</td>` +
+      `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `${r.found}/${r.rocks} <span class="c1hide">· ${r.pct} %</span>` : ""}</td><td class="num${dim}"${rt}>${pc0(r.avg)}</td>` +
+      `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `<b>${r.per.toFixed(1)} %</b>` : ""}</td>` +
+      `<td class="num c2hide" title="${s.hits != null ? `${s.hits} of ${s.rated} rocks not mined before` : "tick the call-out's minerals in Settings → Mining"}">${s.rate != null ? `${s.rate} %` : ""}</td>` +
+      `<td class="num">${s.tph != null ? `<b>${Math.round(s.tph)}</b> <span class="unk c1hide">${esc(shipLabel(s.best.name, s.best.type) || "")}</span>` : ""}</td>` +
+      `<td class="num c2hide"${s.partial ? ` title="only the minerals you have sold are priced"` : ""}>${s.crh != null ? `${esc(credits(s.crh))}${s.partial ? "*" : ""}` : ""}</td>` +
+      `<td class="num c2hide" title="tons refined for each prospector limpet launched">${g.prospectors && g.tons ? (g.tons / g.prospectors).toFixed(1) : ""}</td>` +
+      `<td class="num c2hide">${cmNum(g.tons)} t</td><td class="c2hide">${cmWhenDual(g.last)}</td></tr>` +
+      (open ? `<tr class="hsdetail"><td colspan="11"><div class="hsbox">${hotspotDetailHtml(g, d, CM.chartW)}</div></td></tr>` : ""); });
+  return head + `<div class="hint">sort: ${sortBtn("per", "per rock")} ${sortBtn("tph", "t/h")} ${sortBtn("rate", "hit rate")} ${sortBtn("last", "last visit")} · ` +
+      `found: rocks with the hotspot's mineral; avg: its share in those; per rock: over every rock, the figure to compare by; t/h: your best ship there; ≈ cr/h at what your ore sold for</div>` +
+    cmTable([["Hotspot"], ["Stints", 1, "c1hide"], ["Found", 1], ["Avg", 1], ["Per rock", 1], ["Hits", 1, "c2hide"], ["Best t/h", 1], ["≈ cr/h", 1, "c2hide"], ["t/limpet", 1, "c2hide"], ["Refined", 1, "c2hide"], ["Last", 0, "c2hide"]], html, "cmHotspots");
+}
+// a hotspot opened: your note, its rocks in the order prospected, and its trips, each with the hotspot it was at (yours to set)
+function hotspotDetailHtml(g, d, width) {
+  const known = g.hotspot, trips = g.trips || [], day = ts => String(ts).slice(0, 16).replace("T", " ");
+  const note = known ? `<label class="hsnote">note <input type="text" maxlength="200" data-hsnote="${esc(hotKey(g))}" value="${esc(g.note || "")}" placeholder="closest to the planet, next to an Alexandrite one…" title="shown in the hover wherever this hotspot is listed"></label>` : "";
+  const ring = (d && d.spots && d.spots[`${g.system}|${g.ring_full}`]) || {}, spots = {...ring};
+  for (const k of [g.hotspot, g.guess]) if (k && !spots[k]) spots[k] = 1;
+  if (known && g.spot > (spots[known] || 0)) spots[known] = g.spot;
+  const opts = [["-", "not known"], ["|", "no hotspot"]];
+  for (const [k, n] of Object.entries(spots).sort((a, b) => mineralWord(a[0], d).localeCompare(mineralWord(b[0], d)))) {
+    if (!HOT_IDS.has(k)) continue;
+    opts.push([`${k}|`, mineralWord(k, d) + (n > 1 ? ", which one not said" : "")]);
+    if (n > 1) for (let i = 1; i <= n; i++) opts.push([`${k}|${i}`, `${mineralWord(k, d)} ${i}`]);
+  }
+  const cur = g.hotspot == null ? "-" : `${g.hotspot}|${g.spot || ""}`;
+  const rows = [...trips].reverse().map(t => { const r = rockStats(t.rocks), tph = t.seconds >= 60 && t.tons ? Math.round(t.tons * 3600 / t.seconds) : null;
+    return `<tr><td>${esc(day(t.start))}</td><td>${esc(shipLabel(t.ship, t.type) || "")}</td><td class="num">${r.rocks}</td>` +
+      `<td class="num">${g.mineral && r.rocks ? `${r.found} · ${r.pct} %` : ""}</td><td class="num">${g.mineral ? pc0(r.avg) : ""}</td><td class="num">${g.mineral && r.rocks ? `${r.per.toFixed(1)} %` : ""}</td>` +
+      `<td class="num">${cmNum(t.tons)} t</td><td class="num">${tph ?? ""}</td><td class="num">${t.prospectors && t.tons ? (t.tons / t.prospectors).toFixed(1) : ""}</td>` +
+      `<td><select data-hstrip="${esc(t.start)}" data-sys="${esc(g.system)}" title="the hotspot this trip was at">${opts.map(([v, w]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(w)}</option>`).join("")}</select></td></tr>`; });
+  return note + rocksChartHtml(g, d, width) + `<table class="hstrips"><thead><tr><th>Trip (UTC)</th><th>Ship</th><th class="num">Rocks</th><th class="num">Found</th><th class="num">Avg</th><th class="num">Per rock</th>` +
+    `<th class="num">Refined</th><th class="num">t/h</th><th class="num">t/limpet</th><th>Hotspot</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+}
+const HOT_IDS = new Set(["alexandrite", "benitoite", "bromellite", "grandidierite", "lowtemperaturediamond", "monazite", "musgravite", "painite", "platinum",
+                         "rhodplumsite", "serendibite", "tritium", "opal"]);   // the server's HOTSPOT_CIDS (test_pages keeps them in step)
+// The rocks of a hotspot in the order prospected, trip after trip (never by the clock: hours or months lie between trips):
+// a dot per rock at its share of the mineral, one hue in three strengths (its height says it too), the average of the last
+// ROCKS_RUN rocks as a line that starts again with each trip, a rule and the trip's own average between trips. The table
+// under it has the figures
+const ROCKS_RUN = 10, ROCKS_MAX = 400, RC_H = 150, RC_TOP = 22;
+function rocksChartHtml(g, d, width) {
+  let trips = (g.trips || []).filter(t => (t.rocks || []).length);
+  if (!g.mineral || !trips.length) return "";
+  const all = trips.reduce((n, t) => n + t.rocks.length, 0);
+  let n = 0; trips = trips.slice().reverse().filter(t => { const keep = !n || n + t.rocks.length <= ROCKS_MAX; if (keep) n += t.rocks.length; else n = Infinity; return keep; }).reverse();
+  n = trips.reduce((k, t) => k + t.rocks.length, 0);
+  const word = mineralWord(g.mineral, d), top = Math.max(40, Math.ceil(Math.max(...trips.flatMap(t => t.rocks)) / 20) * 20);
+  const y = v => +(RC_TOP + RC_H - v / top * RC_H).toFixed(1), x = i => (i * 100 / n).toFixed(3) + "%", H = RC_TOP + RC_H + 18;
+  const ticks = []; for (let v = 0; v <= top; v += 20) ticks.push(v);
+  const px = Math.max(200, (width || 640) - 60) / n;
+  let at = 0, rules = "", dots = "", lines = "", labels = "";
+  trips.forEach((t, ti) => {
+    const r = rockStats(t.rocks), a = at, m = t.rocks.length, when = String(t.start).slice(0, 10);
+    if (ti) rules += `<line class="rcrule" x1="${x(a)}" x2="${x(a)}" y1="0" y2="${RC_TOP + RC_H}"/>`;
+    const room = m * px, text = room > 150 ? `${when} · ${r.per.toFixed(0)} % per rock` : room > 74 ? when : room > 36 ? when.slice(5) : "";
+    labels += `<text x="${x(a)}" dx="4" y="12">${esc(text)}</text>`;
+    const run = t.rocks.map((_, i) => { const w = t.rocks.slice(Math.max(0, i - ROCKS_RUN + 1), i + 1); return w.reduce((s, v) => s + v, 0) / w.length; });
+    if (m > 1) lines += `<polyline points="${run.map((v, i) => `${a + i + 0.5},${y(v)}`).join(" ")}"/>`;
+    t.rocks.forEach((v, i) => { dots += `<g class="rcrock"><title>${esc(`${when}, rock ${i + 1} of ${m}: ${v ? `${v.toFixed(1)} % ${word}` : `no ${word}`}\naverage of the last ${Math.min(i + 1, ROCKS_RUN)}: ${run[i].toFixed(1)} %`)}</title>` +
+      `<rect class="rchit" x="${x(a + i)}" width="${x(1)}" y="0" height="${RC_TOP + RC_H}"/><circle class="${v >= 50 ? "b3" : v >= 30 ? "b2" : v ? "b1" : "b0"}" cx="${x(a + i + 0.5)}" cy="${y(v)}" r="${v ? 4 : 2.5}"/></g>`; });
+    at += m;
+  });
+  return `<div class="emlegend rclegend"><span><i class="rcsw b3"></i>50 % ${esc(word)} and up</span><span><i class="rcsw b2"></i>30 to 50 %</span><span><i class="rcsw b1"></i>under 30 %</span><span><i class="rcsw b0"></i>none</span>` +
+    `<span><i class="rcln"></i>average of the last ${ROCKS_RUN} rocks</span><span class="unk">· rock by rock, trip after trip${n < all ? `; the latest ${n} of ${all}` : ""}</span></div>` +
+    `<div class="emchart rcchart"><svg class="emyax" width="40" height="${H}" aria-hidden="true">${ticks.map(v => `<text x="34" y="${y(v) + 4}" text-anchor="end">${v} %</text>`).join("")}</svg>` +
+    `<svg class="emplot" width="100%" height="${H}" role="img" aria-label="${esc(`${word} in each of ${n} rocks, ${trips.length} trip${trips.length === 1 ? "" : "s"}; the table below has the figures`)}">` +
+    ticks.map(v => `<line class="${v ? "emgrid" : "embase"}" x1="0" x2="100%" y1="${y(v)}" y2="${y(v)}"/>`).join("") + rules + dots +
+    `<svg class="rcrun" x="0" y="0" width="100%" height="${H}" viewBox="0 0 ${n} ${H}" preserveAspectRatio="none">${lines}</svg>` + labels + `</svg></div>`;
 }
 
 // Earnings (NEXT-VERSION #7, GET /api/commander/earnings?year=&month=, outrider/earnings.py): what exploration,
@@ -16191,6 +16392,8 @@ const CM_HTML = {profile: cmdrProfileHtml, inventory: cmdrInventoryHtml, enginee
 function cmdrDrawBody() {
   const el = document.getElementById("cmdrBody");
   const tab = CM.tab, d = CM.data[tab];
+  const act = document.activeElement;
+  if (tab === "sessions" && act && el.contains(act) && act.matches("[data-hsnote], [data-hstrip]")) return;   // drawn once it is left
   CM.chartW = el.clientWidth;   // Earnings' chart: its month labels thinned to fit
   const h = CM.error[tab] && !d ? `<div class="short">Could not be read: ${esc(CM.error[tab])}</div>`
     : !d ? `<div class="unk">${CM.loading[tab] ? "Reading your journals…" : ""}</div>` : CM_HTML[tab](d);

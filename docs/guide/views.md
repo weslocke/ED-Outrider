@@ -721,10 +721,12 @@ to the next.
 - **Ship** is the ship you fought or mined in, not the one you logged in with. "On foot" is for kills on foot, such as
   in a ground conflict zone. With three ships or more it shows the first → the last "+N", every ship in its hover.
 - **Combat:** kills, bounties by ship, bounties and bonds, kills an hour, time fighting, deaths.
-- **Mining:** **Where**, tons refined and of what, asteroids prospected and their content, limpets launched, and
+- **Mining:** **Where**, tons refined and of what, asteroids prospected, limpets launched, and
   **Sold**.
   - **Where** is the system and the ring, or the body your SRV mined on, with 🎯; "+1" when the session mined in more
     places, named in its hover.
+  - **Prospected** says how many rocks had the hotspot's own mineral and how much of it on average: "102 · Platinum 52/99
+    (53 %) · avg 29 %". A session at several hotspots has a row for each under it.
   - What the SRV's refinery collected on a planet is shown apart, and is not in the tons an hour.
   - **Sold** is what the ore you mined sold for in that login, wherever and whenever you mined it (a login where you
     only sold shows 0 t refined).
@@ -733,17 +735,30 @@ to the next.
 **Hotspots** lists every ring you mined (all time), by hotspot. A stretch from your drop into the ring until you leave
 it counts as a stint.
 
-- **Per hotspot:** stints, the **hit rate**, your best ship's tons an hour there, **≈ cr/h**, tons refined and the last
-  visit.
+- **Rated by its own mineral,** counting the rocks not mined before, each once a trip:
+  - **Found:** how many had it ("52/99 · 53 %"). **Avg:** its share in those.
+  - **Per rock:** its share over every rock, with it or without: the figure to compare hotspots by, and the first sort.
+    One that finds platinum in half its rocks at 40 % beats one that finds it in nearly all of them at 20 %.
+  - Under 30 rocks the figures are dimmed: too few to go by.
+- **Also per hotspot:** stints, the **hit rate**, your best ship's tons an hour there, **≈ cr/h**, tons refined for each
+  prospector limpet, tons refined and the last visit.
   - The **hit rate** is the rocks not mined before that met the call-out's minerals and thresholds in Settings →
     Mining (a mineral's own where it has one), so it fills in once you tick some.
   - **≈ cr/h** is at what your mined ore actually sold for (* when some of its minerals never sold).
-- **Sort** by t/h, hit rate or last visit; 🎯 targets the system.
+- **Sort** by per rock, t/h, hit rate or last visit; 🎯 targets the system.
+- **▸ opens a hotspot:**
+  - **a note** of yours ("closest to the planet"), shown on hover wherever the hotspot is listed;
+  - **the graph:** every rock in the order you prospected it, trip after trip, with the average of the last 10;
+  - **a line per trip:** its rocks, tons, tons an hour and per limpet, and the hotspot it was at, yours to choose.
 - **Which hotspot:** the one you dropped on. Outrider reads it live; the game's journal never says which, so older
-  mining shows "hotspot not known", and a drop on the ring itself "no hotspot". A ring with several hotspots of one
-  mineral counts them as one.
+  mining is filed by the mineral you refined most, as a guess ("Platinum?"), until you choose its hotspot on the trip's
+  line. A guess is never in the figures Here and Search show. A drop on the ring itself is "no hotspot".
+- **Two hotspots of one mineral in a ring** have the same name in the game, so only you can say which one you are at:
+  click its number on Now's mining line ("Platinum: 1 2"), or choose it later on the trip's line. Until then the trip is
+  under "Platinum, not marked".
 - **Elsewhere:** Here's ring hover and body card add your record under each ring ("you, Alexandrite: 3 stints · 38 t/h
-  · 41 % hits"). Dropping out of supercruise at a hotspot you have mined before says it
+  · 41 % hits · found 53 %, avg 29 % · 15 % per rock"), and so does the body panel. A hotspot in Search's results says
+  yours beside it when there is room, else in its hover. Dropping out of supercruise at a hotspot you have mined before says it
   ([Voice and alerts](voice-and-alerts.md)).
 
 ### Earnings

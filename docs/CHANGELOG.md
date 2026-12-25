@@ -2,6 +2,21 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · The hotspot record, by its own mineral
+- **Why:** which hotspot is worth going back to (the author). The game's High / Medium / Low content is engineering
+  materials: of his 101 rocks, "High" had the least platinum. It is no longer shown.
+- **Figures:** the hotspot's mineral in the rocks not mined before: found, avg (of those with it), per rock (over all,
+  `rockStats`), dimmed under 30 rocks. A rock prospected twice in a trip counts once (`outrider/mining.py` `rocks`).
+- **Which hotspot:** `mining_marks` (your word on a trip: mineral, and `spot` among a ring's same-mineral ones, which the
+  game names alike), `mining_notes`: both live-only. POST `/api/mining/hotspots` {action: trip | note}. Now's line has
+  "Platinum: 1 2"; a relog after a long break keeps the mark. An unknown hotspot is grouped by the mineral refined the
+  most, a guess, and left out of Here's and Search's figures.
+- **CMDR → Sessions:** a row per hotspot in a session with several. Hotspots: Found, Avg, Per rock (the first sort),
+  t/limpet; ▸ opens the note, the graph by rock number (`rocksChartHtml`) and a line per trip.
+- **Here's rings, the body panel, Search's hits** carry the figures; on a hit only while they do not wrap (`fitHotRecs`).
+- PARSER_VERSION 79: a prospect keeps its time and two decimals. Needs a restart; the journals are read again.
+- **Tests:** test_mining, test_pages, page_unit, the smoke's mining blocks.
+
 ## 2026-12-24 · Where I am: the system's security and your standing (#35); the Copperhead's name (#36)
 - **Why:** Kurbo26 keeps the overlay off and wanted the strip's security and standing on the page; the Copperhead read
   "mediumsmuggler01".

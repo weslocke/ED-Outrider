@@ -195,7 +195,7 @@ class Stints(unittest.TestCase):
         g = self.groups()[("4 B Ring", "alexandrite")]
         self.assertEqual((g["stints"], g["last_end"], g["open"]), (2, self.at(120), True))   # its last activity
         self.assertEqual(g["open_stint"], {"start": self.at(1000), "ship_id": 7, "tons": 1, "seconds": 30, "refined": {"platinum": 1}, "prospects": 2,
-                                           "cracked": 0})
+                                           "cracked": 0, "prospectors": 0})
         self.j.status_json = {"live": True, "flags": 0}
         self.assertEqual(self.state.mining_live()["system"], "9")
         self.leave(1100)
@@ -256,6 +256,98 @@ class Stints(unittest.TestCase):
         s = self.state.commander_sessions(now=ed_outrider.ts_seconds(self.at(100)))["sessions"][0]["mining"]
         self.assertEqual(s["places"], [{"id64": "9", "system": "Sys", "body": "4 B Ring", "tons": 3},
                                        {"id64": "9", "system": "Sys", "body": "A 1", "tons": 1}])
+
+    HOT = {"System": 9, "Body": 18, "Name": "$SAA_RingHotspot:#type=$Platinum_name;;"}
+
+    def login(self, s):
+        self.j.handle({"event": "LoadGame", "timestamp": self.at(s), "Commander": "Tester", "Ship": "python", "ShipID": 7})
+
+    def test_the_hotspot_minerals_own_figures(self):
+        """The author, 2026-12-25: a hotspot is rated by its own mineral: its share in every rock not mined before, a rock
+        prospected twice in a trip counted once (at the journal's shares, not the rounded ones); a trip whose hotspot is
+        not known is a guess by what it refined the most, apart from the known ones."""
+        self.drop(0, dest=self.HOT)
+        self.j.handle({"event": "LaunchDrone", "timestamp": self.at(1), "Type": "Prospector"})
+        self.prospect(5, platinum=30.04)
+        self.prospect(6, platinum=30.01)               # the same to one decimal: another rock
+        self.prospect(7, platinum=30.04)               # prospected again
+        self.prospect(8, gold=20.0)
+        self.prospect(9, remaining=40.0, platinum=60.0)
+        self.refine(10, "platinum")
+        self.leave(20)
+        self.drop(0, ts="2020-01-01T00:00:00Z")
+        self.prospect(0, platinum=12.0, gold=5.0, ts="2020-01-01T00:01:00Z")
+        self.refine(0, "gold", ts="2020-01-01T00:05:00Z")
+        self.leave(0, ts="2020-01-01T00:10:00Z")
+        known, guess = self.groups()[("4 B Ring", "platinum")], self.groups()[("4 B Ring", None)]
+        self.assertEqual((known["mineral"], known["guess"], known["prospectors"], [t["rocks"] for t in known["trips"]]),
+                         ("platinum", None, 1, [[30.0, 30.0, 0]]))
+        self.assertEqual([p[1] for p in known["prospects"]], [1, 1, 0, 1, 0])
+        self.assertEqual((guess["mineral"], guess["guess"], [t["rocks"] for t in guess["trips"]]), ("gold", "gold", [[5.0]]))
+
+    def test_which_of_two_same_mineral_hotspots(self):
+        """The game names a ring's two Platinum hotspots alike: which one a trip was at is yours to say, with a note on
+        each; both kept through a journal re-read, and carried by a relog after a long break."""
+        self.j.handle({"event": "Loadout", "timestamp": self.at(1), "Ship": "python", "ShipID": 7, "ShipName": "Digger", "ShipIdent": "DG",
+                       "CargoCapacity": 128, "MaxJumpRange": 20.0, "Modules": [{"Slot": "S", "Item": "int_refinery_size4_class5"}]})
+        self.j.handle({"event": "SAASignalsFound", "timestamp": self.at(2), "SystemAddress": 9, "BodyName": "Sys 4 B Ring", "BodyID": 18,
+                       "Signals": [{"Type": "Platinum", "Count": 2}, {"Type": "Opal", "Count": 1}], "Genuses": []})
+        self.drop(10, dest=self.HOT)
+        self.refine(20, "platinum")
+        self.j.status_json = {"live": True, "flags": 0}
+        post = lambda **kw: self.state.mining_post(dict({"system": "9"}, **kw))   # noqa: E731
+        self.assertEqual(self.state.mining_hotspots()["spots"], {"9|Sys 4 B Ring": {"platinum": 2, "opal": 1}})
+        live = self.state.mining_live()
+        self.assertEqual((live["spots"], live["spot"], live["spot_notes"]), (2, None, {}))
+        before = self.j.mining_version
+        out, status = post(action="trip", start=self.at(10), hotspot="platinum", spot=2)
+        self.assertEqual((status, [(g["hotspot"], g["spot"]) for g in out["hotspots"]]), (200, [("platinum", 2)]))
+        self.assertGreater(self.j.mining_version, before)
+        out, status = post(action="note", ring="Sys 4 B Ring", hotspot="platinum", spot=2, note="  closest to\n the planet ")
+        self.assertEqual((status, out["hotspots"][0]["note"]), (200, "closest to the planet"))
+        live = self.state.mining_live()
+        self.assertEqual((live["spot"], live["spot_notes"]), (2, {"2": "closest to the planet"}))
+        self.assertIn("4 B Ring · Platinum 2 ·", live["text"])
+        self.relog(1500)                                 # after a long break: a new trip, still there
+        self.refine(1600, "platinum")
+        self.assertEqual([(g["spot"], g["stints"]) for g in self.state.mining_hotspots()["hotspots"]], [(2, 2)])
+        self.db.executescript(ed_outrider.RESET_JOURNAL_DATA)
+        self.assertEqual([self.db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("mining_stints", "mining_marks", "mining_notes")], [0, 2, 1])
+
+    def test_your_word_is_checked_and_taken_back(self):
+        self.drop(0, dest=self.HOT)
+        self.refine(10, "platinum")
+        self.leave(20)
+        post = lambda **kw: self.state.mining_post(dict({"action": "trip", "system": "9", "start": self.at(0)}, **kw))   # noqa: E731
+        for bad, status in (({"hotspot": "gold"}, 400), ({"hotspot": "platinum", "spot": 0}, 400), ({"hotspot": "platinum", "spot": True}, 400),
+                            ({"hotspot": "", "spot": 1}, 400), ({"system": "x", "hotspot": ""}, 400), ({"system": "9" * 20, "hotspot": ""}, 400),
+                            ({"action": "drop"}, 400), ({"action": "note", "hotspot": "platinum", "ring": "Sys 4 B Ring"}, 400),
+                            ({"hotspot": "platinum", "start": "no"}, 404), ({"action": "note", "hotspot": "platinum", "ring": "X", "note": "a"}, 404)):
+            self.assertEqual(post(**bad)[1], status, bad)
+        self.assertEqual(post(hotspot="opal")[0]["hotspots"][0]["hotspot"], "opal")
+        self.assertEqual(post(hotspot="")[0]["hotspots"][0]["hotspot"], "")
+        self.assertEqual(post(hotspot=None)[0]["hotspots"][0]["hotspot"], "platinum")   # the live drop's again
+        note = {"action": "note", "ring": "Sys 4 B Ring", "hotspot": "platinum"}
+        self.assertEqual(len(post(**note, note="x" * 500)[0]["hotspots"][0]["note"]), 200)
+        self.assertIsNone(post(**note, note=" ")[0]["hotspots"][0]["note"])
+
+    def test_sessions_by_hotspot(self):
+        """Sessions: a login's rocks by hotspot, a row each; a trip that went on through a relog is split by login, its tons
+        not said there (they are the trip's, not the login's)."""
+        self.login(-5)
+        self.drop(0, dest=self.HOT)
+        self.prospect(5, platinum=30.0)
+        self.refine(10, "platinum")
+        self.leave(20)
+        self.drop(30, dest=dict(self.HOT, Name="$SAA_RingHotspot:#type=$Opal_name;;"))
+        self.prospect(35, opal=10.0)
+        self.relog(40)                                   # LoadGame at 60
+        self.prospect(70, gold=50.0)
+        self.leave(80)
+        got = self.state.commander_sessions(now=ed_outrider.ts_seconds(self.at(100)))["sessions"]
+        rows = [[(h["ring"], h["hotspot"], h["tons"], h["prospected"], h["rocks"]) for h in s["mining"]["hotspots"]] for s in got]
+        self.assertEqual(rows, [[("4 B Ring", "opal", None, 1, [0])],
+                                [("4 B Ring", "platinum", 1, 1, [30.0]), ("4 B Ring", "opal", None, 1, [10.0])]])
 
     def recaps(self):
         return [(m["ring"], m["tons"], m["seconds"], m["motherlodes"], m["stints"], m["top"], m["how"], m["system"])

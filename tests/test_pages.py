@@ -615,6 +615,12 @@ class ReviewBatchF(unittest.TestCase):
         self.assertEqual((calls, self.state.unsold_login), (["2026-01-01T01:00:00Z"], ("2026-01-01T01:00:00Z", 3)))
 
 
+class HotspotMinerals(unittest.TestCase):
+    def test_the_page_offers_the_servers_minerals(self):
+        """A trip's hotspot choices (page.js HOT_IDS) are the ones POST /api/mining/hotspots takes."""
+        self.assertEqual(set(consts("HOT_IDS")), set(ed_outrider.HOTSPOT_CIDS.values()))
+
+
 class ShipNames(unittest.TestCase):
     def test_the_page_names_the_newer_ships(self):
         """page.js' SHIP_NAMES: the journal's ship symbols -> the names the game shows. The Lynx Highliner read

@@ -11150,10 +11150,10 @@ const releasePayloads = async () => {
                  "Massacre wing redirected | Sol Workers | Sol · Old Port | Bad Lot 12 | 9.0M cr | no limit",
                  "Courier | Sol Workers | Sol |  | 100k cr | expired"], 2],
       sessions: [["2026-10-12 08:00 | Aside, Federal Corvette | 3 | Anaconda 2 | 400k cr | 60k cr | NaN | 30 min | 1",
-                  "2026-10-12 11:00 | Type-9 Heavy | Mine Sys 4 B Ring +1 | 6 t + 3 t SRV | Platinum 5, Osmium 1 · SRV: Gold 3 | 12 | 2 High 1, Low 1 · 1 core | 1 / 1 | 30 min | 1.5M cr"],
+                  "2026-10-12 11:00 | Type-9 Heavy | Mine Sys 4 B Ring +1 | 6 t + 3 t SRV | Platinum 5, Osmium 1 · SRV: Gold 3 | 12 | 2 · 1 core | 1 / 1 | 30 min | 1.5M cr"],
                  ["Sessions1", "Kills3", "Bounties400k cr", "Combat bonds60k cr", "Deaths1", "Sessions1", "Refined6 t", "SRV refined3 t", "Asteroids prospected2", "Sold1.5M cr"],
                  ["Combat your sessions of the last 30 days, 40 at most", "Mining your sessions of the last 30 days, 40 at most",
-                  "Hotspots · every ring you mined, by hotspot: hit rate by the call-out's minerals and thresholds (Settings → Mining)"]],
+                  "Hotspots · every ring you mined, by hotspot, rated by its own mineral; hits by the call-out's minerals and thresholds (Settings → Mining)"]],
       unchanged: 0, matOther: 0,
       moved: ["api/commander/sessions"],
       after: ["api/commander/sessions", "api/commander/missions", "api/commander/missions"],
@@ -11977,7 +11977,17 @@ const releasePayloads = async () => {
       const hcard = new w.DOMParser().parseFromString(w.eval(`bodyPopHtml({...__hb, type: "Planet", subtype: "Class I gas giant"}, null, "9")`), "text/html");
       got.hCard = [...hcard.querySelectorAll(".hs.mrec")].map(x => x.textContent);
       const ht = new w.DOMParser().parseFromString(w.eval(`hotspotsHtml(MINING.d)`), "text/html");
-      got.hTable = [...ht.querySelectorAll("#cmHotspots tbody tr")].map(tr => [...tr.children].slice(1, 6).map(td => td.textContent.trim()));
+      got.hTable = [...ht.querySelectorAll("#cmHotspots tbody tr")].map(tr => [1, 5, 6, 7, 9].map(i => tr.children[i].textContent.trim()));
+      // 2026-12-25: the figures of its own mineral on a Search hit (a mined hotspot only) and in the body panel; Now's 1 | 2
+      got.hSearch = w.eval(`(() => { const keep = MINING.d, was = [window.fetch, data]; const g = {...MINING.d.hotspots[0], ring_full: "Sys 4 B Ring", mineral: "alexandrite", trips: [{start: "S", rocks: [40, 0]}]};
+        MINING.d = {...MINING.d, hotspots: [g], spots: {}};
+        const box = document.createElement("div"), hit = (ring, minerals, sys = "9") => { box.innerHTML = hitHtml({t: "4 B Ring (Icy): Alexandrite 5", body: "4", ring, minerals}, sys); return (box.querySelector(".hotrec") || {}).textContent || ""; };
+        const out = [hit("4 B Ring", ["alexandrite"]), hit("4 B Ring", ["painite"]), hit("4 A Ring", ["alexandrite"]), hit("4 B Ring", ["alexandrite"], "8")];
+        const ml = {start: "S2", system: "9", hotspot: "platinum", hotspot_name: "Platinum", spots: 2, spot: 1, spot_notes: {2: "far side"}, text: "⛏ 4 B Ring · Platinum 1"};
+        box.innerHTML = spotPickHtml(ml); out.push([...box.querySelectorAll("button")].map(b => b.textContent + (b.classList.contains("on") ? "*" : "")).join(), /far side/.test(box.querySelectorAll("button")[1].title), spotPickHtml({...ml, spots: 1}));
+        const sent = []; window.fetch = (u, o) => { sent.push([String(u), JSON.parse(o.body)]); return Promise.reject(new Error("offline")); };
+        data = {...data, mining_live: ml}; document.body.appendChild(box); [...box.querySelectorAll("button")].forEach(b => b.click()); box.remove();
+        window.fetch = was[0]; data = was[1]; MINING.d = keep; return JSON.stringify([out, sent]); })()`);
       w.eval("delete window.__hb");
       // the review's #9: dropping at that hotspot says your record there, without the stint just opened (whether MINING.d
       // has caught up with it or not); a hotspot never mined says nothing; Now's line adds this stint's hits
@@ -12080,6 +12090,8 @@ const releasePayloads = async () => {
              ["nothing", [], [[100, "price", false], [10000, "near", true]]],
              ["ownHere", [["Your carrier, here in the system: somewhere to unload.", "limpets"]], [[100, "price", false], [10000, "near", true]]]],
       sellLeft: [],
+      hSearch: JSON.stringify([["yours, Alexandrite: 20 % per rock", "", "", "", "1*,2", true, ""],
+        [["api/mining/hotspots", {action: "trip", system: "9", start: "S2", hotspot: "platinum", spot: null}], ["api/mining/hotspots", {action: "trip", system: "9", start: "S2", hotspot: "platinum", spot: 2}]]]),
       hTable: [["2", "50 %", "40 Digger", "6.0M*", "80 t"], ["1", "", "", "", "0 t"]],
       ringCell: ["1🗺/3", "2 rings, 1 mapped (🗺), 3 hotspots · Pristine reserves\nA Ring · Metallic: Platinum 2, Painite 1\nB Ring · Icy: not mapped", "",
                  '2<div class="sub2 unk">1🗺/3</div>', "2🗺/3", "2", ""],
