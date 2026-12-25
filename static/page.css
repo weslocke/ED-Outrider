@@ -1079,12 +1079,12 @@ body.nowmode header, body.nowmode main { display: none; }
 #matTables { display: flex; flex-wrap: wrap; gap: 0 28px; align-items: flex-start; }
 /* Cargo (the Materials tab): the ship's and carrier's holds, the Sell / Buy answers beside them */
 #cargoBox { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: flex-start; margin-top: 10px; }
-#cargoList { flex: 0 1 470px; min-width: 0; } #cargoList:empty { display: none; }
+#cargoList { flex: 0 1 530px; min-width: 0; } #cargoList:empty { display: none; }
 #cargoLook { flex: 1 1 520px; min-width: 0; }
 #cargoList .csub { font-size: calc(11px * var(--text-scale)); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 10px 0 4px; }
 #cargoList .csub span { text-transform: none; letter-spacing: 0; font-size: calc(12px * var(--text-scale)); }
 .cargoTable { width: 100%; font-size: calc(13px * var(--text-scale)); } .cargoTable td { padding: 2px 4px; }
-.cargoTable td.num { white-space: nowrap; } .cargoTable .cact { width: 1%; }
+.cargoTable td { white-space: normal; } .cargoTable th { padding: 2px 4px; text-align: left; } .cargoTable th.num { text-align: right; } .cargoTable td.num { white-space: nowrap; } .cargoTable .cact { width: 1%; }
 .st { display: inline-block; width: 16px; text-align: center; cursor: help; }
 .st.c { color: var(--good); } .st.l { color: var(--warn); } .st.e { color: var(--info); }
 .cargoTable .cage { font-size: calc(11px * var(--text-scale)); cursor: help; } /* a confirmed count's age, "✓ 9 d" (S58) */

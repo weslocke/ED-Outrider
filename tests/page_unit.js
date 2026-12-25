@@ -603,6 +603,23 @@ t("S21: the recap's words: tons, the time spoken, the rate, motherlodes", () => 
       say: "4 B Ring: 86 tons in an hour and ten, 74 an hour, 3 motherlodes."});
   eq(`miningRecapText({ring: "A Ring", tons: 30, seconds: 1800, motherlodes: 0, stints: 1}).say`, "A Ring: 30 tons in 30 minutes, 60 an hour.");
 });
+t("The carrier's cargo sorts by its headings (2026-12-25)", () => {
+  const line = (id, name, category, count) => ({id, name, category, count, state: "seen", ts: null, moves: []});
+  const keep = ev("JSON.stringify([sortKeys.cargo || null, store.get('sorts', null)])");
+  w.__cg = {ship: {lines: []}, carrier: {name: "C", total: 0, reported: null, lines: [line("tritium", "Tritium", "Chemicals", 2100), line("oddity", "Oddity", "", 5000),
+    line("water", "Water", "Chemicals", 300), line("gold", "Gold", "Metals", 640)]}};
+  ev("w0 = cargoData; renderCargo(__cg)".replace("w0", "window.__cg0"));
+  const rows = () => [...w.document.querySelectorAll("#carrierCargo tbody tr")].map(r => r.dataset.cid).join(" ");
+  const on = () => [...w.document.querySelectorAll("#carrierCargo th.on")].map(x => x.dataset.sort + (x.classList.contains("rev") ? " rev" : "")).join();
+  const click = k => { w.document.querySelector(`#carrierCargo th[data-sort="${k}"]`).click(); return [rows(), on()]; };
+  const got = [[rows(), on()], click("category"), click("category"), click("category"), click("name")];
+  const cell = w.document.querySelector('#carrierCargo tr[data-cid="gold"]').children[1].textContent, focus = w.document.activeElement.dataset.sort;
+  ev("renderCargo(__cg0)"); const [was, sorts] = JSON.parse(keep); w.__was = was; w.__sorts = sorts;
+  ev("__was ? sortKeys.cargo = __was : delete sortKeys.cargo; __sorts ? store.set('sorts', __sorts) : localStorage.removeItem('sorts')");
+  assert.deepStrictEqual(got, [["oddity tritium gold water", "stock"], ["tritium water gold oddity", "category"], ["oddity gold water tritium", "category rev"],
+    ["oddity tritium gold water", "stock"], ["gold oddity tritium water", "name"]]);
+  assert.deepStrictEqual([cell, focus], ["Metals", "name"]);
+});
 t("Core mining (2026-12-25): a hotspot rated by its cores", () => {
   const trip = (cores, seconds, tons, prospectors) => ({start: "2026-12-25T00:00:00Z", end: "2026-12-25T01:00:00Z", ship: "Digger", type: "python", seconds, tons, prospectors, rocks: [], cores, rated: prospectors * 2});
   const R = "rhodplumsite", a = trip([[R, 1, 16], [R, 0, 0], ["monazite", 1, 14]], 3600, 30, 9), none = trip([], 1800, 0, 6), laser = trip([], 7200, 300, 40);

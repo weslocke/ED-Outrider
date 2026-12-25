@@ -359,6 +359,28 @@ class CargoState(unittest.TestCase):
         self.j.handle(dock("2026-10-02T00:00:00Z", 8))    # a newer one still moves it
         self.assertEqual(self.j.cargo_dock, 8)
 
+    def test_a_commoditys_category(self):
+        """2026-12-25 (the author): the carrier's list says each one's category, as the game's does. Outrider's own table;
+        rare goods and newer ones from the markets you open, any station's, in English whatever the game's language."""
+        self.assertEqual([cargo.category(i) for i in ("tritium", "steel", "bertrandite", "computercomponents", "thargoidheart", "metaalloys", "zeesszeantgrubglue")],
+                         ["Chemicals", "Metals", "Minerals", "Technology", "Salvage", "Industrial materials", ""])
+        item = lambda n, c: {"Name": f"${n}_name;", "Category": f"$MARKET_category_{c};", "Category_Localised": "Drogen", "Stock": 1}
+        with open(os.path.join(self.dir, "Market.json"), "w", encoding="utf-8") as f:
+            json.dump({"timestamp": "2026-12-25T00:00:00Z", "event": "Market", "MarketID": 5, "StationType": "Coriolis",
+                       "Items": [item("zeesszeantgrubglue", "drugs"), item("gold", "metals")]}, f)
+        self.assertFalse(self.j.read_market(self.dir))   # no carrier's
+        self.assertEqual(ed_outrider.Journals(self.db).commodity_categories, {"zeesszeantgrubglue": "Legal drugs"})
+        fx, _, _ = real()
+        self.feed(self.j, fx)
+        self.write_market(fx)
+        self.j.read_market(self.dir)
+        lines = {x["id"]: x["category"] for x in self.state.cargo_summary()["carrier"]["lines"]}
+        self.assertEqual((lines["tritium"], lines["platinum"]), ("Chemicals", "Metals"))
+        # every category the game's own file gives agrees with the table
+        for x in fx["market"]["Items"]:
+            if x.get("Category_Localised"):
+                self.assertEqual(cargo.category(cargo.cid(x["Name"])).lower(), x["Category_Localised"].lower(), x["Name"])
+
     def test_summary_rereads_the_same(self):
         fx, _, _ = real()
         self.feed(self.j, fx)

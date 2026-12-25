@@ -85,9 +85,9 @@ const posId = () => data && data.position ? data.position.id ?? String(data.posi
 // id64s above 2^53 can round to the same number; Codex C2)
 const sysId = x => !x ? null : x.id != null ? String(x.id) : x.id64 != null ? String(x.id64) : null;
 // Each sortable table keeps its own sort (a value sort chosen in My firsts must not re-sort Nearby).
-const SORT_TABLES = {nearTable: "near", firstsTable: "firsts", bmTable: "bm", sTable: "search", hereTable: "here", leftTable: "left"};
+const SORT_TABLES = {nearTable: "near", firstsTable: "firsts", bmTable: "bm", sTable: "search", hereTable: "here", leftTable: "left", carrierCargo: "cargo"};
 // A heading sorts its table; clicked again it reverses ("-key", ▴); a third time the table goes back to its default
-const SORT_DEFAULT = {near: "distance", firsts: "distance", bm: "distance", search: "distance", here: "max", left: "distance"};
+const SORT_DEFAULT = {near: "distance", firsts: "distance", bm: "distance", search: "distance", here: "max", left: "distance", cargo: "stock"};
 const sortKey = t => String(sortKeys[t] || SORT_DEFAULT[t]).replace(/^-/, "");
 const sortWith = (t, cmp) => String(sortKeys[t] || "").startsWith("-") ? (a, b) => cmp(b, a) : cmp;
 const sortKeys = Object.assign({near: store.get("sort", "distance"), firsts: "distance", bm: "distance", search: "distance", here: "max", left: "distance"},
@@ -8200,9 +8200,15 @@ function renderCargo(cg) {
       const d = cargoDays(c.market_ts);
       h += `<div class="hint warnc cstale">Sell-order counts read ${d} days ago: open your carrier's commodity market while docked there to refresh them.</div>`;
     }
-    h += c.lines.length ? `<table class="cargoTable"><tbody>` + c.lines.map(x => {
+    // sorted by a heading like the other tables: the stock (most first), the name, or the category (as the game's own list)
+    const k = sortKey("cargo"), byName = (a, b) => a.name.localeCompare(b.name), cur = String(sortKeys.cargo || SORT_DEFAULT.cargo);
+    const lines = [...c.lines].sort(sortWith("cargo", k === "name" ? byName
+      : k === "category" ? (a, b) => (!a.category - !b.category) || (a.category || "").localeCompare(b.category || "") || byName(a, b)
+      : (a, b) => b.count - a.count || byName(a, b)));
+    const th = (s, label, cls = "") => `<th data-sort="${s}" tabindex="0" class="${cls}${k === s ? " on" : ""}${cur === "-" + s ? " rev" : ""}" title="sort by it; again to reverse">${label}</th>`;
+    h += c.lines.length ? `<table class="cargoTable" id="carrierCargo"><thead><tr>${th("name", "Commodity")}${th("category", "Category")}${th("stock", "Stock", "num")}<th></th></tr></thead><tbody>` + lines.map(x => {
       const mark = CARGO_MARK[x.state] || CARGO_MARK.seen;
-      return `<tr data-cid="${esc(x.id)}" data-from="carrier"><td><span class="st ${mark[1]}" title="${esc(cargoLineTitle(x))}">${mark[0]}</span>${cargoAgeHtml(x)} ${esc(x.name)}</td>` +
+      return `<tr data-cid="${esc(x.id)}" data-from="carrier"><td><span class="st ${mark[1]}" title="${esc(cargoLineTitle(x))}">${mark[0]}</span>${cargoAgeHtml(x)} ${esc(x.name)}</td><td class="unk">${esc(x.category || "")}</td>` +
         `<td class="num">${tons(x.count)}</td><td class="num cact">${LOOK_BTNS}</td></tr>`;
     }).join("") + `</tbody></table>` : `<div class="unk">Nothing tracked at your carrier yet.</div>`;
   }
@@ -8304,6 +8310,8 @@ document.getElementById("recountSave").onclick = async () => {
   matKey = null;
 };
 document.getElementById("cargoList").addEventListener("click", e => {
+  const th = e.target.closest("th[data-sort]");   // the carrier's list: drawn anew each time, so no click of its own
+  if (th) { const k = th.dataset.sort; sortClick(th); document.querySelector(`#carrierCargo th[data-sort="${k}"]`).focus(); return; }
   if (e.target.closest("#recountBtn")) return openRecount();
   if (e.target.closest("#sellAllBtn")) return startLook({mode: "hold", from: "ship", label: "the hold", key: null});
   const b = e.target.closest("[data-look]");
@@ -12827,7 +12835,8 @@ sForm.addEventListener("submit", async e => {
 });
 pollSearch();  // show the last search's results after a reload
 
-document.querySelectorAll("th[data-sort]").forEach(b => b.onclick = () => {
+document.querySelectorAll("th[data-sort]").forEach(b => b.onclick = () => sortClick(b));
+function sortClick(b) {
   const t = SORT_TABLES[b.closest("table").id]; if (!t) return;
   if (t === "here" && hereMode().top === "text") return;   // the tree keeps the orbits' order
   // a second click on the same heading reverses it, a third goes back to the table's default
@@ -12837,8 +12846,9 @@ document.querySelectorAll("th[data-sort]").forEach(b => b.onclick = () => {
   if (t === "firsts") renderFirsts();
   if (t === "left") renderLeft();
   if (t === "here" && hereData) renderHere();
+  if (t === "cargo") renderCargo(cargoData);
   render();
-});
+}
 const oneJump = document.getElementById("oneJump");
 oneJump.checked = store.get("oneJump", false);
 [showVisited, showExplored, oneJump].forEach(c => c.onchange = () => { store.set(c.id, c.checked); render(); });

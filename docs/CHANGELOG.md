@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · The carrier's cargo: a Category column, sorted by its headings
+- **Materials → Cargo** (the author, from the game's own carrier screen): Commodity, Category and Stock headings sort the
+  carrier's list like the other tables; the choice is kept. Needs a restart.
+- **Categories** are Outrider's own table (`outrider.cargo.CATEGORY_WORDS`); rare goods and newer ones are learned from every
+  Market.json (meta `commodity_categories`). EDCD's list only checked it (no licence).
+- **Tests:** test_cargo, page_unit.
+
 ## 2026-12-25 · A core run has the figures a laser run has
 - **Hotspots** (the author's first core run): a hotspot only cores give sorted last of all by per rock, so it seemed missing.
   Its Found, Avg and Per rock are now its cores': "8/71 · 11 %", "16 t", "1.7 t"; it sorts after the well-known laser ones.

@@ -3668,6 +3668,7 @@ class Journals:
         ("mined_died", "mined_died", None),       # a death waiting for its Resurrect (note_mined): ts or None
         # the journal's commodity display names, learned (a cache, never cleared: a re-read only learns them again)
         ("commodity_names", "commodity_names", dict),
+        ("commodity_categories", "commodity_categories", dict),   # the rarer ones' (outrider.cargo.learn_categories), kept as the names are
         ("cmdrs_seen", "commanders_seen", dict),   # S9-S4: the commanders the journals have shown, as the database has it
     )
     # MEMORY: changed by handling lines, kept in memory only: checkpoint() / restore() copy each (a failed tick's retry
@@ -6512,6 +6513,9 @@ class Journals:
                 m = json.load(f)
         except (OSError, ValueError):
             return False
+        if isinstance(m, dict) and isinstance(m.get("Items"), list) and outrider.cargo.learn_categories(self.commodity_categories, m["Items"]):
+            meta_set(self.db, "commodity_categories", self.commodity_categories)
+            self.cargo_version += 1
         c = self.carrier or {}
         if not isinstance(m, dict) or m.get("StationType") != "FleetCarrier" or m.get("MarketID") is None \
                 or m.get("MarketID") != c.get("id") or not isinstance(m.get("Items"), list) \
@@ -13608,7 +13612,7 @@ class State:
         for i, x in st["lines"].items():
             order = st["orders"].get(i) or {}
             lines.append({"id": i, "name": self.commodity_name(i, st["names"]), "count": x["count"], "state": x["state"],
-                          "ts": x["ts"], "order": order.get("kind"),
+                          "category": outrider.cargo.category(i, j.commodity_categories), "ts": x["ts"], "order": order.get("kind"),
                           "moves": [outrider.cargo.move_text(m) for m in x["moves"]]})
         lines.sort(key=lambda x: (-x["count"], x["name"]))
         total, reported = outrider.cargo.carrier_total(st), outrider.cargo.carrier_reported(st)

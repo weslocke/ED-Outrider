@@ -170,6 +170,66 @@ def learn(names, ev):
     return new
 
 
+# The game market's categories (Market.json's Category), by commodity id: typed for Outrider, checked against Market.json and
+# EDCD's commodity.csv (2026-12-25). Rare goods and anything newer are learned from the markets you open (learn_categories).
+CATEGORY_WORDS = {
+    "Chemicals": "agronomictreatment explosives helium helium3 hydrogenfuel hydrogenperoxide liquidoxygen mineraloil nerveagents pesticides "
+                 "rockforthfertiliser surfacestabilisers syntheticreagents tritium water",
+    "Consumer items": "clothing consumertechnology domesticappliances evacuationshelter survivalequipment trinketsoffortune",
+    "Foods": "algae animalmeat coffee fish foodcartridges fruitandvegetables grain syntheticmeat tea",
+    "Industrial materials": "ceramiccomposites cmmcomposite curatedcommodity insulatingmembrane metaalloys coolinghoses neofabricinsulation "
+                            "polymers semiconductors superconductors",
+    "Legal drugs": "basicnarcotics beer bootlegliquor liquor onionheadc tobacco wine",
+    "Machinery": "articulationmotors atmosphericextractors buildingfabricators cropharvesters emergencypowercells "
+                 "exhaustmanifold geologicalequipment heatsinkinterlink heliostaticfurnaces hnshockmount iondistributor "
+                 "magneticemittercoil marinesupplies mineralextractors modularterminals powerconverter powergenerators "
+                 "powergridassembly powertransferconduits radiationbaffle reinforcedmountingplate skimercomponents "
+                 "thermalcoolingunits waterpurifiers",
+    "Medicines": "advancedmedicines agriculturalmedicines basicmedicines combatstabilisers performanceenhancers progenitorcells",
+    "Metals": "aluminium beryllium bismuth cobalt copper gallium gold hafnium178 indium iridium lanthanum lithium osmium palladium "
+              "platinum platinumaloy praseodymium samarium silver steel tantalum thallium thorium titanium uranium",
+    "Minerals": "alexandrite bastnasite bauxite benitoite bertrandite bromellite coltan cryolite deuterium diamond gallite goslarite grandidierite haematite "
+                "indite jadeite lepidolite lithiumhydroxide lowtemperaturediamond magnesite methaneclathrate "
+                "methanolmonohydratecrystals moissanite monazite musgravite olivine opal painite periclasedunite pyrophyllite quartzpyroxenite rhodplumsite ruby rutile sapphire "
+                "serendibite taaffeite thortveitite uraninite",
+    "Slavery": "imperialslaves slaves",
+    "Technology": "advancedcatalysers animalmonitors aquaponicsystems autofabricators bioreducinglichen computercomponents "
+                  "hazardousenvironmentsuits medicaldiagnosticequipment microcontrollers mutomimager nanobreakers "
+                  "resonatingseparators robotics structuralregulators telemetrysuite diagnosticsensor "
+                  "terrainenrichmentsystems",
+    "Textiles": "conductivefabrics leather militarygradefabrics naturalfabrics syntheticfabrics",
+    "Waste": "biowaste chemicalwaste scrap toxicwaste",
+    "Weapons": "battleweapons landmines nonlethalweapons personalweapons reactivearmour",
+}
+CATEGORIES = {i: c for c, ids in CATEGORY_WORDS.items() for i in ids.split()}
+SALVAGE = re.compile(r"^(usscargo|thargoid|ancient|unknown)|_tissuesample_|^p_particulatesample$|^(airelics|antimattercontainmentunit|"
+                     r"antiquejewellery|antiquities|assaultplans|comercialsamples|coralsap|damagedescapepod|datacore|diplomaticbag|"
+                     r"earthrelics|encripteddatastorage|encryptedcorrespondence|fossilremnants|genebank|geologicalsamples|hostage|"
+                     r"(large|small)explorationdatacash|militaryintelligence|mysteriousidol|(occupied|unocuppied\w*)(cryo|escape)?pod|"
+                     r"personaleffects|politicalprisoner|preciousgems|prohibitedresearchmaterials|sap8corecontainer|scientific\w+|"
+                     r"spacepioneerrelics|tacticaldata|timecapsule|unstabledatacore|wreckagecomponents)$")
+
+
+def category(i, learned=None):
+    """A commodity's category in the game's market ("Metals"), "" when neither known here nor learned."""
+    return CATEGORIES.get(i) or ("Salvage" if SALVAGE.search(i or "") else "") or (learned or {}).get(i, "")
+
+
+def learn_categories(learned, items):
+    """Keep the categories a Market.json gives (any station's) for commodities category() does not know. True if new."""
+    new = False
+    for x in items:
+        if not isinstance(x, dict):
+            continue
+        i, c = cid(x.get("Name")), re.fullmatch(r"\$MARKET_category_(\w+);", str(x.get("Category") or ""), re.I)
+        if i and c and not category(i, learned):
+            # its symbol, not Category_Localised: the page's words are English
+            c = c[1].lower().replace("_", " ")
+            learned[i] = {"drugs": "Legal drugs", "slaves": "Slavery"}.get(c, c.capitalize())
+            new = True
+    return new
+
+
 def display(i, names, spansh=None):
     """A commodity's name: the journal's own, else Spansh's (matched letters-only), else the id title-cased."""
     if names.get(i):

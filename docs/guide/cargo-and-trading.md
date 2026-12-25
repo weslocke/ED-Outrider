@@ -18,7 +18,11 @@ draws your carrier's own jumps in purple, with each one's length and tritium (se
 
 ### Your carrier's hold
 
-Your fleet carrier's hold is not written anywhere whole, so Outrider tracks it. Each line carries a mark:
+Your fleet carrier's hold is not written anywhere whole, so Outrider tracks it: each commodity with its category in the
+game's market and its tons. Click **Commodity**, **Category** or **Stock** to sort by it, again to reverse, a third time
+for the most tons first. A rare good's category shows once you have opened a market that lists it.
+
+Each line carries a mark:
 
 - ✓ **confirmed**: a commodity on a **sell order** at your carrier. Opening its commodity market lists every sell
   order with its stock, and that stock is the count.
