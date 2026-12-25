@@ -12958,7 +12958,7 @@ class State:
             sh = g["ships"].setdefault(t["ship_id"], {"id": t["ship_id"], "name": t["ship"], "type": t["ship_type"], "tons": 0, "seconds": 0})
             sh["tons"] += t["tons"]
             sh["seconds"] += t["seconds"]
-            g["prospects"] += [[{k: round(v, 1) for k, v in mats.items()}, fresh] for mats, fresh, _ in t["counted"]]
+            g["prospects"] += outrider.mining.shown(t["counted"])
             g["trips"].append(t)
             minerals.update(k for p in t["counted"] for k in p[0])
             g["last"] = t["start"]

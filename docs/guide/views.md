@@ -726,7 +726,7 @@ to the next.
   - **Where** is the system and the ring, or the body your SRV mined on, with 🎯; "+1" when the session mined in more
     places, named in its hover.
   - **Prospected** says how many rocks had the hotspot's own mineral and how much of it on average: "102 · Platinum 52/99
-    (53 %) · avg 29 %". A session at several hotspots has a row for each under it.
+    (53 %) · avg 29 % · hits 25 %" (the hit rate, below). A session at several hotspots has a row for each under it.
   - What the SRV's refinery collected on a planet is shown apart, and is not in the tons an hour.
   - **Sold** is what the ore you mined sold for in that login, wherever and whenever you mined it (a login where you
     only sold shows 0 t refined).

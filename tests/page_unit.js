@@ -189,6 +189,13 @@ t("A session's hotspots: one beside the count, several a row each (2026-12-25)",
     content: {High: 3}, places: [], hotspots: hs}}], totals: {combat: {}, mining: {}}, hotspots: {hotspots: [], names: {}, spots: {}}})})`), "text/html");
   const rows = p => [...p.querySelectorAll("#cmMining tbody tr")].map(tr => [...tr.children].map(x => x.textContent));
   assert.strictEqual(rows(page([h("platinum", [30, 0, 20], 5)]))[0][6], "3 · Platinum 2/3 (67 %) · avg 25 %");
+  // hits by the call-out's minerals (any of them, not only the hotspot's); a rock already mined left out
+  const keep = ev(`localStorage.getItem("mining")`);
+  ev(`miningSet({minerals: ["platinum", "gold"], pct: 30, pcts: {}, combined: false})`);
+  const hit = rows(page([{...h("platinum", [30, 0, 20], 5), prospects: [[{platinum: 30}, 1], [{gold: 40}, 1], [{platinum: 20}, 1], [{platinum: 50}, 0]]}]))[0][6];
+  ev(`miningSet({minerals: []})`);
+  if (keep == null) ev(`localStorage.removeItem("mining")`); else { w.__k = keep; ev(`localStorage.setItem("mining", __k)`); }
+  assert.strictEqual(hit, "3 · Platinum 2/3 (67 %) · avg 25 % · hits 67 %");
   const two = rows(page([h("platinum", [30, 0], 5), h("painite", [0], null)]));
   assert.deepStrictEqual(two.map(r => [r[2], r[3], r[6]]), [["", "5 t", "3"], ["↳ 4 B Ring · Platinum", "5 t", "2 · Platinum 1/2 (50 %) · avg 30 %"], ["↳ 4 B Ring · Painite", "", "1 · Painite 0/1 (0 %)"]]);
 });

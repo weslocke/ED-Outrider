@@ -346,6 +346,7 @@ class Stints(unittest.TestCase):
         self.leave(80)
         got = self.state.commander_sessions(now=ed_outrider.ts_seconds(self.at(100)))["sessions"]
         rows = [[(h["ring"], h["hotspot"], h["tons"], h["prospected"], h["rocks"]) for h in s["mining"]["hotspots"]] for s in got]
+        self.assertEqual(got[1]["mining"]["hotspots"][0]["prospects"], [[{"platinum": 30.0}, 1]])   # every mineral: the page's hits
         self.assertEqual(rows, [[("4 B Ring", "opal", None, 1, [0])],
                                 [("4 B Ring", "platinum", 1, 1, [30.0]), ("4 B Ring", "opal", None, 1, [10.0])]])
 

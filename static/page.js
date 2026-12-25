@@ -16111,13 +16111,15 @@ function cmdrSessionsHtml(d) {
       cmTable([["Session"], ["Ship"], ["Where"], ["Refined", 1], ["What", 0, "c2hide"], ["t/h", 1], ["Prospected"], ["Limpets", 1, "c2hide"], ["Mining", 1], ["Sold", 1]], mining, "cmMining")
       : `<div class="unk">No mining in the last ${cmNum(days)} days.</div>`) + hotspotsHtml(d.hotspots || MINING.d);
 }
+const hitsTitle = s => `${s.hits} of ${s.rated} rock${s.rated === 1 ? " was a hit: it" : "s were hits: they"} met your call-out in Settings → Mining. Rocks already mined are not counted.`;
 // a group's or a session's hotspot by name: a guess (the mineral refined the most) with its question mark
 const cmHotName = (g, d = MINING.d) => g.hotspot == null && g.guess ? `${mineralWord(g.guess, d)}?` : hotspotName({...g, ring_full: g.ring_full || `${g.system_name || ""} ${g.ring}`}, d);
-// "Platinum 54/101 (53 %), avg 30 %": the session's rocks with the hotspot's mineral
+// "Platinum 54/101 (53 %) · avg 30 % · hits 25 %" (hits by your call-out, none with no mineral ticked): the session's rocks with the hotspot's mineral
 function cmRocks(h, d) {
-  const r = rockStats(h.rocks);
+  const r = rockStats(h.rocks), s = hotspotStats(h, miningCfg(), d);
   if (!h.mineral || !r.rocks) return "";
-  return `<span title="${esc(cmRocksTitle(h, r, d))}"><span class="c2hide">${esc(mineralWord(h.mineral, d))} </span><b>${r.found}/${r.rocks}</b> (${r.pct} %)${r.avg != null ? ` · avg <b>${pc0(r.avg)}</b>` : ""}</span>`;
+  return `<span title="${esc(cmRocksTitle(h, r, d))}"><span class="c2hide">${esc(mineralWord(h.mineral, d))} </span><b>${r.found}/${r.rocks}</b> (${r.pct} %)${r.avg != null ? ` · avg <b>${pc0(r.avg)}</b>` : ""}</span>` +
+    (s.rate != null ? ` · <span title="${esc(hitsTitle(s))}">hits <b>${s.rate} %</b></span>` : "");
 }
 const cmRocksTitle = (g, r, d) => `${r.found} of ${r.rocks} rocks not mined before had ${mineralWord(g.mineral, d)}` + (r.avg != null ? `, ${r.avg.toFixed(1)} % of the rock on average; ${r.per.toFixed(1)} % per rock over them all` : "") +
   (g.hotspot == null ? "\nthe hotspot is not known: the mineral refined the most is taken for it" : g.hotspot === "" ? "\nno hotspot: the mineral refined the most there" : "") + (r.few ? `\nfewer than ${ROCKS_FEW} rocks: not much to go by yet` : "");
@@ -16142,7 +16144,7 @@ function hotspotsHtml(d) {
       `${sysAimBtn(g.system_name, g.system)}</td><td class="num c1hide">${cmNum(g.stints)}</td>` +
       `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `${r.found}/${r.rocks} <span class="c1hide">· ${r.pct} %</span>` : ""}</td><td class="num${dim}"${rt}>${pc0(r.avg)}</td>` +
       `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `<b>${r.per.toFixed(1)} %</b>` : ""}</td>` +
-      `<td class="num c2hide" title="${s.hits != null ? `${s.hits} of ${s.rated} rock${s.rated === 1 ? " was a hit: it" : "s were hits: they"} met your call-out in Settings → Mining. Rocks already mined are not counted.` : "tick the call-out's minerals in Settings → Mining"}">${s.rate != null ? `${s.rate} %` : ""}</td>` +
+      `<td class="num c2hide" title="${s.hits != null ? esc(hitsTitle(s)) : "tick the call-out's minerals in Settings → Mining"}">${s.rate != null ? `${s.rate} %` : ""}</td>` +
       `<td class="num">${s.tph != null ? `<b>${Math.round(s.tph)}</b> <span class="unk c1hide">${esc(shipLabel(s.best.name, s.best.type) || "")}</span>` : ""}</td>` +
       `<td class="num c2hide"${s.partial ? ` title="only the minerals you have sold are priced"` : ""}>${s.crh != null ? `${esc(credits(s.crh))}${s.partial ? "*" : ""}` : ""}</td>` +
       `<td class="num c2hide" title="tons refined for each prospector limpet launched">${g.prospectors && g.tons ? (g.tons / g.prospectors).toFixed(1) : ""}</td>` +

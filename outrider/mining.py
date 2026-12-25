@@ -19,6 +19,11 @@ def rocks(prospects):
     return out
 
 
+def shown(counted):
+    """[[{mineral: %}, counted (0/1)]] for the page, at one decimal as the call-out rates them."""
+    return [[{k: round(v, 1) for k, v in p[0].items()}, p[1]] for p in counted]
+
+
 def series(counted, mineral):
     """The mineral's share in each counted rock, in order (0 without it); [] with no mineral to rate."""
     return [round(p[0].get(mineral, 0), 1) for p in counted if p[1]] if mineral else []
@@ -50,7 +55,7 @@ def by_login(trip, logins):
 
 def session_hotspots(trips, logins):
     """{login: [{system, system_name, ring, hotspot, spot, guess, mineral, note, tons (None when a trip went on through a
-    relog), prospected, rocks: the mineral's share in each counted one}]}, each login's hotspots in the order mined."""
+    relog), prospected, rocks: the mineral's share in each counted one, prospects: shown (for the page's hits)}]}, each login's hotspots in the order mined."""
     out = {}
     for t in trips:
         for login, part in by_login(t, logins).items():
@@ -69,6 +74,6 @@ def session_hotspots(trips, logins):
         for g in gs.values():
             mineral = g["hotspot"] or g["guess"] or most(g["refined"])
             rows.append(dict({k: v for k, v in g.items() if k not in ("parts", "refined")}, mineral=mineral,
-                             rocks=series(g["parts"], mineral)))
+                             rocks=series(g["parts"], mineral), prospects=shown(g["parts"])))
         out[login] = rows
     return out

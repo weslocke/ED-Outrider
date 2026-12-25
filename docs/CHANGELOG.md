@@ -2,6 +2,11 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · A mining session's line says its hit rate
+- **Sessions' Prospected** (the author): "Platinum 52/99 (53 %) · avg 29 % · hits 25 %", per hotspot; nothing with no
+  call-out mineral ticked. A session's hotspots carry `prospects` (every mineral). Needs a restart.
+- **Tests:** test_mining, page_unit.
+
 ## 2026-12-25 · The Hotspots table's Hits hover says what a hit is
 - "25 of 99 rocks not mined before" read as if 25 had not been mined (the author): it now says they met your call-out.
 - **Tests:** the smoke's mining block.
