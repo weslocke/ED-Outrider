@@ -67,6 +67,43 @@ class EntryCheck(unittest.TestCase):
         self.assertIn("layout unknown", E(None, None)["typing"])
         self.assertIn("install xclip", E(None, None)["paste"])
 
+    def test_which_way_a_name_goes_in(self):
+        """Issue #37: automatic pastes where US key positions type other characters."""
+        F = T.entry_for
+        for layout, tool, want in (("us", "xclip", "type"), ("gb", "xclip", "type"), ("0809", "Windows", "type"),
+                                   (None, "xclip", "type"), ("de", "xclip", "paste"), ("0407", "Windows", "paste"),
+                                   ("us(dvorak)", "xclip", "paste"), ("de", "wl-copy", "paste"), ("de", None, "type"),
+                                   ("us,de", "xclip", "paste"), ("us,de", "wl-copy", "type")):
+            self.assertEqual(F("auto", layout, tool), want, (layout, tool))
+        self.assertEqual((F("paste", "us", None), F("always_type", "de", "xclip")), ("paste", "type"))
+        self.assertEqual([T.entry_value(v) for v in ("type", " Paste", "auto", "always_type")],
+                         ["auto", "paste", "auto", "always_type"])          # "type": in every config Outrider wrote
+        self.assertRaises(ValueError, T.entry_value, "speak")
+        self.assertEqual(T.entry_check("gb", "xclip")["typing"], "typing: gb layout ✓")
+
+    def test_wayland_asks_the_desktop_first(self):
+        """Issue #37: under Wayland setxkbmap asks XWayland, which can say "us" whatever the layout is."""
+        import subprocess
+        import support
+
+        def layout(desktop, answers):
+            def run(argv, **kw):
+                if " ".join(argv) not in answers:
+                    raise FileNotFoundError(argv[0])
+                return subprocess.CompletedProcess(argv, 0, stdout=answers[" ".join(argv)] + "\n")
+            return support.REAL_KEYBOARD_LAYOUT(run=run, platform="linux",
+                                                env={"WAYLAND_DISPLAY": "wayland-0", "XDG_CURRENT_DESKTOP": desktop})
+        x = {"setxkbmap -query": "layout:     us", "localectl status": "   X11 Layout: fr"}
+        g, k = "gsettings get org.gnome.desktop.input-sources ", "kreadconfig6 --file kxkbrc --group Layout --key "
+        two = {g + "sources": "[('xkb', 'us'), ('xkb', 'de+nodeadkeys')]"}
+        self.assertEqual(layout("ubuntu:GNOME", {**x, **two, g + "mru-sources": "[('xkb', 'de+nodeadkeys'), ('xkb', 'us')]"}),
+                         "de(nodeadkeys)")                                 # the one in use
+        self.assertEqual(layout("ubuntu:GNOME", {**x, **two, g + "mru-sources": "@a(ss) []"}), "us,de(nodeadkeys)")
+        self.assertEqual(layout("KDE", {**x, k + "Use": "true", k + "LayoutList": "de,us", k + "VariantList": ",euro"}), "de,us(euro)")
+        self.assertEqual(layout("KDE", {**x, k + "Use": "false", k + "LayoutList": "de"}), "fr")
+        self.assertEqual(layout("sway", x), "fr")
+        self.assertEqual(layout("sway", {"setxkbmap -query": "layout:     us"}), "us")
+
     def test_the_layout_is_read_not_pressed(self):
         import subprocess
         import support
@@ -77,10 +114,10 @@ class EntryCheck(unittest.TestCase):
             if argv[0] == "setxkbmap":
                 raise FileNotFoundError(argv[0])
             return subprocess.CompletedProcess(argv, 0, stdout="   System Locale: LANG=de_DE.UTF-8\n       X11 Layout: de\n")
-        self.assertEqual(support.REAL_KEYBOARD_LAYOUT(run=run, platform="linux"), "de")
+        self.assertEqual(support.REAL_KEYBOARD_LAYOUT(run=run, platform="linux", env={}), "de")
         self.assertEqual(calls, ["setxkbmap", "localectl"])
         ok = lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout="rules:      evdev\nlayout:     us\n")
-        self.assertEqual(support.REAL_KEYBOARD_LAYOUT(run=ok, platform="linux"), "us")
+        self.assertEqual(support.REAL_KEYBOARD_LAYOUT(run=ok, platform="linux", env={}), "us")
 
     def test_windows_reads_the_games_window_not_its_own_thread(self):
         """Sweep 2026-11-09: GetKeyboardLayout(0) is the caller's thread, Outrider's own; a layout is kept per window."""

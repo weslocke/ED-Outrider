@@ -230,7 +230,7 @@ class WritingFixes(unittest.TestCase):
         k = {(s["section"], k["key"]): k for s in secs for k in s["keys"]}
         self.assertEqual((k["server", "game_pc"]["kind"], k["server", "game_pc"]["value"], k["server", "game_pc"]["choices"]),
                          ("choices", "true", ["auto", "true", "false"]))
-        self.assertEqual(k["highway", "autotarget_entry"]["choices"], ["type", "paste"])
+        self.assertEqual(k["highway", "autotarget_entry"]["choices"], ["auto", "paste", "always_type"])
         self.assertIn("pw-play", k["speech", "server_player"]["choices"])
         self.assertEqual(ce.coerce("choices", "auto", ["auto", "true", "false"]), "auto")
         with self.assertRaisesRegex(ValueError, "one of"):

@@ -224,7 +224,8 @@
 # autotarget is on.
 # autotarget = false
 # autotarget_delay = 5      # seconds after the supercharge (0 to 60)
-# autotarget_entry = "type" # "type" the name (US keyboard layout) or "paste" it (wl-copy/xclip, then Ctrl+V)
+# autotarget_entry = "auto" # "auto" types the name by US key positions, or pastes it (xclip/wl-copy, then Ctrl+V) where
+#                           # your keyboard layout is another; "paste"; "always_type" ("type", an older default, is "auto")
 # autotarget_map_wait = 5   # seconds to wait for the galaxy map to open (and to close) before giving up
 # autotarget_search_wait = 3   # seconds after submitting the search for the map to fly to the system (a second more for each 200 ly to it, up to 7)
 # autotarget_key_delay = 0.05  # seconds between typed characters

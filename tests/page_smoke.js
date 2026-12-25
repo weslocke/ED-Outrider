@@ -5220,7 +5220,7 @@ const releasePayloads = async () => {
     holdPayloads();
     const w = dom.window, before = errors.length, realFetch = w.fetch, calls = [], got = {};
     const json = (o, status = 200) => Promise.resolve(new Response(JSON.stringify(o), {status, headers: {"Content-Type": "application/json"}}));
-    const at = {enabled: false, delay: 5, available: true, status: "off", entry: "type", dry_run: false, running: false, countdown: 5,
+    const at = {enabled: false, delay: 5, available: true, status: "off", entry: "auto", dry_run: false, running: false, countdown: 5,
       last: {system: "Hwy Stop 38", ts: "2026-10-01T21:14:00Z", done: false, phase: 1, label: "open the galaxy map", why: "the galaxy map did not open", test: false},
       test: null, missing: [{key: "UI_Right", why: "UI Right has no keyboard binding in HCS X56 Attempt 1"}],
       steps: ["1 open the galaxy map: press Left Alt + Right Alt + T (secondary binding of Galaxy Map Open in HCS X56 Attempt 1)", "7 check the target: Status.json Destination must be the next system"]};
@@ -5288,9 +5288,10 @@ const releasePayloads = async () => {
     const json = (o, status = 200) => Promise.resolve(new Response(JSON.stringify(o), {status, headers: {"Content-Type": "application/json"}}));
     const seq = {search: ["hold CamYawRight 0.3", "press UI_Up", "press UI_Select"], submit: ["wait 1.5", "press Enter", "wait 0.5", "press Enter"],
       plot: ["hold CamZoomOut 0.2", "hold UI_Select 1"], target: ["hold CamZoomOut 0.2", "press UI_Right", "press UI_Right", "press UI_Select"],
-      route_target: true, map_wait: 5, search_wait: 2, key_delay: 0.05, step_pause: 0.25, entry: "type"};
+      route_target: true, map_wait: 5, search_wait: 2, key_delay: 0.05, step_pause: 0.25, entry: "auto"};
     const at = {enabled: false, delay: 5, available: true, status: "off", running: false, test: null, last: null, missing: [],
       steps: ["1 open the galaxy map: press Left Alt + Right Alt + T", "5 plot the route: hold Space for 1 s", "7 check the target: Status.json Destination must be the next system"],
+      entry_now: "paste", entry_check: {typing: "typing: prefer paste", paste: "paste: xclip ✓"},   // issue #37
       sequence: Object.assign({}, seq, {plot: ["hold CamZoomOut 0.2", "press UI_Right", "press UI_Select"]}), defaults: seq};
     let answer = () => json({error: "[highway] autotarget_submit 'pres UI_Down' is not a step (use \"press UI_Select\", \"hold UI_Select 1\" or \"wait 0.5\")"}, 400);
     w.fetch = (u, o) => {
@@ -5309,6 +5310,7 @@ const releasePayloads = async () => {
     // the pause between keys (discussion #12) drawn and saved like the other timings; the typing delay says what it is
     got.pause = [val("atStepPause"), /^typing delay/.test(d.getElementById("atKeyDelay").parentElement.textContent.trim()),
       /pause between keys/.test(d.getElementById("atStepPause").parentElement.textContent)];
+    got.entry = txt("atEntryCheck");
     got.drawn = [val("atSearch"), val("atPlot"), val("atMapWait"), val("atEntry"), d.querySelectorAll("#atSteps li").length,
       d.getElementById("atSettings").classList.contains("pcOnly"), /every target button/.test(d.querySelector("#atSettings > summary").textContent)];
     d.getElementById("atSave").click(); await sleep(100);
@@ -5352,7 +5354,8 @@ const releasePayloads = async () => {
     for (const id of ["atSearch", "atSubmit", "atPlot"]) d.getElementById(id).dataset.dirty = "";
     w.eval(`data.autotarget = ${saved}; hwyRun = null`);
     const want = {
-      drawn: [seq.search.join("\n"), "hold CamZoomOut 0.2\npress UI_Right\npress UI_Select", "5", "type", 3, true, true],
+      drawn: [seq.search.join("\n"), "hold CamZoomOut 0.2\npress UI_Right\npress UI_Select", "5", "auto", 3, true, true],
+      entry: "Now pasted · typing: prefer paste · paste: xclip ✓",
       nothing: ["nothing changed", 0],
       refused: ["Not saved: [highway] autotarget_submit 'pres UI_Down' is not a step (use \"press UI_Select\", \"hold UI_Select 1\" or \"wait 0.5\")",
         "wait 1.5\npress Enter\npres UI_Down", JSON.stringify({highway: {autotarget_submit: "wait 1.5\npress Enter\npres UI_Down"}})],

@@ -342,7 +342,7 @@ HIGHWAY = {"clipboard": True, "autotarget": False, "autotarget_delay": 5.0, "eff
            "conservative": False, "conservative_ly": 5.0,
            # auto-target's key sequence (outrider/target.py): how the name goes in, the waits, per-step key overrides,
            # the search, submit and plot-route steps (found in game 2026-10-02) and a dry run that only logs
-           "autotarget_entry": "type", "autotarget_map_wait": 5.0, "autotarget_search_wait": outrider.target.DEFAULTS["search_wait"],
+           "autotarget_entry": "auto", "autotarget_map_wait": 5.0, "autotarget_search_wait": outrider.target.DEFAULTS["search_wait"],
            "autotarget_key_delay": 0.05, "autotarget_step_pause": outrider.target.STEP_PAUSE, "autotarget_keys": {}, "autotarget_plot": list(outrider.target.DEFAULT_PLOT),
            "autotarget_search": list(outrider.target.DEFAULT_SEARCH), "autotarget_submit": list(outrider.target.DEFAULT_SUBMIT),
            "autotarget_target": list(outrider.target.DEFAULT_TARGET), "autotarget_route_target": True,
@@ -1047,10 +1047,8 @@ def _config_voices_loaded(v):
 
 
 def _config_entry(v):
-    """[highway] autotarget_entry: "type" or "paste"."""
-    if isinstance(v, str) and v.strip().lower() in ("type", "paste"):
-        return v.strip().lower()
-    raise ValueError('not "type" or "paste"')
+    """[highway] autotarget_entry: one of outrider.target.ENTRIES (an older config's "type" is "auto")."""
+    return outrider.target.entry_value(v)
 
 
 def _config_target_keys(v):
@@ -1657,7 +1655,7 @@ clipboard = {"true" if st["highway"]["clipboard"] else "false"}   # on arriving 
 # kind as auto honk: check Frontier's rules for yourself.
 autotarget = {"true" if st["highway"]["autotarget"] else "false"}   # auto-target the next route system after a supercharge (the Plot Route tab switches it too)
 autotarget_delay = {n(st["highway"]["autotarget_delay"])}   # seconds after the supercharge (0 to 60)
-autotarget_entry = {q(st["highway"]["autotarget_entry"])}   # "type" the name on the virtual keyboard (US layout), or "paste" it (wl-copy/xclip, then Ctrl+V)
+autotarget_entry = {q(st["highway"]["autotarget_entry"])}   # "auto" types the name by US key positions, or pastes it (xclip/wl-copy, then Ctrl+V) where your keyboard layout is another; "paste"; "always_type"
 autotarget_map_wait = {n(st["highway"]["autotarget_map_wait"])}   # seconds to wait for the galaxy map to open (and close) before giving up
 autotarget_search_wait = {n(st["highway"]["autotarget_search_wait"])}   # seconds after submitting the search for the map to fly to the system
 autotarget_key_delay = {n(st["highway"]["autotarget_key_delay"])}   # typing delay: seconds between the name's characters when typed (not when pasted)
@@ -24010,6 +24008,13 @@ class State:
             return None
         return math.dist((pos["x"], pos["y"], pos["z"]), where[1:])
 
+    def entry_ways(self, fresh=True):
+        """(keyboard layout, clipboard tool): what the automatic entry of a name goes by (Targeter.ways)."""
+        if fresh:
+            window = self.game_window.window if sys.platform == "win32" and self.game_window else None
+            self._kb_layout = outrider.target.keyboard_layout(window=window)
+        return self._kb_layout, self.clipboard.tool if self.clipboard else None
+
     def autotarget_info(self):
         """The Plot Route tab's auto-target block (in the payload, so the result shows as it comes). sequence: the
         galaxy map's steps and timings as configured, and defaults: outrider.target's own (Settings -> Auto-target, its
@@ -24034,13 +24039,13 @@ class State:
         if not t.available:
             info["status"] = h.status if h else "not started"
             return info
-        steps, missing = t.plan()
+        win = sys.platform == "win32"   # S7-S1: read once (a subprocess; each run reads it again), on the game PC only; on Windows, cheap and per window: the game's once a run has found it
+        layout, tool = self.entry_ways(fresh=self._kb_layout is ... or win)
+        info["entry_now"] = outrider.target.entry_for(cfg.get("autotarget_entry"), layout, tool)
+        steps, missing = t.plan(entry=info["entry_now"])
         info["missing"] = [{"key": n, "why": w} for n, w in missing]
         info["steps"] = t.describe(steps)
-        win = sys.platform == "win32"   # S7-S1: read once (a subprocess), on the game PC only; on Windows, cheap and per window: the game's once a run has found it
-        if self._kb_layout is ... or win:
-            self._kb_layout = outrider.target.keyboard_layout(window=self.game_window.window if win and self.game_window else None)
-        info["entry_check"] = outrider.target.entry_check(self._kb_layout, self.clipboard.tool if self.clipboard else None)
+        info["entry_check"] = outrider.target.entry_check(layout, tool)
         info["status"] = ("off" if not cfg["autotarget"] else "dry run: logs the steps, presses nothing" if info["dry_run"]
                           else h.device_error or "the virtual keyboard is not open" if not h.ready
                           else "not ready: a key has no keyboard binding" if missing
@@ -29015,7 +29020,8 @@ async def run(args, st):
             state.highway_cfg["autotarget_delay"] = min(60.0, max(0.0, float(saved["delay"])))
     state.clipboard = Clipboard(st["highway"]["clipboard"])
     state.targeter = outrider.target.Targeter(state.honker, LIVE_DIRS, state.autotarget_cfg(),
-                                              copy=lambda text: state.clipboard.copy(text, force=True))
+                                              copy=lambda text: state.clipboard.copy(text, force=True),
+                                              ways=state.entry_ways)
     if state.game_pc and not state.simulate:   # never on a server: there is no game window there
         state.game_window = outrider.game_window.GameWindow()
     if not state.game_pc:

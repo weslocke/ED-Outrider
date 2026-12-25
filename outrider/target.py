@@ -11,7 +11,7 @@ The default sequence (each key can be overridden with [highway] autotarget_keys,
     1 open the galaxy map        GalaxyMapOpen, then wait for GuiFocus 6 (autotarget_map_wait s)
     2 go to the search field     hold CamYawRight 0.3 s (closes a side panel), UI_Up (highlights "Search the Galaxy"),
                                  UI_Select (cursor in it); autotarget_search
-    3 enter the system name      typed with a US keymap (or pasted: autotarget_entry = "paste")
+    3 enter the system name      typed with a US keymap, or pasted where the layout is another (autotarget_entry)
     4 submit                     wait 1.5 s, the down arrow (KEY_DOWN: the first result), UI_Select (picks it, the map
                                  flies there; autotarget_submit), then wait autotarget_search_wait s
     5 plot the route             hold CamZoomOut 0.2 s (gives the focus back to the map), hold UI_Select 1 s
@@ -126,7 +126,7 @@ def search_wait(base, ly):
     return max(base, min(SEARCH_WAIT_MAX, base + int(ly // SEARCH_WAIT_STEP_LY)))
 
 
-DEFAULTS = {"entry": "type", "map_wait": 5.0, "search_wait": 3.0, "key_delay": 0.05, "step_pause": STEP_PAUSE, "keys": {},
+DEFAULTS = {"entry": "auto", "map_wait": 5.0, "search_wait": 3.0, "key_delay": 0.05, "step_pause": STEP_PAUSE, "keys": {},
             "plot": list(DEFAULT_PLOT), "target": list(DEFAULT_TARGET), "route_target": True,
             "search": list(DEFAULT_SEARCH), "submit": list(DEFAULT_SUBMIT),
             "dry_run": False}
@@ -146,10 +146,11 @@ PHASES = {1: "open the galaxy map", 2: "go to the search field", 3: "enter the s
           5: "plot the route", 6: "close the galaxy map", 7: "check the target"}
 
 # US keyboard layout: each printable ASCII character as (evdev key, shift)
-def keyboard_layout(run=None, platform=None, window=None, user32=None):
+def keyboard_layout(run=None, platform=None, window=None, user32=None, env=None):
     """S7-S1: this desktop's keyboard layout, as a short name ("us", "de", "us,de"), for the Auto-target box's word on
     typing (the name is typed by US key positions), a variant in brackets ("us(dvorak)"); None when it cannot be told. Linux: `setxkbmap -query`, else
-    `localectl status`; Windows: the layout of `window`'s thread (the game's, a hex id, once a run has found it), else
+    `localectl status`; under Wayland the desktop's own setting (GNOME, KDE) and localectl come first, as setxkbmap
+    asks XWayland there, which can say "us" whatever the layout is (issue #37). Windows: the layout of `window`'s thread (the game's, a hex id, once a run has found it), else
     the window in front (Windows keeps a layout per window; 0409 is US English). Read only: nothing is pressed."""
     platform = platform or sys.platform
     if platform == "win32":
@@ -162,11 +163,19 @@ def keyboard_layout(run=None, platform=None, window=None, user32=None):
             lang, device = hkl & 0xFFFF, (hkl >> 16) & 0xFFFF   # the language, and the keyboard it is typed with
         except Exception:  # noqa: BLE001 -- unknown is the answer
             return None
-        return f"{lang:04x}" if lang != 0x0409 else "us" if device in (0, 0x0409) else \
+        if lang != 0x0409:   # the keyboard decides, not the language: German typed on a US keyboard is "us"
+            return "us" if device == 0x0409 else f"{device or lang:04x}" if device < 0xF000 else f"{lang:04x}(another variant)"
+        return "us" if device in (0, 0x0409) else \
             {0xF001: "us(international)", 0xF002: "us(dvorak)"}.get(device, "us(another variant)")
     import subprocess
-    run = run or subprocess.run
-    for argv, label in ((["setxkbmap", "-query"], "layout:"), (["localectl", "status"], "x11 layout:")):
+    run, env = run or subprocess.run, os.environ if env is None else env
+    ask = [(["setxkbmap", "-query"], "layout:"), (["localectl", "status"], "x11 layout:")]
+    if env.get("WAYLAND_DISPLAY"):
+        got = _desktop_layout(run, env.get("XDG_CURRENT_DESKTOP") or "")
+        if got:
+            return got
+        ask.reverse()
+    for argv, label in ask:
         try:
             out = run(argv, capture_output=True, text=True, timeout=2).stdout or ""
         except (OSError, subprocess.SubprocessError):
@@ -183,17 +192,76 @@ def keyboard_layout(run=None, platform=None, window=None, user32=None):
     return None
 
 
+def _desktop_layout(run, desktop):
+    """The layout a Wayland desktop is set to, as keyboard_layout() names it, or None. GNOME: the input source in use
+    (the first of mru-sources), else its list; KDE: its layout list."""
+    import subprocess
+
+    def said(*argv):
+        try:
+            return (run(list(argv), capture_output=True, text=True, timeout=2).stdout or "").strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    d = desktop.lower()
+    if "gnome" in d:
+        for key, most in (("mru-sources", 1), ("sources", None)):
+            found = re.findall(r"\('(\w+)', '([^']+)'\)", said("gsettings", "get", "org.gnome.desktop.input-sources", key))[:most]
+            names = [n for kind, n in found if kind == "xkb"]   # "de", "de+nodeadkeys"; an input method says no layout
+            if names:
+                return ",".join(re.sub(r"\+(.+)$", r"(\1)", n) for n in names)
+    if "kde" in d:
+        for tool in ("kreadconfig6", "kreadconfig5"):
+            ask = lambda key: said(tool, "--file", "kxkbrc", "--group", "Layout", "--key", key)
+            names = ask("Use") == "true" and ask("LayoutList")   # off: the system's own, localectl's
+            if names:
+                return ",".join(n.strip() + (f"({v.strip()})" if v.strip() else "") for n, v in
+                                itertools.zip_longest(names.split(","), ask("VariantList").split(","), fillvalue="") if n.strip())
+    return None
+
+
+SAME_POSITIONS = ("gb", "0809")   # not US, but a system name's characters are on the same keys
 US_VARIANTS = ("", "euro", "altgr-intl")   # US layouts whose letters, digits and signs are where a US keyboard has them
+
+
+def layout_fits(layout):
+    """Whether US key positions type a system name right with this layout: "yes", "no", "mixed" (several layouts, the
+    first one fits), None when the layout is unknown."""
+    each = [x.strip().lower() for x in (layout or "").split(",") if x.strip()]
+    fits = [x in ("us", "en-us", *SAME_POSITIONS) or x.startswith("us(") and x[3:-1] in US_VARIANTS for x in each]
+    return None if not each else "yes" if all(fits) else "mixed" if fits[0] else "no"
+
+
+ENTRIES = ("auto", "paste", "always_type")
+
+
+def entry_value(v):
+    """[highway] autotarget_entry as one of ENTRIES. "type" was the default until 2026-12-25 and stands in every config
+    file Outrider wrote, chosen or not: it is read as "auto", which types on a US layout as before (issue #37)."""
+    s = v.strip().lower() if isinstance(v, str) else None
+    if s == "type":
+        return "auto"
+    if s not in ENTRIES:
+        raise ValueError('not "auto", "paste" or "always_type"')
+    return s
+
+
+def entry_for(entry, layout, tool):
+    """How a name goes in, "type" or "paste", for the setting `entry`: automatic pastes when the layout is known to put
+    a name's characters on other keys than a US one (a German one typed "ß" for "-", issue #37) and there is a clipboard
+    tool. With several layouts, the first a US one, wl-copy is not worth it: on GNOME it takes the focus from the game."""
+    if entry in ("paste", "always_type"):
+        return "paste" if entry == "paste" else "type"
+    fits = layout_fits(layout)
+    return "paste" if tool and (fits == "no" or fits == "mixed" and tool != "wl-copy") else "type"
 
 
 def entry_check(layout, tool):
     """S7-S1: {typing, paste} in words for the Auto-target box: whether typing a name can work with this layout (US key
     positions are typed), and whether paste has a clipboard tool that leaves the game focused."""
-    each = [x.strip().lower() for x in (layout or "").split(",") if x.strip()]
-    us = [x in ("us", "en-us") or x.startswith("us(") and x[3:-1] in US_VARIANTS for x in each]
-    typing = ("typing: layout unknown (US key positions are typed: on another layout, prefer paste)" if not each
-              else "typing: US layout ✓" if all(us)
-              else f"typing: right only while the US layout is the one in use (yours: {layout}): else prefer paste" if us[0]
+    fits = layout_fits(layout)
+    typing = ("typing: layout unknown (US key positions are typed: on another layout, prefer paste)" if not fits
+              else f"typing: {'US' if layout.lower().startswith(('us', 'en-us')) else layout} layout ✓" if fits == "yes"
+              else f"typing: right only while the US layout is the one in use (yours: {layout}): else prefer paste" if fits == "mixed"
               else f"typing: US key positions are typed and your layout is {layout}: prefer paste")
     paste = ("paste: no clipboard tool found (install xclip)" if not tool
              else "paste: only wl-copy found: on GNOME it takes the keyboard focus from the game; install xclip"
@@ -363,11 +431,12 @@ class Targeter:
     """The step runner. It shares auto honk's Honker: its virtual keyboard (honker.ui) and its lock (one sequence at
     a time). run() blocks: call it on a worker thread."""
 
-    def __init__(self, honker, journal_dirs=(), cfg=None, copy=None, log=print):
+    def __init__(self, honker, journal_dirs=(), cfg=None, copy=None, log=print, ways=None):
         self.honker, self.journal_dirs = honker, list(journal_dirs or ())
         self.cfg = dict(DEFAULTS)
         self.configure(cfg or {})
         self.copy = copy   # copy(text) -> bool: the desktop clipboard, for the paste entry
+        self.ways = ways or (lambda: (None, None))   # () -> (keyboard layout, clipboard tool): the automatic entry's
         self.log = log
         self.cancel = threading.Event()   # set to stop any run (shutdown): checked between keys and while waiting
         self._run_local = threading.local()   # each run's own state, per worker thread (_PerRun)
@@ -429,9 +498,10 @@ class Targeter:
 
     def plan(self, mode="plot", entry=None):
         """(steps with "codes" and "what" filled in, missing [(name, why)]): missing are the keys a step needs that
-        have no keyboard binding (or no evdev key), so nothing runs. mode: build_steps'; entry: "type" or "paste" over
-        the configured one."""
-        steps, missing, binds = build_steps(dict(self.cfg, entry=entry) if entry else self.cfg, mode), [], None
+        have no keyboard binding (or no evdev key), so nothing runs. mode: build_steps'; entry: "type" or "paste",
+        else what the configured one comes to here."""
+        entry = entry or entry_for(self.cfg["entry"], *self.ways())
+        steps, missing, binds = build_steps(dict(self.cfg, entry=entry), mode), [], None
         ev = self.honker.evdev if self.honker else None
         for st in steps:
             name = st.get("keys") or ("Paste" if st["do"] == "paste" else None)
@@ -498,20 +568,28 @@ class Targeter:
             if dry:
                 self.log(tag + line)
         self.run_cancel, self.run_front, self.run_music, self.run_fsd = cancel, front, music, fsd_target
-        self._say, entry = say, None
+        self._say, again = say, False
         try:
+            layout, tool = self.ways()   # read for each run: the layout can change while Outrider runs
+            entry = entry_for(self.cfg["entry"], layout, tool)
+            wrong_keys = layout_fits(layout) in ("no", "mixed")
             while True:
                 self._music0 = self._music_t = self._fsd0 = self._dest0 = None
                 self._closing = self._started = self._overrode = self._keyed = self._stale6 = False
                 self._run(result, say, name, id64, status, system, dry, origin, route_end, ly, one_jump, entry)
                 # a pasted name that found nothing (the author, 2026-10-23: the first paste of a run came out empty, the
-                # second worked): once more, typing it, when it can be typed (review C1)
-                if entry or result["ok"] or dry or not result.get("pasted") or result["why"] != "no system was targeted" \
-                        or untypeable(name) or self.cancelled():
+                # second worked): once more, typing it, when it can be typed (review C1);
+                # on another layout typing puts in other characters, so it is pasted again (issue #37)
+                if again or result["ok"] or dry or not result.get("pasted") or result["why"] != "no system was targeted" \
+                        or untypeable(name) and not wrong_keys or self.cancelled():
                     break
-                say("pasted nothing: typed it")
-                entry = "type"
+                again, entry = True, "paste" if wrong_keys else "type"
+                say("pasted nothing: pasted it again" if wrong_keys else "pasted nothing: typed it")
                 result.update(phase=None, label=None, why=None, code=None, pasted=False)
+            if entry == "type" and wrong_keys and not untypeable(name) and result["why"] == "no system was targeted":
+                result["why"] += (f" (the name was typed by US key positions and your keyboard layout is {layout}: " +
+                                  ("choose automatic or pasted in Settings → Auto-target)" if tool else
+                                   "install xclip, so that it can be pasted)"))
         except BaseException:
             for line in result["log"]:   # an unexpected error: the steps so far are the debugging detail
                 self.log(tag + line)
@@ -884,9 +962,7 @@ def checked_config(cfg, say=print):
                     raise ValueError("not a number of seconds")
                 v = min(RANGES[k][1], max(RANGES[k][0], float(v)))
             else:
-                v = v.strip().lower() if isinstance(v, str) else v
-                if v not in ("type", "paste"):
-                    raise ValueError('not "type" or "paste"')
+                v = entry_value(v)
         except (ValueError, TypeError) as e:
             say(f"[highway] autotarget_{k} is not usable ({e}): using the default")
             continue
@@ -923,7 +999,8 @@ def main(argv=None):
 
     class _NoDevice:   # describing needs no virtual keyboard: never opened here
         available, evdev = True, None
-    t = Targeter(_NoDevice(), dirs, checked_config(t_cfg))
+    from .highway import Clipboard
+    t = Targeter(_NoDevice(), dirs, checked_config(t_cfg), ways=lambda: (keyboard_layout(), Clipboard().tool))
     steps, missing = t.plan()
     for line in t.describe(steps):
         print(line)

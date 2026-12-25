@@ -7,6 +7,7 @@ import asyncio
 import json
 import math
 import os
+import sys
 import time
 import types
 import unittest
@@ -1439,7 +1440,7 @@ class HighwayH1(unittest.TestCase):
         args = argparse.Namespace(journals=None, legacy=None, host=None, port=None, radius=None, db=None)
         st = ed_outrider.settings_from({}, args, None, ([], []))
         bg = {"background_image": "", "background_extent": [-45000.0, 45000.0, -20000.0, 70000.0], "background_opacity": 0.6,
-              "conservative": False, "conservative_ly": 5.0, "autotarget_entry": "type", "autotarget_map_wait": 5.0,
+              "conservative": False, "conservative_ly": 5.0, "autotarget_entry": "auto", "autotarget_map_wait": 5.0,
               "autotarget_search_wait": 3.0, "autotarget_key_delay": 0.05, "autotarget_step_pause": 0.25, "autotarget_keys": {},
               "autotarget_target": list(outrider.target.DEFAULT_TARGET), "autotarget_route_target": True,
               "autotarget_plot": ["hold CamZoomOut 0.2", "hold UI_Select 1"],
@@ -2527,6 +2528,62 @@ class HighwayAutoTarget(unittest.TestCase):
         self.assertEqual(self.targeter._music0, ("j", 1, "GalaxyMap"))
         self.targeter._music0 = None
 
+    def test_a_german_keyboard_gets_the_name_pasted(self):
+        """Issue #37: typed by US key positions, "-" came out as "ß" on a German keyboard."""
+        self.fake_time()
+        keys = lambda: [n for n, _v in self.game.writes]
+        self.assertEqual(self.targeter.cfg["entry"], "auto")
+        self.targeter.ways = lambda: ("de", "xclip")
+        r = self.run_target()
+        self.assertTrue(r["ok"], r)
+        self.assertEqual((self.copied, "KEY_B" in keys()), (["Bridge B"], False))
+        # the first paste came out empty: pasted again, never typed
+        self.status.update(destination=None)
+        self.game.clipboard, first = None, []
+        def copy(t):
+            self.copied.append(t)
+            if first:
+                self.game.clipboard = t
+            first.append(t)
+            return True
+        self.targeter.copy = copy
+        r = self.run_target()
+        self.assertTrue(r["ok"], r)
+        self.assertIn("pasted nothing: pasted it again", r["log"])
+        self.assertEqual((self.copied, "KEY_B" in keys()), (["Bridge B"] * 3, False))
+        # the layout changed to a US one since: typed
+        self.status.update(destination=None)
+        self.targeter.ways = lambda: ("us", "xclip")
+        r = self.run_target()
+        self.assertTrue(r["ok"], r)
+        self.assertEqual((len(self.copied), "KEY_B" in keys()), (3, True))
+
+    def test_the_box_says_which_way_is_used(self):
+        from unittest import mock
+        self.state.targeter, self.state.clipboard = self.targeter, types.SimpleNamespace(tool="xclip")
+        self.state.highway_cfg["autotarget_entry"] = "auto"
+        for layout, want, step in (("de", "paste", "copy the name to the clipboard"), ("us", "type", "type the name")):
+            self.state._kb_layout = ...
+            with mock.patch.object(outrider.target, "keyboard_layout", return_value=layout) as read:
+                info = self.state.autotarget_info()
+                self.state.autotarget_info()
+                self.assertEqual(read.call_count, 2 if sys.platform == "win32" else 1)   # not for every payload
+                self.assertEqual(self.state.entry_ways(), (layout, "xclip"))              # a run reads it again
+            self.assertEqual(info["entry_now"], want)
+            self.assertTrue(any(step in s for s in info["steps"]), info["steps"])
+
+    def test_typed_on_another_layout_says_why_it_failed(self):
+        self.fake_time()
+        self.targeter.configure({"entry": "always_type"})
+        self.game.systems.clear()                                          # what came out is no system's name
+        for tool, fix in (("xclip", "choose automatic or pasted"), (None, "install xclip")):
+            self.status.update(destination=None)
+            self.targeter.ways = lambda: ("de", tool)
+            r = self.run_target()
+            self.assertFalse(r["ok"])
+            self.assertIn("your keyboard layout is de: " + fix, r["why"])
+        self.assertEqual(self.copied, [])
+
     def test_paste_entry(self):
         self.fake_time()
         self.targeter.configure({"entry": "paste"})
@@ -2651,7 +2708,7 @@ class HighwayAutoTarget(unittest.TestCase):
         self.assertEqual(info["status"], "not started")
         self.assertEqual(info["sequence"], {"search": list(self.T.DEFAULT_SEARCH), "submit": list(self.T.DEFAULT_SUBMIT),
                                             "plot": ["hold CamZoomOut 0.2", "press UI_Right", "press UI_Select"],
-                                            "target": list(self.T.DEFAULT_TARGET), "route_target": True, "dry_run": False, "keys": {}, "map_wait": 5.0, "search_wait": 3.0, "key_delay": 0.05, "step_pause": 0.25, "entry": "type"})
+                                            "target": list(self.T.DEFAULT_TARGET), "route_target": True, "dry_run": False, "keys": {}, "map_wait": 5.0, "search_wait": 3.0, "key_delay": 0.05, "step_pause": 0.25, "entry": "auto"})
         self.assertEqual((info["defaults"]["search"], info["defaults"]["submit"], info["defaults"]["plot"]),
                          (list(self.T.DEFAULT_SEARCH), list(self.T.DEFAULT_SUBMIT), list(self.T.DEFAULT_PLOT)))
         info["defaults"]["plot"].append("press Enter")   # a copy: the module's defaults stay as they are
@@ -3909,7 +3966,7 @@ class HighwayAutoTarget(unittest.TestCase):
                                                         "autotarget_plot": ["jump now"], "autotarget_map_wait": 500,
                                                         "autotarget_dry_run": "no"}}, args, None, ([], []))["highway"]
         self.assertEqual((st["autotarget_entry"], st["autotarget_keys"], st["autotarget_plot"], st["autotarget_map_wait"],
-                          st["autotarget_dry_run"]), ("type", {}, ["hold CamZoomOut 0.2", "hold UI_Select 1"], 30.0, False))
+                          st["autotarget_dry_run"]), ("auto", {}, ["hold CamZoomOut 0.2", "hold UI_Select 1"], 30.0, False))
         for k in ("autotarget_entry", "autotarget_keys", "autotarget_plot", "autotarget_dry_run"):
             self.assertIn(f"[highway] {k}", err.getvalue())
         # the State hands them to the Targeter without the prefix

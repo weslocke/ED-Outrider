@@ -401,10 +401,15 @@ co-pilot button's tap.
   preset says (`{"UI_Select": "KEY_SPACE"}`).
 - **Always done:** opening the map, entering the name, closing the map and checking the target.
 - **Yours to change,** each with **↺ default** to put Outrider's own back: **into the search field**, **submit the
-  search** and **plot the route**, with the timings and whether the name is typed or pasted.
-- **Typed or pasted:** a line under the choice says whether each can work on this PC. Typing presses US key
-  positions, so another keyboard layout (US Dvorak too) should paste; on GNOME only `xclip` leaves the game focused.
-  - A pasted name that finds nothing is typed once more: the clipboard can come out empty.
+  search** and **plot the route**, with the timings and how the name is entered.
+- **Typed or pasted:** typing presses US key positions, which on a German keyboard makes a "-" a "ß". So
+  **automatic**, the default, types on a US or UK layout and pastes on any other (US Dvorak too). **Pasted** and
+  **always typed** do that whatever the layout.
+  - The line under the choice says which one is used now, the layout Outrider sees, and whether each can work on this
+    PC. An unknown layout is typed on: choose **pasted** if yours is not a US one.
+  - On GNOME only `xclip` leaves the game focused.
+  - A pasted name that finds nothing is entered once more, as the clipboard can come out empty: typed, or pasted again
+    where typing would put in other characters.
   - Pasting the name (also how it enters a name a US keyboard layout can't type) needs the clipboard: `xclip` (used
     first, where there is an X display) or `wl-copy` on Linux.
 - **The timings:**

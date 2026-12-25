@@ -2,6 +2,15 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · Auto-target pastes the name on a keyboard that is not a US one (issue #37)
+- **`autotarget_entry` is "auto" by default:** typed on a US or UK layout (or an unknown one), pasted on any other. A
+  German keyboard typed "Synuefae ADßV c5ß0" for "Synuefae AD-V c5-0" (Nugman).
+- **"type"**, the old default that written config files hold, is read as "auto"; **"always_type"** always types.
+- **The box** says which one is used now. A pasted name that finds nothing is pasted again, not typed, on such a layout,
+  and a typed one that fails there says why.
+- **The layout** is read again for each run, from the desktop's own setting under Wayland (XWayland can say "us"
+  whatever it is), and on Windows by the keyboard rather than the language.
+
 ## 2026-12-25 · Review round 16, batch 4: nine pictures retaken
 - **Overview** (both sizes), **Nearby** and **Boxel** with the key for the icons; **Cargo** and **Materials** with the
   carrier's Category column; **Plot Route** (Highway, trade) with Cancel plot; **CMDR** with what the data aboard is worth.

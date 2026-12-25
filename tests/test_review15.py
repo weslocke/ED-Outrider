@@ -559,7 +559,7 @@ class Desktop(unittest.TestCase):
         import support
         T, K = outrider.target, support.REAL_KEYBOARD_LAYOUT
         words = lambda x: T.entry_check(x, None)["typing"]
-        ran = lambda text: K(platform="linux", run=lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout=text))
+        ran = lambda text: K(platform="linux", env={}, run=lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout=text))
         self.assertEqual(ran("layout:     us\nvariant:    dvorak\n"), "us(dvorak)")
         self.assertEqual(ran("layout:     us,de\nvariant:    ,nodeadkeys\n"), "us,de(nodeadkeys)")
         self.assertEqual(ran("layout:     us\n"), "us")
@@ -571,8 +571,8 @@ class Desktop(unittest.TestCase):
         def windows(hkl):
             u = types.SimpleNamespace(GetForegroundWindow=lambda: 0, GetKeyboardLayout=lambda t: hkl)
             return K(platform="win32", window=None, user32=u)
-        self.assertEqual([windows(h) for h in (0x04090409, 0xF0020409, 0xF0010409, 0x04070409, 0x04070407)],
-                         ["us", "us(dvorak)", "us(international)", "us(another variant)", "0407"])
+        self.assertEqual([windows(h) for h in (0x04090409, 0xF0020409, 0xF0010409, 0x04070409, 0x04070407, 0x04090407, 0x04070809, 0xF0020809)],
+                         ["us", "us(dvorak)", "us(international)", "us(another variant)", "0407", "us", "0407", "0809(another variant)"])
 
     def test_show_reads_values_as_the_server(self):
         """#173: what the server takes in another form, or clamps, --show takes so too."""

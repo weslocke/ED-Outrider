@@ -11791,7 +11791,7 @@ function drawAtSet() {
   miss.hidden = !m.length;
   miss.textContent = m.length ? "Missing keyboard bindings (nothing will be pressed): " + m.map(x => `${x.key}: ${x.why}`).join("; ") : "";
   // S7-S1: whether typing (US key positions) and paste (the clipboard tool) can work on this PC, before a run finds out
-  const ec = a.entry_check, ecEl = hEl("atEntryCheck"), ecText = ec ? `${ec.typing} · ${ec.paste}` : "";
+  const ec = a.entry_check, ecEl = hEl("atEntryCheck"), ecText = ec ? `Now ${a.entry_now === "paste" ? "pasted" : "typed"} · ${ec.typing} · ${ec.paste}` : "";
   ecEl.hidden = !ec;
   if (ecEl.textContent !== ecText) ecEl.textContent = ecText;
   hEl("atTest").disabled = !a.available || !!a.running || !!(a.test && ["counting", "running"].includes(a.test.state));
