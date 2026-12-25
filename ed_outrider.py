@@ -2057,7 +2057,8 @@ def line_wanted(line, name=...):
 # 80: a promotion keeps the two readings the rank before was measured over (rank_track's prev), for the CMDR tab's credits
 #     to the next Explorer rank until this rank has its own
 # 81: each core of a mining trip is kept (mining_stints' cores: its mineral, found, cracked, tons), for the hotspot record
-PARSER_VERSION = 81
+# 82: a core's tons stop where the lasers' begin, and a crack given to the wrong core is put right by its tons
+PARSER_VERSION = 82
 # 54: ore you mined keeps counting as mined through your carrier (meta mined_carrier: moved there and back, then sold;
 #     the author, 2026-10-14: about half of his mining income went through it)
 # 53: a Vista Genomics sale keeps what each species paid and its name (bio_sales.bio_data: the Earnings' species, exact);
@@ -2083,6 +2084,7 @@ PARSER_VERSION = 81
 # Why each version reads the journals again, in the player's words: said at the start that re-reads (reread_message).
 # Every bump adds its line here too (a test checks PARSER_VERSION has one).
 PARSER_CHANGES = {
+    82: "a core's tons are told from laser-mined ones of the same mineral, and go to the core you really cracked",
     81: "core mining is tracked: each core you found, cracked and what it gave, so a core hotspot is rated by its cores in CMDR → Sessions",
     80: "right after a promotion past Elite, CMDR's credits to the next Explorer rank go by your own rate in the rank before",
     79: "each hotspot you mined is rated by its own mineral: how many rocks had it and how much, trip by trip, in CMDR → Sessions",
@@ -6287,8 +6289,12 @@ class Journals:
             ship = self.ship if ts >= (self.ship or {}).get("ts", "") else {}   # a legacy line older than it: not known (L3)
             ship = ship or {}
             mark = relog and db.execute("SELECT hotspot, spot FROM mining_marks WHERE system=? AND start_ts=?", (system, relog_of)).fetchone()
-            if mark:   # and the one you said it was (not over a later word on this trip: a re-read)
-                db.execute("INSERT OR IGNORE INTO mining_marks VALUES (?, ?, ?, ?)", (system, ts, *mark))
+            # and the one you said it was: once, when the login is first read. A re-read would go by today's marks, and bring
+            # back one you took off (review 2026-12-25 #2)
+            if relog and ts > (meta_get(db, "mining_carried") or ""):
+                meta_set(db, "mining_carried", ts)
+                if mark:
+                    db.execute("INSERT OR IGNORE INTO mining_marks VALUES (?, ?, ?, ?)", (system, ts, *mark))
             if drop:   # back in the same ring after a long break: still the hotspot you dropped on
                 db.execute("INSERT OR REPLACE INTO mining_hotspot_drops VALUES (?, ?, ?, ?)", (system, ev.get("BodyID"), ts, drop[0]))
             db.execute("INSERT OR REPLACE INTO mining_stints (start_ts, system, system_name, ring, body_id, ship_id, ship, ship_type, last_ts, "
@@ -13054,6 +13060,7 @@ class State:
             return bad("action must be trip or note")
         self.db.commit()
         self.journals.mining_version += 1
+        self.bump()   # Now's line, the other windows and the overlay say it too
         return self.mining_hotspots(), 200
 
     def commander_sessions(self, now=None):

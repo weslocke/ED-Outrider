@@ -758,7 +758,8 @@ it counts as a stint.
     16 t (a core), **Per rock** 1.7 t (over every rock). No hit rate once you cracked a core there.
   - The hour counts the trips you cracked a core in, and at a hotspot of such a mineral the trips that brought nothing
     too. A trip that only lasered is left out. Under 5 cores the figures are dimmed.
-  - The game never says which core a ton came from: it is counted to the last one you cracked.
+  - The game never says which core a ton came from: it is counted to the last one you cracked. Where lasers give
+    the mineral too (platinum, LTD, painite, bromellite), a core stops counting at 20 t or 10 minutes after the crack.
 - **Also per hotspot:** stints, the **hit rate**, your best ship's tons an hour there, **≈ cr/h**, tons refined for each
   prospector limpet, tons refined and the last visit.
   - The **hit rate** is the rocks not mined before that met the call-out's minerals and thresholds in Settings →

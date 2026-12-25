@@ -2,6 +2,16 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · Review round 16, batch 1: a core's tons, and your word on a hotspot
+- **Laser tons counted as the core's** (#8) for as long as you mined on, where lasers give its mineral too: such a core now
+  stops 10 minutes after the crack, or at 20 t.
+- **Tons to the wrong core, or none** (#4, #5, #6): a stray laser ton, two cores close together, or one never prospected
+  beside one you skipped. The right core's own tons now put it right. The author's 49 cores (762 t) read as before.
+- **A re-read brought back a hotspot mark you had taken off** (#2): a relog carries it over once (meta `mining_carried`).
+- **A 1 | 2 mark or a note** reaches the other windows, the tablet and the overlay at once (#3).
+- PARSER_VERSION 82: needs a restart; the journals are read again.
+- **Tests:** test_mining, test_state.
+
 ## 2026-12-25 · The carrier's cargo: a Category column, sorted by its headings
 - **Materials → Cargo** (the author, from the game's own carrier screen): Commodity, Category and Stock headings sort the
   carrier's list like the other tables; the choice is kept. Needs a restart.

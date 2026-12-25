@@ -423,6 +423,94 @@ class Stints(unittest.TestCase):
         self.refine(210, "lowtemperaturediamond")
         self.assertEqual(self.cores(), [["opal", 1, 2], ["alexandrite", 1, 1], ["lowtemperaturediamond", 1, 1]])
 
+    def tons(self, s, mineral, n, every=10):
+        for i in range(n):
+            self.refine(s + i * every, mineral)
+
+    def test_laser_tons_after_a_core_of_the_same_mineral(self):
+        """Review 2026-12-25 #8: each laser ton kept the core going, 45 t and rising."""
+        self.drop(0)
+        self.prospect(1, lode="LowTemperatureDiamond", water=9.0)
+        self.crack(10)
+        self.tons(20, "lowtemperaturediamond", 15)
+        self.tons(700, "lowtemperaturediamond", 30, 120)
+        self.assertEqual(self.cores(), [["lowtemperaturediamond", 1, 15]])
+        self.prospect(5000, lode="LowTemperatureDiamond", water=8.0)
+        self.crack(5010)
+        self.tons(5020, "lowtemperaturediamond", 40, 5)          # lasering at once
+        self.assertEqual(self.cores()[1], ["lowtemperaturediamond", 1, 20])
+
+    def test_a_core_only_minerals_core_has_no_limit(self):
+        self.drop(0)
+        self.prospect(1, lode="Opal", water=9.0)
+        self.crack(10)
+        self.tons(200, "opal", 18, 60)                           # collected slowly
+        self.assertEqual(self.cores(), [["opal", 1, 18]])
+
+    def test_a_stray_laser_ton_does_not_keep_the_crack(self):
+        """#4, #9: a bromellite core skipped, an opal one cracked, one last bromellite ton off the lasers."""
+        self.drop(0)
+        self.prospect(1, lode="Bromellite", water=9.0)
+        self.prospect(50, lode="Opal", water=8.0)
+        self.crack(60)
+        self.tons(65, "bromellite", 1)
+        self.tons(80, "opal", 15)
+        self.assertEqual(self.cores(), [["bromellite", 0, 0], ["opal", 1, 15]])
+
+    def test_a_second_core_of_the_mineral_soon_after_the_first(self):
+        """#5: the first alexandrite core took the second's tons, and the monazite one's went to nobody."""
+        self.drop(0)
+        self.prospect(1, lode="Alexandrite", water=9.0)
+        self.crack(10)
+        self.tons(20, "alexandrite", 15)
+        self.prospect(180, lode="Alexandrite", water=8.0)
+        self.prospect(200, lode="Monazite", water=7.0)
+        self.crack(240)
+        self.tons(260, "alexandrite", 14)
+        self.crack(700)
+        self.tons(710, "monazite", 13)
+        self.assertEqual(self.cores(), [["alexandrite", 1, 15], ["alexandrite", 1, 14], ["monazite", 1, 13]])
+
+    def test_a_core_never_prospected_beside_a_skipped_one(self):
+        """#6: its tons were nobody's, and the skipped core read as cracked."""
+        self.drop(0)
+        self.prospect(1, lode="Bromellite", water=9.0)
+        self.crack(60)
+        self.tons(80, "monazite", 12)
+        self.assertEqual(self.cores(), [["bromellite", 0, 0], ["monazite", 1, 12]])
+        self.crack(400)                                          # the bromellite one after all, and a stray platinum ton
+        self.tons(410, "bromellite", 13)
+        self.crack(1200)
+        self.tons(1210, "platinum", 1)
+        self.tons(1230, "opal", 12)
+        self.assertEqual(self.cores(), [["bromellite", 1, 13], ["monazite", 1, 12], ["opal", 1, 12]])
+
+    def test_a_reread_carries_no_mark_again(self):
+        """#2: a re-read marked the trip after a relog by today's marks: one you took off came back."""
+        def play():
+            self.drop(0, dest=self.HOT)
+            self.refine(10, "platinum")
+            self.relog(1500)
+            self.refine(1600, "platinum")
+        marks = lambda: [r[0] for r in self.db.execute("SELECT start_ts FROM mining_marks")]   # noqa: E731
+        play()
+        first, second = [r[0] for r in self.db.execute("SELECT start_ts FROM mining_stints ORDER BY start_ts")]
+        self.assertEqual(self.state.mining_post({"action": "trip", "system": "9", "start": first, "hotspot": "platinum", "spot": 2})[1], 200)
+        self.db.executescript(ed_outrider.RESET_JOURNAL_DATA)
+        play()
+        self.assertEqual(marks(), [first])
+        self.assertEqual(len(self.db.execute("SELECT * FROM mining_stints").fetchall()), 2)
+
+    def test_a_mark_wakes_the_pages(self):
+        """#3: the tablet and the overlay kept the old one until something else changed."""
+        self.drop(0, dest=self.HOT)
+        start = self.db.execute("SELECT start_ts FROM mining_stints").fetchone()[0]
+        v = self.state.version
+        self.state.mining_post({"action": "trip", "system": "9", "start": "never", "hotspot": "platinum"})
+        self.assertEqual(self.state.version, v)
+        self.state.mining_post({"action": "trip", "system": "9", "start": start, "hotspot": "platinum", "spot": 1})
+        self.assertGreater(self.state.version, v)
+
     def test_a_logins_own_cores(self):
         """Sessions: a trip that went on through a relog gives each login the cores cracked in it."""
         self.login(-5)

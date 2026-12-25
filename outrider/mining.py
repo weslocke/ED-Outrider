@@ -13,6 +13,11 @@ SPOTS_MAX = 20   # a ring's same-mineral hotspots are numbered 1 to this at most
 CORE_ONLY = frozenset(("alexandrite", "benitoite", "grandidierite", "monazite", "musgravite", "opal", "rhodplumsite", "serendibite"))
 CORE_ANY = CORE_ONLY | {"bromellite", "lowtemperaturediamond", "painite", "platinum"}
 CORE_GAP_S = 300   # a ton this long after the core's last one (or its cracking) is not the core's
+# A core of a mineral lasers give too: no ton this long after its cracking, or past this many, is the core's (JOURNAL_REFERENCE:
+# 12 to 19 t, all within 7 minutes). A core of a CORE_ONLY mineral needs neither: nothing else gives a ton of it.
+CORE_FOR_S = 600
+CORE_TONS = 20
+CORE_STRAY = 2     # as many laser tons can take a crack to the wrong core before the right one's tons take it back
 
 # A trip's cores (mining_stints.cores), oldest first: [mineral (a commodity id, None for one cracked unprospected, until its
 # first ton), found ts or None, cracked ts or None, tons, ts of its last ton]. The journal ties nothing together:
@@ -37,25 +42,56 @@ def core_cracked(cores, ts):
     return out
 
 
+def _secs(a, b):
+    return (datetime.fromisoformat(b.replace("Z", "+00:00")) - datetime.fromisoformat(a.replace("Z", "+00:00"))).total_seconds()
+
+
+def _giving(core, ts):
+    """Can a ton of its mineral at `ts` still be this cracked core's? One lasers give too would go on for ever."""
+    if _secs(core[4] or core[2], ts) > CORE_GAP_S:
+        return False
+    return core[0] is None or core[0] in CORE_ONLY or (core[3] < CORE_TONS and _secs(core[2], ts) <= CORE_FOR_S)
+
+
 def core_ton(cores, mineral, ts):
-    """A ton refined: the newest cracked core's of that mineral still giving (CORE_GAP_S). A first ton of another mineral
-    puts the crack right: an earlier core left uncracked was the one. Any other ton is a laser's."""
+    """A ton refined: the newest cracked core's of that mineral, while it can still be giving (_giving). Any other ton is a
+    laser's, but for a crack given to the wrong core, which is put right (_right_core)."""
+    if mineral not in CORE_ANY:
+        return cores
     out = [list(c) for c in cores]
-    secs = lambda a, b: (datetime.fromisoformat(b.replace("Z", "+00:00")) - datetime.fromisoformat(a.replace("Z", "+00:00"))).total_seconds()   # noqa: E731
-    live = sorted((c for c in out if c[2] and secs(c[4] or c[2], ts) <= CORE_GAP_S), key=lambda c: c[2], reverse=True)
-    c = next((c for c in live if c[0] == mineral), None)
-    if c is None and live and mineral in CORE_ANY and not live[0][3]:
-        if live[0][0] is None:
-            c = live[0]
-            c[0] = mineral
-        else:
-            c = next((x for x in reversed(out) if x[0] == mineral and not x[2]), None)
-            if c:
-                c[2], live[0][2] = live[0][2], None
-    if c is None:
+    cracked = sorted((c for c in out if c[2]), key=lambda c: c[2], reverse=True)
+    if not cracked:
+        return cores
+    c = _right_core(out, cracked[0], mineral, ts) or next((c for c in cracked if c[0] == mineral), None)
+    if c is None or not _giving(c, ts):
         return cores
     c[3], c[4] = c[3] + 1, ts
     return out
+
+
+def _right_core(out, last, mineral, ts):
+    """The core really cracked when `last` was, by a ton of another mineral; `out` is changed to say so. None: `last` stays.
+    It moves while `last` has given nothing, or only a stray ton or two of a mineral lasers give too (a skipped bromellite
+    core and a last bromellite ton off the lasers), so a wrong move is put right by the core's own tons."""
+    if last[0] == mineral or not _giving(last, ts):
+        return None
+    stray = last[3] and last[0] not in CORE_ONLY and last[3] <= CORE_STRAY
+    if last[3] and not stray:
+        return None
+    if last[0] is None:                        # cracked unprospected: its first ton names it
+        last[0] = mineral
+        return last
+    c = next((x for x in reversed(out) if x[0] == mineral and not x[2] and x[1] and x[1] <= last[2]), None)
+    if c is None or (stray and mineral not in CORE_ONLY and c[1] < (last[1] or "")):
+        # no such core found: one never prospected, when only a core gives the mineral and no other cracked one still can
+        if c is not None or mineral not in CORE_ONLY or any(x[0] == mineral and x[2] and _giving(x, ts) for x in out):
+            return None
+        c = [mineral, None, None, 0, None]
+        out.append(c)
+    c[2], last[2], last[3], last[4] = last[2], None, 0, None
+    if not last[1]:                            # it was only ever named by the stray ton
+        out[:] = [x for x in out if x is not last]
+    return c
 
 
 def cores_shown(cores):

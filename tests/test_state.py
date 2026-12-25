@@ -3727,6 +3727,7 @@ class JournalsRegistry(unittest.TestCase):
     KEPT_THROUGH_REREAD = {
         "recap_mark": "the latest recap said, live only: a re-read says none",
         "commodity_categories": "learned from Market.json, which the game overwrites at the next market: no journal has them",
+        "mining_carried": "the latest relog whose hotspot mark was carried over: a re-read carries none again",
         "docking": "live-only: the pad a station gave you just now (#3), written for live lines only; a re-read writes "
                    "nothing to it",
         "docking_said": "live-only: grants counted this session for #12's green-lights cadence, live lines only",
