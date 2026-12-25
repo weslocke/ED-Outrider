@@ -66,7 +66,8 @@ power, and a board of lights that stays dark while all is well.
     Sight, Mining, Here);
   - at the bottom of the page, the streak, the session and as many of the spoken captions as fit.
 - **Text | 🪐 Map** beside the title flips to the system map: the system in 3D with the suggested order on it and its
-  stops listed beside it, and the headline card above it on one line. The tablet remembers which. On a body the
+  stops listed beside it, and the headline card above it on one line (with the Mining line under it while
+  you mine in a ring). The tablet remembers which. On a body the
   surface map comes first and the switch reads **Surface | 🪐 System**.
 - **On a planet** the tablet switches to Now when the surface map appears (the Now button says MAP), and back to your
   page when it goes. Now then gives the map the room: the body is the title, Next is the job on the body, and only

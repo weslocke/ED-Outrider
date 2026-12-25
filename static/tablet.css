@@ -189,6 +189,9 @@ body.tablet #nowView:not([hidden]):not(.mapon) { display: flex; flex-direction: 
 body.tablet #nowView:not(.mapon) #nowBody { flex: 1 0 auto; display: flex; flex-direction: column; }
 body.tablet #nowView:not(.mapon) .now-foot { margin-top: auto; }
 body.tablet #nowView .now-cap { padding: 5px 0; }
+/* the mining line's 1 | 2 and ✎: a finger's size */
+body.tablet .now-mine button.mini { font-size: calc(16px * var(--text-scale)); min-width: 40px; min-height: 36px; padding: 0 12px; }
+body.tablet .now-mine input.minenote { min-height: 36px; }
 /* Now with the surface map: compact text, so the map and its legend have the room (the newest caption is in the footer) */
 body.tablet #nowView.mapon { --nt: 34px; --nw: 22px; --nv: 17px; --nd: 15px; --nk: 11px; --ns: 13px; --nc: 19px; --npad: 14px; }
 body.tablet #nowView.mapon #nowMap { margin-top: 8px; padding-top: 10px; }

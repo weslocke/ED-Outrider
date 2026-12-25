@@ -12893,11 +12893,12 @@ class State:
                 "tph": round(tph, 1) if tph else None, "count": count, "capacity": cap, "free": free,
                 "held": [[k, j.mineral_name(k), v] for k, v in held], "limpets": limpets, "full_min": full_min,
                 "limpets_synth": synth, "text": " · ".join(bits),
-                # a ring with several hotspots of this mineral: how many, the one you said it is, your notes on them
-                "spots": spots, "spot": spot,
+                # a ring with several hotspots of this mineral: how many, the one you said it is; your notes on them ("0":
+                # the only one, or no number said), written on Now too (ring_full: the note's own key)
+                "spots": spots, "spot": spot, "ring_full": row["ring"],
                 "spot_notes": {str(r["spot"]): r["note"] for r in self.db.execute(
                     "SELECT spot, note FROM mining_notes WHERE system=? AND ring=? AND hotspot=?", (row["system"], row["ring"], hotspot))}
-                if spots > 1 else {}}
+                if hotspot else {}}
 
     def ring_spots(self, system, ring):
         """{commodity id: how many hotspots of it} of a ring (its full name) your DSS mapped; {} for one it did not."""

@@ -434,6 +434,54 @@ later.push(["Add pin empties its boxes once saved, keeps them on an error (round
   ev(`apiJson = __api; loadPins = __lp; __sec.remove()`);
   assert.deepStrictEqual([JSON.parse(saved), JSON.parse(refused)], [["", ""], ["-12.34, 45.67", "camp"]]);
 }]);
+later.push(["Now's mining line: the hotspot's note, written there; a redraw leaves the field alone; several alike want a number first", async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms)), q = s => w.document.querySelector("#nowBody " + s);
+  const ml = o => JSON.stringify({start: "S", system: "9", ring_full: "Sys 4 B Ring", hotspot: "platinum", hotspot_name: "Platinum", spots: 2, spot: 1,
+                                  spot_notes: {1: "far side"}, text: "⛏ 4 B Ring", ...o});
+  ev(`window.__k = {data, view, fetch: window.fetch, hd: hereData}; window.__sent = []; hereData = null; view = "now";
+      window.fetch = (u, o) => { if (String(u) === "api/mining/hotspots" && o) __sent.push(JSON.parse(o.body)); return Promise.resolve({ok: true, json: async () => ({hotspots: []})}); };
+      data = Object.assign({}, data || {}, {position: {id64: "9", name: "Sys"}, systems: [], mining_live: ${ml({spot: null})}}); renderNow()`);
+  try {
+    q("[data-mineedit]").click();
+    assert.strictEqual(q("[data-minenote]"), null);   // which of the two is not said yet
+    ev(`data.mining_live = ${ml({})}; renderNow()`);
+    assert.match(q('[data-slot="mining"]').textContent, /“far side” ✎/);
+    q("[data-mineedit]").click();
+    const f = q("[data-minenote]");
+    assert.ok(f && f === w.document.activeElement && f.value === "far side");
+    f.value = "far  side, by the moon";
+    ev(`data.mining_live.text = "⛏ 4 B Ring · 300 t/h"; renderNow()`);
+    assert.strictEqual(q("[data-minenote]"), f);   // still the same field, with your words
+    f.dispatchEvent(new w.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+    await wait(400);
+    eq(`__sent`, [{action: "note", system: "9", ring: "Sys 4 B Ring", hotspot: "platinum", spot: 1, note: "far side, by the moon"}]);
+    assert.match(q('[data-slot="mining"]').textContent, /300 t\/h.*“far side, by the moon” ✎/);
+    q("[data-mineedit]").click(); q("[data-minenote]").value = "no";   // Escape: as it was, nothing sent
+    q("[data-minenote]").dispatchEvent(new w.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+    await wait(400);
+    assert.strictEqual(ev(`__sent.length`), 1);
+    assert.match(q('[data-slot="mining"]').textContent, /by the moon” ✎/);
+    // ✕: as it was, whatever order the tap's events come in; Back on a tablet only closes the keyboard: saved then
+    q("[data-mineedit]").click(); q("[data-minenote]").value = "no";
+    q("[data-minecancel]").dispatchEvent(new w.Event("pointerdown", {bubbles: true})); q("[data-minenote]").blur(); q("[data-minecancel]").click();
+    await wait(400);
+    assert.deepStrictEqual([ev(`__sent.length`), q("[data-minenote]")], [1, null]);
+    const high = w.innerHeight, size = h => { Object.defineProperty(w, "innerHeight", {value: h, configurable: true, writable: true}); w.dispatchEvent(new w.Event("resize")); };
+    q("[data-mineedit]").click(); size(high - 370); q("[data-minenote]").value = "kept"; size(high);
+    await wait(400);
+    assert.deepStrictEqual([ev(`__sent[1].note`), ev(`__sent.length`), q("[data-minenote]")], ["kept", 2, null]);
+    // not saved: the field stays with your words, ✓ sends them again
+    ev(`window.__f2 = window.fetch; window.fetch = () => Promise.reject(new Error("offline"))`);
+    q("[data-mineedit]").click(); q("[data-minenote]").value = "again"; q("[data-minenote]").blur();
+    await wait(400);
+    assert.strictEqual(q("[data-minenote]").value, "again");
+    ev(`window.fetch = __f2`); q("[data-minesave]").click();
+    await wait(400);
+    assert.deepStrictEqual([ev(`__sent[2].note`), q("[data-minenote]")], ["again", null]);
+    ev(`data.mining_live = ${ml({spots: 1, spot: null, spot_notes: {}})}; renderNow()`);   // one of its kind: no number needed
+    assert.match(q('[data-slot="mining"]').textContent, /✎ note/);
+  } finally { ev(`mineNote = null; data = __k.data; view = __k.view; hereData = __k.hd; window.fetch = __k.fetch`); }
+}]);
 later.push(["Log: rows not yet final are asked again; with 'not sent', rows that went drop off (batch 5)", async () => {
   ev(`window.__aj = apiJson; window.__rl = renderLog; renderLog = () => {}; view = "log"; lUnsent.checked = true;
       apiJson = async () => ({marks: {"J.log|100": [{state: "sent", service: "edsm", why: ""}], "J.log|200": [{state: "held", service: "edsm", why: "no key"}]}});

@@ -615,7 +615,8 @@ h3.subhead { font-size: calc(13px * var(--text-scale)); font-weight: 600; color:
 .rcsw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--info); margin-right: 5px; } .rcsw.b0 { background: var(--muted); opacity: .6; width: 6px; height: 6px; }
 .rcln { display: inline-block; width: 16px; height: 2px; background: var(--text); margin-right: 5px; vertical-align: 3px; }
 .hotrec { color: var(--info); font-size: calc(11px * var(--text-scale)); white-space: nowrap; } .mrec { color: var(--info); }
-.spotpick .mini { padding: 0 7px; }
+.spotpick .mini { padding: 0 7px; } .spotpick button.mini.on { background: var(--accent); color: var(--bg); }
+input.minenote { width: min(340px, 45vw); font: inherit; font-size: .85em; }
 .emtrio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0 24px; }
 .emnotes { margin: 16px 0 0; padding-left: 18px; font-size: calc(13px * var(--text-scale)); } .emnotes li { margin: 2px 0; }
 

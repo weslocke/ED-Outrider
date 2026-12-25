@@ -6667,6 +6667,12 @@ const releasePayloads = async () => {
       // narrow: the map in place of the text, the headline alone above it
       wide(1000); render();
       o.flip = [nv.classList.contains("sysflip"), sw(), nowSlot("fuel"), !!nowSlot("next")];
+      // while you mine, the mining line too (the author, 2026-12-25: gone on a tablet left on its map)
+      const mlWas = data.mining_live;
+      data.mining_live = null; renderNow(); o.flipMine = [nowSlot("mining")];
+      data.mining_live = {start: "S", system: "9", hotspot: "platinum", hotspot_name: "Platinum", spots: 2, spot: 1, text: "⛏ 6 A Ring · limpets 40"}; renderNow();
+      o.flipMine.push(nv.classList.contains("sysflip"), document.querySelector('#nowBody [data-slot="mining"] .now-v').textContent, nowSlot("fuel"));
+      data.mining_live = mlWas; renderNow();
       document.querySelector('[data-sysmap="text"]').click();
       o.text = [box.hidden, localStorage.getItem("nowSysMap"), !!nowSlot("fuel")];
       document.querySelector('[data-sysmap="map"]').click(); hold(); render();
@@ -6753,6 +6759,7 @@ const releasePayloads = async () => {
       rowFirst: 0, k: /^System map · from /,
       model: [["1:1 e"], 1, "Smojooe VW-E c11-11", []],
       flip: [true, ["Text", "🪐 Map*"], null, true],
+      flipMine: [null, true, "⛏ 6 A Ring · limpets 40 · Platinum: 1 2", null],
       text: [true, "false", true],
       empty: [false, "scan the system to see its bodies (the FSS gives each its orbit)"],
       cam: [0.64, true, false, "route"]};

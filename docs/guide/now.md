@@ -103,8 +103,10 @@ it holds most, limpets, minutes to full and this stint's hits.
 - **Limpets:** under 10, how many more your materials could make: "limpets 4 (+12 by synthesis)".
 - **Hits:** with minerals ticked for the call-out, this stint's hits ("hits 3/8").
 - **Which hotspot:** at a ring with several of the mineral you dropped on, "Platinum: 1 2": click the one you are at, since
-  the game names them alike. Hover a number for your note on it
-  ([CMDR's Hotspots](views.md#sessions-and-hotspots)).
+  the game names them alike.
+- **Your note on it:** ✎ opens a field on the line. ✓, Enter or a tap elsewhere saves it, as does closing a
+  tablet's keyboard; ✕ or Escape leaves it as it was. It is the same note as in
+  [CMDR's Hotspots](views.md#sessions-and-hotspots). At a ring with several alike, click the number first.
 - **Warnings:** [Voice and alerts](voice-and-alerts.md#-alerts) has them.
 
 ### Here
@@ -210,7 +212,7 @@ One line per stop: the body, why it is there and what it pays ("map 1.9M", "bio 
 - **Hover or tap any other body** for its card: its class and how far it is from where you are.
 - **On the PC** the 🪐 map button opens it beside Now's text, and it stays on in that browser until you turn it off.
   In a window too narrow for both (under 1200 px) it is **Text | 🪐 Map** instead: the map in place of the text, with
-  the headline card above it on one line.
+  the headline card above it on one line, and the Mining line while you mine in a ring.
 - **On a body** the surface map comes first. Now's switch then reads **Surface | 🪐 System**, and System shows the
   system map for that body until you take off or move to another body.
 - **Before the FSS** there is nothing to draw ("scan the system to see its bodies"): every body's orbit comes from

@@ -1885,11 +1885,15 @@ function renderNow() {
   out.push(nowHeadline(ob, c));
   if (lastAlert && Date.now() - lastAlert.at < 15000)   // a passing alert: its own small card under the headline
     out.push(`<div class="now-card alert now-passing" data-slot="alert">${esc(lastAlert.title)}${lastAlert.body ? ` <span class="unk">${esc(lastAlert.body)}</span>` : ""}</div>`);
-  // the map in place of the text (the tablet, a narrow window): the headline alone above it (Q4), on one line
+  // the map in place of the text (the tablet, a narrow window): the headline alone above it (Q4), on one line, and the
+  // mining line while you mine (the author, 2026-12-25: gone on a tablet left on its map)
   if (!(m.sys && m.flip)) out.push(ob ? nowBodyRest(ob, c) : nowSystemRest(c));
+  else { const mine = nowMiningRow(); if (mine) out.push(`<div class="now-rows">${mine}</div>`); }
   // rewritten only when something but its ticking figures changed (setLive): a click or hover lasts across the 2 s
   // redraw and the payloads (complete review 2026-10-30: the sell line's plot, Replace and a caption's replay lost clicks)
-  setLive(el, out.join(""));
+  // ...and not at all while you write a hotspot's note in it
+  const f = document.activeElement;
+  if (!(mineNote && f && f.matches("[data-minenote]") && el.contains(f))) setLive(el, out.join(""));
   renderNowSys(m);
   nowFitCaps(el);
   renderSurface();
@@ -2029,6 +2033,11 @@ function nowHereChips(hd) {
     chips.push({c: "now-old", a: ` title="${esc(spanshOldTitle(hd.spansh_old))}"`, h: `🪦 ${esc(spanshOldNow(hd.spansh_old))}`});
   return chips;
 }
+// mining D: while you mine in a ring (the overlay's strip too)
+function nowMiningRow() {
+  const ml = data.mining_live;
+  return ml && ml.text ? nowRow("mining", "Mining", nowParts(splitTop(esc(ml.text) + miningHitsNow(ml) + spotPickHtml(ml) + mineNoteHtml(ml))), [], "now-mine") : "";
+}
 // the status rows and the foot, in a system
 function nowSystemRest(c) {
   const out = [], f = data.fuel, t = data.target, risk = nowRiskLine();
@@ -2040,8 +2049,7 @@ function nowSystemRest(c) {
   rows.push(nowRow("route", "Route", nowParts(splitTop(nowRouteHtml())), [], "now-route"));
   rows.push(nowRow("boxel", "Boxel", nowParts(splitTop(nowBoxelHtml({row: true}))), [], "now-boxel"));
   if (data.sight_near) rows.push(nowRow("sight", "Sight", nowParts(splitTop(sightNearHtml(data.sight_near))), [], "now-sight"));   // explorer ideas, 9
-  if (data.mining_live && data.mining_live.text)   // mining D: while you mine in a ring (the overlay's strip too)
-    rows.push(nowRow("mining", "Mining", nowParts(splitTop(esc(data.mining_live.text) + miningHitsNow(data.mining_live) + spotPickHtml(data.mining_live))), [], "now-mine"));
+  rows.push(nowMiningRow());
   rows.push(nowRow("here", "Here", nowParts(nowHereChips(c.hd))));
   out.push(`<div class="now-rows">${rows.join("")}</div>`);
   // the foot: the streak and nearest unvisited, the session, the spoken captions (as many as fit), the hint
@@ -4595,6 +4603,74 @@ function spotPickHtml(ml) {
       `this ring has ${ml.spots} ${ml.hotspot_name} hotspots and the game names them alike: say which one you are at` + (note ? `\n${n}: ${note}` : ""))}">${n}</button>`; };
   return ` · <span class="spotpick">${esc(ml.hotspot_name)}: ${Array.from({length: ml.spots}, (_, i) => btn(i + 1)).join(" ")}</span>`;
 }
+// ...and your note on the hotspot, written here too (the author, 2026-12-25: a tablet has no hover): "“far side” ✎", a
+// field while you write (mineNote: what it is about, kept if the ring is left meanwhile). Several alike: 1 | 2 first
+let mineNote = null;   // {key, body: the POST's, text, was}
+const mineNoteKey = ml => [ml.start, ml.hotspot, ml.spot || 0].join("|");
+function mineNoteHtml(ml) {
+  if (!ml || !ml.hotspot || !ml.ring_full) return "";
+  if (mineNote && mineNote.key === mineNoteKey(ml)) return ` · <span class="minenote"><input type="text" class="minenote" data-minenote maxlength="200" enterkeyhint="done" aria-label="note on this hotspot" ` +
+    `value="${esc(mineNote.text)}" placeholder="note on this hotspot"> <button type="button" class="mini" data-minesave title="save" aria-label="save">✓</button> ` +
+    `<button type="button" class="mini" data-minecancel title="leave it as it was" aria-label="cancel">✕</button></span>`;
+  const note = (ml.spot_notes || {})[ml.spot || 0] || "";
+  return ` · <span class="minenote">${note ? `<span class="unk" title="${esc(note)}">“${esc(note.length > 80 ? note.slice(0, 79) + "…" : note)}”</span> ` : ""}` +
+    `<button type="button" class="mini" data-mineedit title="${note ? "change your note" : "add a note"} on this hotspot (also in CMDR → Sessions)">✎${note ? "" : " note"}</button></span>`;
+}
+document.addEventListener("click", e => {
+  const ml = data && data.mining_live;
+  if (!ml || !(e.target.closest && e.target.closest("[data-mineedit]"))) return;
+  e.stopPropagation();
+  if (ml.spots > 1 && !ml.spot) { toast(`Say which ${ml.hotspot_name} hotspot this is first: tap its number`, 4000); return; }
+  const was = (ml.spot_notes || {})[ml.spot || 0] || "";
+  mineNote = {key: mineNoteKey(ml), text: was, was, low: innerHeight, body: {action: "note", system: ml.system, ring: ml.ring_full, hotspot: ml.hotspot, spot: ml.spot || null}};
+  renderNow();
+  const f = mineField();
+  if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+});
+document.addEventListener("keydown", e => {
+  if (!mineNote || !e.target.matches || !e.target.matches("[data-minenote]")) return;
+  if (e.key === "Escape") { e.target.value = mineNote.was; e.stopPropagation(); }
+  if (e.key === "Escape" || e.key === "Enter") e.target.blur();
+});
+// left (Enter, a tap elsewhere, ✓): saved when it changed. The line is drawn again a moment later, so that the tap that
+// left it still finds its button
+const mineField = () => document.querySelector("#nowBody [data-minenote]");
+async function mineNoteSave() {
+  const n = mineNote, f = mineField();
+  if (!n || !f || n.busy) return;
+  n.busy = true;
+  const note = n.text = f.value.trim().replace(/\s+/g, " ");
+  const wait = new Promise(r => setTimeout(r, 300)), ok = note === n.was || await miningPost({...n.body, note});
+  const ml = data && data.mining_live;
+  if (ok && note !== n.was) {
+    if (ml && ml.system === n.body.system && ml.ring_full === n.body.ring && ml.hotspot === n.body.hotspot)
+      data.mining_live = {...ml, spot_notes: {...ml.spot_notes, [n.body.spot || 0]: note}};
+    n.was = note;
+  }
+  await wait;
+  n.busy = false;
+  if (mineNote !== n || (mineField() && mineField() === document.activeElement)) return;   // closed, or back in it meanwhile
+  if (ok) mineNote = null;   // not saved (toasted): the field stays with your words, ✓ tries again
+  if (view === "now") renderNow();
+}
+document.addEventListener("focusout", e => { if (mineNote && e.target.matches && e.target.matches("[data-minenote]")) mineNoteSave(); });
+// ✕ puts the old words back before the tap leaves the field, so nothing is saved
+document.addEventListener("pointerdown", e => {
+  if (mineNote && mineField() && e.target.closest && e.target.closest("[data-minecancel]")) mineField().value = mineNote.was;
+}, true);
+document.addEventListener("click", e => {
+  if (!mineNote || !e.target.closest) return;
+  if (e.target.closest("[data-minecancel]")) { mineNote = null; renderNow(); }
+  else if (e.target.closest("[data-minesave]")) { if (mineField() === document.activeElement) mineField().blur(); else mineNoteSave(); }
+});
+// Android's Back closes the keyboard and leaves the field focused (its page grows back), as does leaving the app: saved then
+const mineNoteLeave = () => { const f = mineField(); if (mineNote && f && f === document.activeElement) f.blur(); };
+addEventListener("resize", () => {
+  if (!mineNote) return;
+  mineNote.low = Math.min(mineNote.low, innerHeight);
+  if (innerHeight > mineNote.low + 120) mineNoteLeave();
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) mineNoteLeave(); });
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("[data-minespot]"), ml = data && data.mining_live;
   if (!b || !ml) return;

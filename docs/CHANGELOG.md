@@ -2,6 +2,15 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · Now's mining line stays with the system map up on a tablet
+- **The bug** (the author): no mining line on the tablet's Now. With Text | 🪐 Map on Map (a narrow window too) only the
+  headline stayed above the map; the Mining row does now too, while you mine in a ring (`nowMiningRow`).
+- **A hotspot's note on Now** (the author): only CMDR → Sessions could write one, and Now had it in a hover, which a tablet
+  lacks. "“far side” ✎" on the line, a field while you write (`mineNoteHtml`); `mining_live` sends `ring_full`, and the
+  note of a ring's only hotspot. Android's Back closes the keyboard without leaving the field: the page growing back
+  saves it. The tablet's 1 | 2 are a finger's size, and the chosen one is lit. Needs a restart.
+- **Tests:** test_mining, page_unit, the smoke's system_map block.
+
 ## 2026-12-25 · Credits to the next Explorer rank right after a promotion; what a carrier pays for the data aboard
 - **The bug** (the author): 140.2M to Elite IV before a sale, 167.3M after 104.2M of it. The rate was measured from the
   promotion, whose own sale page also pays for part of the new rank. Never now: `rank_span` takes logins' readings only.

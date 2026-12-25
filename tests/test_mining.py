@@ -307,12 +307,24 @@ class Stints(unittest.TestCase):
         self.assertEqual((status, out["hotspots"][0]["note"]), (200, "closest to the planet"))
         live = self.state.mining_live()
         self.assertEqual((live["spot"], live["spot_notes"]), (2, {"2": "closest to the planet"}))
+        self.assertEqual(live["ring_full"], "Sys 4 B Ring")   # what a note from Now is kept under
         self.assertIn("4 B Ring · Platinum 2 ·", live["text"])
         self.relog(1500)                                 # after a long break: a new trip, still there
         self.refine(1600, "platinum")
         self.assertEqual([(g["spot"], g["stints"]) for g in self.state.mining_hotspots()["hotspots"]], [(2, 2)])
         self.db.executescript(ed_outrider.RESET_JOURNAL_DATA)
         self.assertEqual([self.db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("mining_stints", "mining_marks", "mining_notes")], [0, 2, 1])
+
+    def test_a_lone_hotspots_note_reaches_now(self):
+        """A ring with one hotspot of the mineral (or never mapped): its note, under 0, is Now's too."""
+        self.j.handle({"event": "Loadout", "timestamp": self.at(1), "Ship": "python", "ShipID": 7, "ShipName": "Digger", "ShipIdent": "DG",
+                       "CargoCapacity": 128, "MaxJumpRange": 20.0, "Modules": [{"Slot": "S", "Item": "int_refinery_size4_class5"}]})
+        self.drop(10, dest=self.HOT)
+        self.refine(20, "platinum")
+        self.j.status_json = {"live": True, "flags": 0}
+        self.assertEqual(self.state.mining_live()["spot_notes"], {})
+        self.state.mining_post({"action": "note", "system": "9", "ring": "Sys 4 B Ring", "hotspot": "platinum", "spot": None, "note": "far side"})
+        self.assertEqual(self.state.mining_live()["spot_notes"], {"0": "far side"})
 
     def test_your_word_is_checked_and_taken_back(self):
         self.drop(0, dest=self.HOT)
