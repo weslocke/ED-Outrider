@@ -62,6 +62,7 @@ What each file and folder in the box does.
 | `outrider/riches.py` | The survey routes (Road to Riches, Exomastery, Earth-like, ammonia and terraformable worlds, sweeps), one table of their kinds: Spansh's answer as route rows, what is still to do in a system, the arrival lines |
 | `outrider/commander.py` | The CMDR tab: your ranks, money and fleet, inventory, engineering blueprints against your materials, missions, and combat and mining sessions, folded from the journals as they are read and kept in the database |
 | `outrider/earnings.py` | The CMDR tab's Earnings: what exploration, exobiology and mining paid you, when, where and with which ship |
+| `outrider/mining.py` | The hotspot record: each mining trip's rocks and cores, the hotspot it was at, and which core a ton came from |
 | `outrider/records.py` | My firsts → Your records (and Here's 🏆): the most extreme bodies among your own scans and the system farthest from Sol, from the Scan lines Outrider keeps (nav beacon reads left out) |
 | `outrider/shipyard_links.py` | A ship's build as an EDSY or Coriolis link (the format EDMC uses), from its latest Loadout |
 | `resources/blueprints.json` | Ship-module engineering blueprints by kind of module (materials per grade, that kind's engineers), built from EDCD's coriolis-data at a pinned commit by `scripts/build_blueprints.py` (it fetches the files itself) |

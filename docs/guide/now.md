@@ -101,7 +101,8 @@ While mining in a ring (a mining ship, in normal space): ⛏ with the ring and h
 it holds most, limpets, minutes to full and this stint's hits.
 
 - **Limpets:** under 10, how many more your materials could make: "limpets 4 (+12 by synthesis)".
-- **Hits:** with minerals ticked for the call-out, this stint's hits ("hits 3/8").
+- **Hits:** with minerals ticked for the call-out, this stint's hits ("hits 3/8"). Not at a hotspot only cores
+  give (Alexandrite, say) once you have found one.
 - **Cores:** once you have found one, "cores 3/25 (12 %) · 2 cracked · 31 t · last Alexandrite 18 t".
 - **Which hotspot:** at a ring with several of the mineral you dropped on, "Platinum: 1 2": click the one you are at, since
   the game names them alike.

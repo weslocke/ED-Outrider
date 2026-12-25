@@ -2,6 +2,14 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · Review round 16, batch 3: the guides catch up with core mining
+- **Core mining** in the README, the voice, Now and overlay guides; the examples no longer give a core-only mineral
+  laser figures.
+- **Install:** the server's playback is Linux only; how to go back to an older version (#1: 2026.12.20 cannot write to
+  this one's `mining_stints`).
+- **Carrier cargo:** what a click on Stock does. **For developers:** `outrider/mining.py`, the hotspots POST, Market.json's
+  `Category`, `SECURITY_KINDS`, what is not yet tried in game.
+
 ## 2026-12-25 · Review round 16, batch 2: the hotspot record in other windows, small page fixes
 - **Sessions' Hotspots** (#14) follow a mark or note made in another window.
 - **Here** (#15): a ring's trips with no known hotspot are one line, not one for each mineral.

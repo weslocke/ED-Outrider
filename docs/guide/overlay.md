@@ -116,6 +116,7 @@ system).
   then Allied.
 - **While you mine** in a ring in a mining ship, a last line: "⛏ 4 B Ring · Platinum · 38 t/h · hold 112/256 t
   (Platinum 80, Painite 32) · limpets 14 · full in ~41 min". It is the same line as on Now, without Now's "hits 3/8".
+  Once you have found a core it adds "cores 3/25 (12 %) · 2 cracked · 31 t"; a long line goes on below.
   Under 10 limpets it adds "(+12 by synthesis)" when your materials make more (Settings → Mining).
 
 ### Now (To-Do & Info)

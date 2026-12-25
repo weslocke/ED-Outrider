@@ -213,9 +213,10 @@ table (grouped Ring mining and Rhino mining), not under Alerts.
   - Hover a type (or tap it on a touch screen) for a table of what lasers and cores give in that ring (laser counting
     abrasion blasting and sub-surface deposits; from the Elite Dangerous Wiki).
 - **Your record at a hotspot** (under **Rings to mine** in Settings → Mining): dropping out of supercruise at a hotspot
-  you have mined before, in a mining ship, the Mining Officer says it: "⛏ Alexandrite hotspot · you, 3 stints · 38 t/h ·
-  41 % hits · last here 1 h 20 min ago". That is your best ship's tons an hour and the hit rate against the call-out's
-  minerals. Nothing at a hotspot new to you.
+  you have mined before, in a mining ship, the Mining Officer says it: "⛏ Platinum hotspot · you, 3 stints · 38 t/h ·
+  41 % hits · found 53 % · 15 % per rock · last here 1 h 20 min ago". That is your best ship's tons an hour, the hit rate
+  against the call-out's minerals, how many rocks had platinum and its share over them all. Where you cracked cores it has
+  "5.6 cores/h, 16 t each" too, and no hit rate if only cores give the mineral. Nothing at a hotspot new to you.
 - **A mining recap** (under **Rings to mine** in Settings → Mining): when you jump away or dock after mining in a
   system, the ring you mined since arriving, 20 tons at least: "4 B Ring: 86 tons in an hour and ten, 74 an hour,
   3 motherlodes." With cores cracked it says what they gave: "144 tons in 2 hours, 72 an hour, 9 cores, 16 tons a core."
@@ -234,7 +235,9 @@ table (grouped Ring mining and Rhino mining), not under Alerts.
 - **While mining in a ring** (a mining ship, in normal space): Now and the overlay's system strip show the mining line.
   It holds the ring and hotspot, tons an hour, the hold and what it holds, limpets and minutes to full. Under 10
   limpets, it adds how many more your materials could make: "limpets 4 (+12 by synthesis)". With minerals ticked for
-  the call-out, it shows this stint's hits ("hits 3/8"), on Now only. The Mining Officer says, once a stint:
+  the call-out, it shows this stint's hits ("hits 3/8"), on Now only. Once you have found a core it has the cores too:
+  "cores 3/25 (12 %) · 2 cracked · 31 t · last Alexandrite 18 t" (and no hits at a hotspot only cores
+  give). The Mining Officer says, once a stint:
   - **limpets low**, at the number in Settings → Mining (5 to start), with "You can synthesise 12 more" when you can;
   - **hold nearly full** (about 5 minutes at your rate);
   - **hold full**, then where to sell the most you carry (the Sell lookup): the best price within 100 ly. Out in the

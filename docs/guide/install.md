@@ -48,7 +48,8 @@ in a Command Prompt): it does the same.
 
 - Everything works there. Auto honk, auto-target and the control rail are **experimental on Windows**: they press keys
   the Windows way, untested against the game so far.
-- The co-pilot button is Linux only for now.
+- The co-pilot button and **Play speech and sounds on this PC** are Linux only for now. On Windows the browser speaks, so
+  keep a tab open for the voice.
 - Windows is less tested than Linux: if something goes wrong, an issue on GitHub is welcome.
 
 <a id="windows-certificate-errors"></a>
@@ -479,6 +480,9 @@ the game. **Back up now** in the Data tile, or in ⚙ Settings → Server → **
 - Before a journal re-read (after an update that changes how journals are read, or `--rescan`) the database is always
   backed up first, even with `backup_every_days = 0`. The zip's name ends in `-pre-reread`, and it rotates out with
   the others.
+- **Going back to an older version** after such an update: restore that `-pre-reread` zip with the older version. A
+  database the newer one has read may not take new entries in the older one. What you flew since is read from the
+  journals; bookmarks, pins and notes made since are not in it.
 - If more than half the journals the database was read from are gone (neither where they were read nor in your
   journal folders now), Outrider says so at the top of the page.
 - ⚙ Settings → Server → **Backups** lists the zips, newest first (marked "automatic", "by hand" or "before a re-read"

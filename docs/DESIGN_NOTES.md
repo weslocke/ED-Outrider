@@ -2395,8 +2395,8 @@ default (the `tints` box leaves the outlines), it opens on the whole galaxy tilt
   typo used to make a line of its own that no journal event would ever move. With no copy of Spansh's list and no
   network only your journal's names are known. A commodity added to the game after the table, whose letters are not
   its id, would still make a second line once the journal names it (Recount 0 removes it): add it to the table.
-- **Market.json is read only when it changes and only kept for your own carrier;** a market opened while Outrider
-  was not running is gone (the game overwrites the file at the next market), so the next one confirms instead.
+- **Market.json is read only when it changes and only kept for your own carrier** (but for goods' categories, learned
+  from any); a market opened while Outrider was not running is gone (the game overwrites the file at the next market), so the next one confirms instead.
 - **Trade prices are what players last reported** (Spansh, via EDDN): a stop's price or demand can have moved on, and
   a route from a station Spansh does not know fails with Spansh's own words.
 - **The Highway's ship list is as of each ship's latest Loadout;** an `EngineerCraft` after it is not applied, and a
@@ -2456,7 +2456,9 @@ confirmed while playing. Treat reports about them as likely real.
   prospector call-out, the ⛏ line and its warnings' timing (limpets low, hold nearly full, hold full with where to
   sell, its wider search out in the black), the limpet reminder (fixed twice: limpets bought, a collector alone); each
   mineral's own threshold, a ring's best prices nearby, Search's 2+ and a mining mission's 🔍 (2026-10-24); your record
-  said at a hotspot's drop, Now's "hits 3/8" and the limpets you could synthesise (2026-10-27).
+  said at a hotspot's drop, Now's "hits 3/8" and the limpets you could synthesise (2026-10-27); Now's 1 | 2 for a ring's
+  same-mineral hotspots, and a core of a mineral lasers give too (2026-12-25). A Rhodplumsite core run was tracked right
+  in game that day (8 cores, 124 t).
 - The stint's best rock (2026-11-07): "the best yet this stint" (`prospect_best`, row `prospectbest`) and the mining
   recap's best rock: tested on synthetic stints only.
 - The sample spacing while flying the ship low over the body (discussion #3, 2026-10-23): from the point under the

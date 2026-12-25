@@ -772,12 +772,14 @@ it counts as a stint.
   - **a line per trip:** its rocks, cores, tons, tons an hour and per limpet, and the hotspot it was at, yours to choose.
 - **Which hotspot:** the one you dropped on. Outrider reads it live; the game's journal never says which, so older
   mining is filed by the mineral you refined most, as a guess ("Platinum?"), until you choose its hotspot on the trip's
-  line. A guess is never in the figures Here and Search show. A drop on the ring itself is "no hotspot".
+  line. A guess is never in the figures Search shows; Here lists it as "hotspot not known". A drop on the ring itself is
+  "no hotspot".
 - **Two hotspots of one mineral in a ring** have the same name in the game, so only you can say which one you are at:
   click its number on Now's mining line ("Platinum: 1 2"), or choose it later on the trip's line. Until then the trip is
   under "Platinum, not marked".
-- **Elsewhere:** Here's ring hover and body card add your record under each ring ("you, Alexandrite: 3 stints · 38 t/h
-  · 41 % hits · found 53 %, avg 29 % · 15 % per rock"), and so does the body panel. A hotspot in Search's results says
+- **Elsewhere:** Here's ring hover and body card add your record under each ring ("you, Platinum: 3 stints · 38 t/h
+  · 41 % hits · found 53 %, avg 29 % · 15 % per rock", or "you, Alexandrite: 1 stint · 40 t/h · cores 8/71 (11 %) · avg
+  16 t · 5.6/h"), and so does the body panel. A hotspot in Search's results says
   yours beside it when there is room, else in its hover. Dropping out of supercruise at a hotspot you have mined before says it
   ([Voice and alerts](voice-and-alerts.md)).
 
