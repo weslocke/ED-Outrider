@@ -281,7 +281,8 @@ upstream project's choices, not rules of the game.
 - **A core hotspot is rated by its cores** (the author, 2026-12-25): cores cracked an hour, since each gives much the same
   (12 to 19 t). `mining_stints.cores` keeps each one (`outrider.mining.core_found`, `core_cracked`, `core_ton`): a crack is
   the newest core found, a ton the last cracked core's of its mineral, within `CORE_GAP_S` of its last; the first ton
-  puts a wrong guess right. Every mineral's cores count, not only the hotspot's own (the hover splits them). Checked on
+  puts a wrong guess right. Every mineral's cores count, not only the hotspot's own (the hover splits them). A hotspot only
+  cores give has laser's found, avg and per rock said of its cores, in tons (the author's first run). Checked on
   the author's six core runs: all 41 cores and 638 t credited.
 - **The mining recap, the wrong suit and a bounty on you** (round 10's S21, S4 and S22, 2026-11-06). All three are
   live moments in plain words under alert rows (no speech keys, the author's answer 1: lines can follow for one that

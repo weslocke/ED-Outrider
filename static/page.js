@@ -4534,15 +4534,19 @@ function coreStats(trips, mineral, d = MINING.d) {
   const on = trips.filter(t => (t.cores || []).some(c => c[1]) || (coreOnly(mineral, d) && !t.tons));
   const sum = (l, f) => l.reduce((a, x) => a + (f(x) || 0), 0), secs = sum(on, t => t.seconds), tons = sum(open, c => c[2]);
   const limpets = sum(on, t => t.prospectors), found = sum(on, t => (t.cores || []).length), by = {};
+  // the rocks not mined before of those trips (a session's hotspot has them as prospects): how many were cores, tons over them all
+  const rocks = Math.max(found, sum(on, t => t.rated != null ? t.rated : (t.prospects || []).filter(p => p[1]).length));
   for (const [m, , t] of open) { const x = by[m || ""] = by[m || ""] || [0, 0]; x[0]++; x[1] += t; }
-  return {found: all.length, cracked: open.length, tons, each: open.length ? tons / open.length : null, secs,
+  return {found: all.length, cracked: open.length, tons, had: found, rocks, pct: rocks ? Math.round(found * 100 / rocks) : null, per: rocks ? tons / rocks : null, each: open.length ? tons / open.length : null, secs,
           perH: open.length && secs >= 60 ? open.length * 3600 / secs : null, limpets: limpets && found ? limpets / found : null,
           by: Object.entries(by).map(([m, [n, t]]) => [m, n, t]).sort((a, b) => b[1] - a[1] || b[2] - a[2]), few: open.length < CORES_FEW};
 }
 const coresWord = n => `${n} core${n === 1 ? "" : "s"}`;
-// "5 cores (3 cracked, 45 t, 15 each)", "5 cores" with none cracked, "" with none found
-const coresText = c => !c ? "" : coresWord(c.found) + (c.cracked ? ` (${c.cracked === c.found ? "" : `${c.cracked} cracked, `}${c.tons} t${c.cracked > 1 ? `, ${Math.round(c.each)} each` : ""})` : "");
+// "cores 8/71 (11 %) · avg 16 t · 5.6/h", as a laser run's "Platinum 52/99 (53 %) · avg 29 %"; "5 cores" with none cracked
+const coresText = c => !c ? "" : !c.cracked ? coresWord(c.found) : `cores ${c.had}/${c.rocks} (${c.pct} %)${c.cracked < c.had ? `, ${c.cracked} cracked` : ""} · avg ${Math.round(c.each)} t` +
+  (c.perH != null ? ` · ${c.perH.toFixed(1)}/h` : "");
 const coresTitle = (c, d = MINING.d) => `${coresWord(c.found)} found, ${c.cracked} cracked` + (c.cracked ? `: ${c.tons} t, ${c.each.toFixed(1)} t a core` : "") +
+  (c.rocks ? `\n${c.had} of ${c.rocks} rocks not mined before were cores (${c.pct} %); ${c.per.toFixed(1)} t of core for each of those rocks` : "") +
   (c.perH != null ? `\n${c.perH.toFixed(1)} cracked an hour` : "") + (c.limpets != null ? `\n${c.limpets.toFixed(1)} prospector limpets for each core found` : "") +
   c.by.map(([m, n, t]) => `\n${m ? mineralWord(m, d) : "mineral not known"}: ${coresWord(n)}, ${t} t`).join("") + (c.few ? `\nfewer than ${CORES_FEW} cores: not much to go by yet` : "");
 const mineralWord = (k, d = MINING.d) => (d && d.names && d.names[k]) || PROSPECT_NAMES[k] || k;
@@ -4712,7 +4716,7 @@ function hotspotLine(g) {
   const s = hotspotStats(g), n = g.stints, r = rockStats(g.hotspot ? groupRocks(g) : []), c = coreStats(g.trips, g.hotspot);
   return `${hotspotName(g)}: ${n} stint${n === 1 ? "" : "s"}` + (s.tph != null ? ` · ${Math.round(s.tph)} t/h` : "") +
     (s.rate != null ? ` · ${s.rate} % hits` : "") + (r.rocks ? ` · found ${r.pct} %, avg ${pc0(r.avg) || "0 %"} · ${pc0(r.per)} per rock${r.few ? ` (${r.rocks} rocks)` : ""}` : "") +
-    (c ? ` · ${coresText(c)}${c.perH != null ? `, ${c.perH.toFixed(1)}/h` : ""}` : "") +
+    (c ? ` · ${coresText(c)}` : "") +
     (g.note ? ` · “${g.note}”` : "");
 }
 // your records of a ring by its full or short name in system `sys`, the known hotspots only (of `minerals`, when given)
@@ -16212,9 +16216,10 @@ function cmdrSessionsHtml(d) {
   const combat = all.filter(s => s.combat).map(s => { const c = s.combat; return `<tr><td>${cmWhenDual(s.start)}</td><td>${cmShipsHtml(c, s.ship)}</td>` +
     `<td class="num"><b>${cmNum(c.kills)}</b></td><td class="c2hide">${list(c.by_ship)}</td><td class="num">${cmCrS(c.bounties)}</td><td class="num">${cmCrS(c.bonds)}</td>` +
     `<td class="num">${cmNum(c.per_hour)}</td><td class="num">${cmSpanDual(c.seconds)}</td><td class="num">${c.deaths ? `<span class="short">${cmNum(c.deaths)}</span>` : ""}</td></tr>`; });
-  // a login's (or one of its hotspots') cores: "5 cores (3 cracked, 45 t, 15 each)", only the count for ones left uncracked
-  const cored = (hs, n = 0) => { const c = coreStats(hs, null), t = c && c.cracked ? coresText(c) : n || c ? coresWord(n || c.found) : "";
-    return t ? ` · <span class="${c && c.cracked ? "" : "unk c1hide"}"${c ? ` title="${esc(coresTitle({...c, perH: null, limpets: null, few: false}, d.hotspots))}"` : ""}>${esc(t)}</span>` : ""; };
+  // a login's (or one of its hotspots') cores: "cores 8/71 (11 %) · avg 16 t · 5.6/h", only the count for ones left uncracked
+  // and for several hotspots together (each has its own row)
+  const cored = (hs, n = 0) => { const c = coreStats(hs, null), t = c && c.cracked ? (hs.length > 1 ? coresWord(c.found) : coresText(c)) : n || c ? coresWord(n || c.found) : "";
+    return t ? ` · <span class="${c && c.cracked ? "" : "unk c1hide"}"${c ? ` title="${esc(coresTitle({...c, few: false}, d.hotspots))}"` : ""}>${esc(t)}</span>` : ""; };
   const rocksOf = h => { const x = cmRocks(h, d.hotspots); return x ? ` · ${x}` : ""; };
   const mining = all.filter(s => s.mining).map(s => { const m = s.mining; return `<tr><td>${cmWhenDual(s.start)}</td><td>${cmShipsHtml(m, s.ship)}</td>` +
     `<td>${cmPlacesHtml(m.places)}</td>` +
@@ -16226,8 +16231,12 @@ function cmdrSessionsHtml(d) {
     `<td class="num">${cmSpanDual(m.seconds != null ? m.seconds : m.srv_seconds)}</td><td class="num">${cmCrS(m.sold)}</td></tr>` +
     // several hotspots in one session: a row each under it
     ((m.hotspots || []).length > 1 ? m.hotspots.map(h => `<tr class="cmsub"><td></td><td></td><td${h.note ? ` title="${esc(h.note)}"` : ""}>↳ ${esc(h.ring)} · <b>${esc(cmHotName(h, d.hotspots))}</b></td>` +
-      `<td class="num"${h.tons == null ? ` title="mined on through a relog: its tons are in Hotspots below"` : ""}>${h.tons != null ? `${cmNum(h.tons)} t` : ""}</td><td class="c2hide"></td><td></td>` +
-      `<td>${cmNum(h.prospected)}${cored([h])}${rocksOf(h)}</td><td class="c2hide"></td><td></td><td></td></tr>`).join("") : ""); });
+      `<td class="num"${h.tons == null ? ` title="mined on through a relog: its tons are in Hotspots below"` : ""}>${h.tons != null ? `${cmNum(h.tons)} t` : ""}</td>` +
+      `<td class="c2hide">${list(Object.fromEntries(Object.entries(h.refined || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => [mineralWord(k, d.hotspots), v])))}</td>` +
+      `<td class="num">${h.tons && h.seconds >= 60 ? cmNum(Math.round(h.tons * 36000 / h.seconds) / 10) : ""}</td>` +
+      `<td>${cmNum(h.prospected)}${cored([h])}${rocksOf(h)}</td>` +
+      `<td class="num c2hide" title="prospector / collector limpets launched">${h.prospectors || h.collectors ? `${cmNum(h.prospectors)} / ${cmNum(h.collectors)}` : ""}</td>` +
+      `<td class="num">${h.seconds ? cmSpanDual(h.seconds) : ""}</td><td></td></tr>`).join("") : ""); });
   const days = d.days || 30, c = t.combat, m = t.mining;
   const latest = `<span class="unk" title="each from a login to the next">your sessions of the last ${cmNum(days)} days, ${cmNum(d.max || 40)} at most</span>`;
   return `<h3 class="subhead">Combat ${latest}</h3>` +
@@ -16262,18 +16271,22 @@ function hotspotsHtml(d) {
   if (!list.length) return head + `<div class="unk">Your mining in rings shows here, ring by ring and hotspot by hotspot.</div>`;
   const rows = list.map(g => ({g, s: hotspotStats(g, miningCfg(), d), r: rockStats(groupRocks(g)), c: coreStats(g.trips, g.mineral, d)}));
   const cores = rows.some(x => x.c);   // a Cores column once you have found one
-  // by per rock: the known hotspots with enough rocks first, then the few-rocks ones, then the guesses
-  const perKey = x => x.r.per == null ? -1 : x.r.per + (x.g.hotspot ? 1000 : 0) + (x.r.few ? 0 : 500);
+  // by per rock: the known hotspots with enough rocks first, then the few-rocks ones, then the guesses; a hotspot only
+  // cores give has tons a rock, not a share: after the first of those, by its tons (the author, 2026-12-25: they were last of all)
+  const byCores = x => x.c && x.c.cracked && coreOnly(x.g.mineral, d);
+  const perKey = x => byCores(x) ? (x.g.hotspot ? 1200 : 0) + x.c.per : x.r.per == null ? -1 : x.r.per + (x.g.hotspot ? 1000 : 0) + (x.r.few ? 0 : 500);
   const key = {per: perKey, cores: x => !x.c || x.c.perH == null ? -1 : x.c.perH + (x.c.few ? 0 : 1000), tph: x => x.s.tph ?? -1, rate: x => x.s.rate ?? -1, last: x => x.g.last}[CM.hotSort] || perKey;
   rows.sort((a, b) => key(b) > key(a) ? 1 : key(b) < key(a) ? -1 : 0);
   const sortBtn = (k, label) => `<button type="button" class="mini${CM.hotSort === k ? " on" : ""}" data-hotsort="${k}" title="sort by ${label}">${label}</button>`;
-  const html = rows.map(({g, s, r, c}) => { const k = hotKey(g), open = CM.hotOpen === k, name = cmHotName(g, d), dim = r.few || g.hotspot == null ? " unk" : "";
+  const html = rows.map(x => { const {g, s, r, c} = x, core = byCores(x), ct = core ? ` title="${esc(coresTitle(c, d))}"` : "", cd = core && (c.few || g.hotspot == null) ? " unk" : ""; const k = hotKey(g), open = CM.hotOpen === k, name = cmHotName(g, d), dim = r.few || g.hotspot == null ? " unk" : "";
     const rt = r.rocks && g.mineral ? ` title="${esc(cmRocksTitle(g, r, d))}"` : "";
     return `<tr><td${g.note ? ` title="${esc(g.note)}"` : ""}><button type="button" class="mini hsopen" data-hsopen="${esc(k)}" aria-expanded="${open}" title="${open ? "close" : "its trips, the graph of its rocks, your note"}">${open ? "▾" : "▸"}</button> ` +
       `${esc(g.system_name || "")} <b>${esc(g.ring)}</b> · ${g.hotspot ? `<b>${esc(name)}</b>` : `<span class="unk"${g.guess ? ` title="the hotspot is not known: the mineral you refined the most there. Open it to say which it was"` : ""}>${esc(name)}</span>`}${g.note ? ` <span class="unk">✎</span>` : ""}` +
       `${sysAimBtn(g.system_name, g.system)}</td><td class="num c1hide">${cmNum(g.stints)}</td>` +
-      `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `${r.found}/${r.rocks} <span class="c1hide">· ${r.pct} %</span>` : ""}</td><td class="num${dim}"${rt}>${pc0(r.avg)}</td>` +
-      `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `<b>${r.per.toFixed(1)} %</b>` : ""}</td>` +
+      // a hotspot only cores give: the same three figures, of its cores (in tons)
+      (core ? `<td class="num${cd}"${ct}>${c.had}/${c.rocks} <span class="c1hide">· ${c.pct} %</span></td><td class="num${cd}"${ct}>${Math.round(c.each)} t</td><td class="num${cd}"${ct}><b>${c.per.toFixed(1)} t</b></td>`
+        : `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `${r.found}/${r.rocks} <span class="c1hide">· ${r.pct} %</span>` : ""}</td><td class="num${dim}"${rt}>${pc0(r.avg)}</td>` +
+        `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `<b>${r.per.toFixed(1)} %</b>` : ""}</td>`) +
       (cores ? `<td class="num${c && c.few ? " unk" : ""}"${c ? ` title="${esc(coresTitle(c, d))}"` : ""}>${!c ? "" : c.cracked ? `${c.perH != null ? `<b>${c.perH.toFixed(1)}</b>/h <span class="c1hide">· </span>` : ""}<span class="c1hide">${c.cracked} × ${Math.round(c.each)} t</span>`
         : `<span class="c1hide">${c.found} found</span>`}</td>` : "") +
       `<td class="num c2hide" title="${s.cored ? "mined for its cores: the call-out's percentages say nothing of it" : s.hits != null ? esc(hitsTitle(s)) : "tick the call-out's minerals in Settings → Mining"}">${s.rate != null ? `${s.rate} %` : ""}</td>` +
@@ -16283,7 +16296,7 @@ function hotspotsHtml(d) {
       `<td class="num c2hide">${cmNum(g.tons)} t</td><td class="c2hide">${cmWhenDual(g.last)}</td></tr>` +
       (open ? `<tr class="hsdetail"><td colspan="${cores ? 12 : 11}"><div class="hsbox">${hotspotDetailHtml(g, d, CM.chartW)}</div></td></tr>` : ""); });
   return head + `<div class="hint">sort: ${sortBtn("per", "per rock")} ${cores ? sortBtn("cores", "cores/h") + " " : ""}${sortBtn("tph", "t/h")} ${sortBtn("rate", "hit rate")} ${sortBtn("last", "last visit")} · ` +
-      `found: rocks with the hotspot's mineral; avg: its share in those; per rock: over every rock, the figure to compare by; ${cores ? "cores: cracked an hour, how many and the tons each gave; " : ""}t/h: your best ship there; ≈ cr/h at what your ore sold for</div>` +
+      `found: rocks with the hotspot's mineral; avg: its share in those; per rock: over every rock, the figure to compare by; ${cores ? "cores: cracked an hour, how many and the tons each gave (a mineral only cores give: found, avg and per rock are of its cores, in tons); " : ""}t/h: your best ship there; ≈ cr/h at what your ore sold for</div>` +
     cmTable([["Hotspot"], ["Stints", 1, "c1hide"], ["Found", 1], ["Avg", 1], ["Per rock", 1], ...(cores ? [["Cores", 1]] : []), ["Hits", 1, "c2hide"], ["Best t/h", 1], ["≈ cr/h", 1, "c2hide"], ["t/limpet", 1, "c2hide"], ["Refined", 1, "c2hide"], ["Last", 0, "c2hide"]], html, "cmHotspots");
 }
 // a hotspot opened: your note, its rocks in the order prospected, and its trips, each with the hotspot it was at (yours to set)
@@ -16301,10 +16314,11 @@ function hotspotDetailHtml(g, d, width) {
   }
   const cores = trips.some(t => (t.cores || []).length), only = coreOnly(g.mineral, d);
   const cur = g.hotspot == null ? "-" : `${g.hotspot}|${g.spot || ""}`;
-  const rows = [...trips].reverse().map(t => { const r = rockStats(t.rocks), tph = t.seconds >= 60 && t.tons ? Math.round(t.tons * 3600 / t.seconds) : null;
-    return `<tr><td>${esc(day(t.start))}</td><td>${esc(shipLabel(t.ship, t.type) || "")}</td><td class="num">${only && !r.rocks ? "" : r.rocks}</td>` +
-      `<td class="num">${g.mineral && r.rocks ? `${r.found} · ${r.pct} %` : ""}</td><td class="num">${g.mineral ? pc0(r.avg) : ""}</td><td class="num">${g.mineral && r.rocks ? `${r.per.toFixed(1)} %` : ""}</td>` +
-      (cores ? (c => `<td class="num"${c ? ` title="${esc(coresTitle({...c, few: false}, d))}"` : ""}>${!c ? "" : c.cracked ? `${c.cracked} × ${Math.round(c.each)} t${c.perH != null ? ` · ${c.perH.toFixed(1)}/h` : ""}` : `${c.found} found`}</td>`)(coreStats([t], g.mineral, d)) : "") +
+  const rows = [...trips].reverse().map(t => { const r = rockStats(t.rocks), tph = t.seconds >= 60 && t.tons ? Math.round(t.tons * 3600 / t.seconds) : null, c = coreStats([t], g.mineral, d);
+    const core = only && c && c.cracked;
+    return `<tr><td>${esc(day(t.start))}</td><td>${esc(shipLabel(t.ship, t.type) || "")}</td><td class="num">${only && !r.rocks ? t.rated || "" : r.rocks}</td>` +
+      (core ? `<td class="num">${c.had} · ${c.pct} %</td><td class="num">${Math.round(c.each)} t</td><td class="num">${c.per.toFixed(1)} t</td>` : `<td class="num">${g.mineral && r.rocks ? `${r.found} · ${r.pct} %` : ""}</td><td class="num">${g.mineral ? pc0(r.avg) : ""}</td><td class="num">${g.mineral && r.rocks ? `${r.per.toFixed(1)} %` : ""}</td>`) +
+      (cores ? `<td class="num"${c ? ` title="${esc(coresTitle({...c, few: false}, d))}"` : ""}>${!c ? "" : c.cracked ? `${c.cracked} × ${Math.round(c.each)} t${c.perH != null ? ` · ${c.perH.toFixed(1)}/h` : ""}` : `${c.found} found`}</td>` : "") +
       `<td class="num">${cmNum(t.tons)} t</td><td class="num">${tph ?? ""}</td><td class="num">${t.prospectors && t.tons ? (t.tons / t.prospectors).toFixed(1) : ""}</td>` +
       `<td><select data-hstrip="${esc(t.start)}" data-sys="${esc(g.system)}" title="the hotspot this trip was at">${opts.map(([v, w]) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(w)}</option>`).join("")}</select></td></tr>`; });
   return note + rocksChartHtml(g, d, width) + `<table class="hstrips"><thead><tr><th>Trip (UTC)</th><th>Ship</th><th class="num">Rocks</th><th class="num">Found</th><th class="num">Avg</th><th class="num">Per rock</th>${cores ? `<th class="num">Cores</th>` : ""}` +

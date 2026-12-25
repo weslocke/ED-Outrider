@@ -116,8 +116,8 @@ def by_login(trip, logins):
 
 
 def session_hotspots(trips, logins):
-    """{login: [{system, system_name, ring, hotspot, spot, guess, mineral, note, tons (None when a trip went on through a
-    relog), prospected, rocks: the mineral's share in each counted one, prospects: shown (for the page's hits), cores: cores_shown}]}, each login's hotspots in the order mined."""
+    """{login: [{system, system_name, ring, hotspot, spot, guess, mineral, note, tons, seconds, prospectors, collectors
+    and refined (None when a trip went on through a relog: they are the trip's, not the login's), prospected, rocks: the mineral's share in each counted one, prospects: shown (for the page's hits), cores: cores_shown}]}, each login's hotspots in the order mined."""
     out = {}
     for t in trips:
         for login, part in by_login(t, logins).items():
@@ -125,8 +125,10 @@ def session_hotspots(trips, logins):
                 continue
             g = out.setdefault(login, {}).setdefault((t["system"], t["ring"], t["hotspot"], t["spot"], t["guess"]), dict(
                 {k: t[k] for k in ("system", "system_name", "ring", "hotspot", "spot", "guess", "note")},
-                refined={}, tons=0, prospected=0, parts=[], cores=[]))
-            g["tons"] = g["tons"] + t["tons"] if part["whole"] and g["tons"] is not None else None
+                refined={}, whole=True, tons=0, seconds=0, prospectors=0, collectors=0, prospected=0, parts=[], cores=[]))
+            g["whole"] = g["whole"] and part["whole"]
+            for k in ("tons", "seconds", "prospectors", "collectors"):
+                g[k] += t[k]
             for k, v in t["refined"].items():
                 g["refined"][k] = g["refined"].get(k, 0) + v
             g["prospected"] += len(part["rocks"])
@@ -136,7 +138,8 @@ def session_hotspots(trips, logins):
         rows = []
         for g in gs.values():
             mineral = g["hotspot"] or g["guess"] or most(g["refined"])
-            rows.append(dict({k: v for k, v in g.items() if k not in ("parts", "refined")}, mineral=mineral,
+            own = {} if g["whole"] else dict.fromkeys(("tons", "seconds", "prospectors", "collectors", "refined"))
+            rows.append(dict({k: v for k, v in g.items() if k not in ("parts", "whole")}, **own, mineral=mineral,
                              rocks=series(g["parts"], mineral), prospects=shown(g["parts"])))
         out[login] = rows
     return out

@@ -604,7 +604,7 @@ t("S21: the recap's words: tons, the time spoken, the rate, motherlodes", () => 
   eq(`miningRecapText({ring: "A Ring", tons: 30, seconds: 1800, motherlodes: 0, stints: 1}).say`, "A Ring: 30 tons in 30 minutes, 60 an hour.");
 });
 t("Core mining (2026-12-25): a hotspot rated by its cores", () => {
-  const trip = (cores, seconds, tons, prospectors) => ({start: "2026-12-25T00:00:00Z", end: "2026-12-25T01:00:00Z", ship: "Digger", type: "python", seconds, tons, prospectors, rocks: [], cores});
+  const trip = (cores, seconds, tons, prospectors) => ({start: "2026-12-25T00:00:00Z", end: "2026-12-25T01:00:00Z", ship: "Digger", type: "python", seconds, tons, prospectors, rocks: [], cores, rated: prospectors * 2});
   const R = "rhodplumsite", a = trip([[R, 1, 16], [R, 0, 0], ["monazite", 1, 14]], 3600, 30, 9), none = trip([], 1800, 0, 6), laser = trip([], 7200, 300, 40);
   const d = {names: {[R]: "Rhodplumsite", monazite: "Monazite"}, spots: {}, per_ton: {}, core_only: [R, "monazite"], hotspots: []};
   // the trip that found nothing counts at a hotspot only cores give; the laser trip never does
@@ -621,9 +621,13 @@ t("Core mining (2026-12-25): a hotspot rated by its cores", () => {
   const t2 = page([g, plat]), t1 = page([plat]);
   ev("CM.hotOpen = null; miningSet({minerals: []})"); w.__m = keep; ev("MINING.d = __m");
   if (min == null) ev(`localStorage.removeItem("mining")`); else { w.__k = min; ev(`localStorage.setItem("mining", __k)`); }
-  assert.strictEqual(line, "Rhodplumsite: 1 stint · 40 t/h · 3 cores (2 cracked, 30 t, 15 each), 1.3/h");
-  const row = [...t2.querySelectorAll("#cmHotspots > tbody > tr")].find(tr => tr.textContent.includes("Rhodplumsite")), cells = [...row.children];
-  assert.deepStrictEqual([cells.length, cells[2].textContent, cells[5].textContent, cells[6].textContent], [12, "", "1.3/h · 2 × 15 t", ""]);   // no hits by a platinum call-out
+  assert.strictEqual(line, "Rhodplumsite: 1 stint · 40 t/h · cores 3/30 (10 %), 2 cracked · avg 15 t · 1.3/h");
+  // by per rock: the core hotspot before a hotspot of few rocks, not last of all (the author's run, 2026-12-25)
+  const row = t2.querySelector("#cmHotspots > tbody > tr"), cells = [...row.children];
+  assert.deepStrictEqual([cells.length, cells[2].textContent, cells[5].textContent, cells[6].textContent], [12, "3/30 · 10 %", "1.3/h · 2 × 15 t", ""]);   // no hits by a platinum call-out
+  assert.deepStrictEqual([cells[3].textContent, cells[4].textContent], ["15 t", "1.0 t"]);
+  assert.deepStrictEqual([...t2.querySelectorAll(".hstrips tbody tr")].map(x => [...x.children].slice(2, 7).map(y => y.textContent)),
+    [["12", "", "", "", ""], ["18", "3 · 17 %", "15 t", "1.7 t", "2 × 15 t · 2.0/h"]]);
   assert.ok(cells[5].title.includes("Monazite: 1 core, 14 t") && cells[5].title.includes("5.0 prospector limpets"), cells[5].title);
   assert.ok(t2.querySelector("[data-hotsort=cores]") && t2.querySelector(".hsdetail > td").colSpan === 12);
   assert.ok([...t2.querySelectorAll(".hstrips td")].some(x => x.textContent === "2 × 15 t · 2.0/h"));
@@ -632,13 +636,19 @@ t("Core mining (2026-12-25): a hotspot rated by its cores", () => {
 t("Core mining (2026-12-25): the recap and a session say what the cores gave", () => {
   const r = JSON.parse(ev(`JSON.stringify(miningRecapText({ring: "A Ring", tons: 144, seconds: 7200, motherlodes: 11, cracked: 9, core_tons: 144, stints: 1}))`));
   assert.deepStrictEqual([r.body, r.say], ["72 t/h · 9 cores, 144 t, 16 a core · 1 stint", "A Ring: 144 tons in 2 hours, 72 an hour, 9 cores, 16 tons a core."]);
-  const h = (cores, rocks) => ({system: "9", system_name: "Sys", ring: "A Ring", hotspot: "opal", spot: null, guess: null, mineral: "opal", note: null, tons: 45, prospected: 20, rocks, cores});
-  const cell = (hs, n) => new w.DOMParser().parseFromString(ev(`cmdrSessionsHtml(${JSON.stringify({sessions: [{start: "2026-12-25T00:00:00Z", ship: "python", mining: {ships: [], tons: 45, refined: {}, prospected: 20,
-    motherlodes: n, content: {}, places: [], hotspots: hs}}], totals: {combat: {}, mining: {}}, hotspots: {hotspots: [], names: {}, spots: {}}})})`), "text/html").querySelector("#cmMining tbody tr").children[6].textContent;
+  const h = (cores, rocks) => ({system: "9", system_name: "Sys", ring: "A Ring", hotspot: "opal", spot: null, guess: null, mineral: "opal", note: null, tons: 45, seconds: 1800, prospectors: 25, collectors: 4, refined: {opal: 45}, prospected: 20, rocks, cores,
+    prospects: Array(20).fill([{}, 1])});
+  const cells = (hs, n, at) => new w.DOMParser().parseFromString(ev(`cmdrSessionsHtml(${JSON.stringify({sessions: [{start: "2026-12-25T00:00:00Z", ship: "python", mining: {ships: [], tons: 45, refined: {}, prospected: 20,
+    motherlodes: n, content: {}, places: [], hotspots: hs}}], totals: {combat: {}, mining: {}}, hotspots: {hotspots: [], names: {opal: "Void Opal"}, spots: {}}})})`), "text/html").querySelectorAll("#cmMining tbody tr")[at].children;
+  const cell = (hs, n) => cells(hs, n, 0)[6].textContent;
   const o = t => ["opal", t ? 1 : 0, t];
-  assert.strictEqual(cell([h([o(14), o(0), o(14), o(17), o(0)], [])], 5), "20 · 5 cores (3 cracked, 45 t, 15 each)");
+  assert.strictEqual(cell([h([o(14), o(0), o(14), o(17), o(0)], [])], 5), "20 · cores 5/20 (25 %), 3 cracked · avg 15 t · 6.0/h");
   assert.strictEqual(cell([h([o(0)], [])], 1), "20 · 1 core");
   assert.strictEqual(cell([], 0), "20");
+  // several hotspots: each row has its own what, t/h, limpets and time
+  const sub = [...cells([h([o(45)], []), h([], [])], 1, 1)].map(x => x.textContent);
+  assert.deepStrictEqual([sub[3], sub[4], sub[5], sub[6], sub[7]], ["45 t", "Void Opal 45", "90", "20 · cores 1/20 (5 %) · avg 45 t · 2.0/h", "25 / 4"]);
+  assert.ok(sub[8]);
 });
 t("Plan 2026-11-06 part 3: the recap's card names the best rock, the voice does not", () => {
   const m = `{ring: "4 B Ring", tons: 86, seconds: 4200, motherlodes: 0, stints: 1, best: ["platinum", "Platinum", 38.4]}`;

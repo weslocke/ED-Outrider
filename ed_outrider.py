@@ -12899,7 +12899,8 @@ class State:
         cores = json.loads(row["cores"] or "[]")
         if cores:   # core mining: from the first core found on
             open_ = [c for c in cores if c[2]]
-            bits.append(f"cores {len(cores)} found")
+            seen = max(len(cores), sum(1 for p in outrider.mining.rocks(json.loads(row["prospects"] or "[]")) if p[1]))
+            bits.append(f"cores {len(cores)}/{seen} ({round(len(cores) * 100 / seen)} %)")
             if open_:
                 last = max(open_, key=lambda c: c[2])
                 bits += [f"{len(open_)} cracked", f"{sum(c[3] for c in open_)} t"]
@@ -12959,7 +12960,7 @@ class State:
         stints, seconds (drop to last activity), tons and refined {mineral: t}, by_ship [{id, name, type, tons, seconds}],
         motherlodes, cracked, prospectors, prospects [[{mineral: %}, untouched]] (the page rates them against your
         call-out's minerals; a rock prospected again in its trip counts as touched), trips [{start, end, open, ship, type,
-        seconds, tons, prospectors, marked, rocks: the mineral's share in each untouched one, cores: cores_shown}], first
+        seconds, tons, prospectors, marked, rocks: the mineral's share in each untouched one, rated: how many those are, cores: cores_shown}], first
         and last (the latest stint's start). last_end: the latest closed stint's end; open_stint {start, ship_id, tons,
         seconds, refined, prospects (how many of `prospects`, at their end), prospectors}: the stint under way, so the page
         can tell your record before it (the review's #9). per_ton: what your mined ore sold for, by mineral (mining_sales,
@@ -13000,7 +13001,7 @@ class State:
             g["mineral"] = g["hotspot"] or g["guess"] or outrider.mining.most(g["refined"])
             g["trips"] = [dict({k: t[k] for k in ("start", "end", "ship", "seconds", "tons", "prospectors", "marked")}, type=t["ship_type"],
                                open=t["open"] == 1, rocks=outrider.mining.series(t["counted"], g["mineral"]),
-                               cores=outrider.mining.cores_shown(t["cores"])) for t in g["trips"]]
+                               rated=sum(1 for p in t["counted"] if p[1]), cores=outrider.mining.cores_shown(t["cores"])) for t in g["trips"]]
             minerals.update(c[0] for t in g["trips"] for c in t["cores"] if c[0])
         minerals |= {k for x in spots.values() for k in x} | {g["mineral"] for g in groups.values() if g["mineral"]}
         per_ton = {r[0]: round(r[1] / r[2]) for r in self.db.execute(

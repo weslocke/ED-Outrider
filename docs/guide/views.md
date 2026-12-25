@@ -734,8 +734,9 @@ to the next.
   - **Where** is the system and the ring, or the body your SRV mined on, with 🎯; "+1" when the session mined in more
     places, named in its hover.
   - **Prospected** says how many rocks had the hotspot's own mineral and how much of it on average: "102 · Platinum 52/99
-    (53 %) · avg 29 % · hits 25 %" (the hit rate, below). A session at several hotspots has a row for each under it.
-    Core mining adds "5 cores (3 cracked, 45 t, 15 each)".
+    (53 %) · avg 29 % · hits 25 %" (the hit rate, below). A session at several hotspots has a row for each under it,
+    with its own tons, minerals, tons an hour, limpets and time.
+    Core mining says "71 · cores 8/71 (11 %) · avg 16 t · 5.6/h".
   - What the SRV's refinery collected on a planet is shown apart, and is not in the tons an hour.
   - **Sold** is what the ore you mined sold for in that login, wherever and whenever you mined it (a login where you
     only sold shows 0 t refined).
@@ -753,7 +754,8 @@ it counts as a stint.
   cracked an hour, how many, and the tons each gave. Its hover adds the prospector limpets for each core found and the
   cores by mineral.
   - Void Opals, Alexandrite, Rhodplumsite and the others only cores give never show in a prospected rock's percentages,
-    so their hotspots have no found, average or per rock, and no hit rate once you cracked a core there.
+    so there the same three figures are of the cores, in tons: **Found** 8/71 · 11 % (rocks that were cores), **Avg**
+    16 t (a core), **Per rock** 1.7 t (over every rock). No hit rate once you cracked a core there.
   - The hour counts the trips you cracked a core in, and at a hotspot of such a mineral the trips that brought nothing
     too. A trip that only lasered is left out. Under 5 cores the figures are dimmed.
   - The game never says which core a ton came from: it is counted to the last one you cracked.

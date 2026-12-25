@@ -349,6 +349,7 @@ class Stints(unittest.TestCase):
         self.login(-5)
         self.drop(0, dest=self.HOT)
         self.prospect(5, platinum=30.0)
+        self.j.handle({"event": "LaunchDrone", "timestamp": self.at(6), "Type": "Prospector"})
         self.refine(10, "platinum")
         self.leave(20)
         self.drop(30, dest=dict(self.HOT, Name="$SAA_RingHotspot:#type=$Painite_name;;"))
@@ -359,6 +360,9 @@ class Stints(unittest.TestCase):
         got = self.state.commander_sessions(now=ed_outrider.ts_seconds(self.at(100)))["sessions"]
         rows = [[(h["ring"], h["hotspot"], h["tons"], h["prospected"], h["rocks"]) for h in s["mining"]["hotspots"]] for s in got]
         self.assertEqual(got[1]["mining"]["hotspots"][0]["prospects"], [[{"platinum": 30.0}, 1]])   # every mineral: the page's hits
+        # a whole trip's what, time and limpets on its row (2026-12-25: they were blank); none for one split by a relog
+        figs = [[(h["refined"], h["seconds"], h["prospectors"]) for h in x["mining"]["hotspots"]] for x in got]
+        self.assertEqual(figs, [[(None, None, None)], [({"platinum": 1}, 10, 1), (None, None, None)]])
         self.assertEqual(rows, [[("4 B Ring", "painite", None, 1, [0])],
                                 [("4 B Ring", "platinum", 1, 1, [30.0]), ("4 B Ring", "painite", None, 1, [10.0])]])
 
@@ -382,7 +386,7 @@ class Stints(unittest.TestCase):
         self.assertNotIn("cores", text())
         self.prospect(10, lode="Rhodplumsite", gold=12.5)
         self.prospect(15, lode="Rhodplumsite", gold=12.5)        # the same rock again
-        self.assertIn(" · cores 1 found", text())
+        self.assertIn(" · cores 1/2 (50 %)", text())
         self.crack(60)
         for i in range(12):
             self.refine(70 + i, "rhodplumsite")
@@ -392,7 +396,7 @@ class Stints(unittest.TestCase):
         self.crack(260)
         for i in range(10):
             self.refine(270 + i, "monazite")
-        self.assertIn(" · cores 3 found · 2 cracked · 22 t · last Monazite 10 t", text())
+        self.assertIn(" · cores 3/4 (75 %) · 2 cracked · 22 t · last Monazite 10 t", text())
         self.refine(900, "monazite")                             # long after: not the core's
         self.assertEqual(self.cores(), [["rhodplumsite", 1, 12], ["serendibite", 0, 0], ["monazite", 1, 10]])
         d = self.state.mining_hotspots()
