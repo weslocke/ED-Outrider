@@ -2,6 +2,11 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · Review round 16, batch 4: nine pictures retaken
+- **Overview** (both sizes), **Nearby** and **Boxel** with the key for the icons; **Cargo** and **Materials** with the
+  carrier's Category column; **Plot Route** (Highway, trade) with Cancel plot; **CMDR** with what the data aboard is worth.
+- All have the 🔔 and the Data tile's two columns; its upload counts are examples.
+
 ## 2026-12-25 · Review round 16, batch 3: the guides catch up with core mining
 - **Core mining** in the README, the voice, Now and overlay guides; the examples no longer give a core-only mineral
   laser figures.
