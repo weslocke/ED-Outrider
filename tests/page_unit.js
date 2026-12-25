@@ -609,6 +609,7 @@ t("The carrier's cargo sorts by its headings (2026-12-25)", () => {
   w.__cg = {ship: {lines: []}, carrier: {name: "C", total: 0, reported: null, lines: [line("tritium", "Tritium", "Chemicals", 2100), line("oddity", "Oddity", "", 5000),
     line("water", "Water", "Chemicals", 300), line("gold", "Gold", "Metals", 640)]}};
   ev("w0 = cargoData; renderCargo(__cg)".replace("w0", "window.__cg0"));
+  const fresh = ev(`JSON.stringify(sortKeys.cargo)`);   // render() marks the headings from sortKeys alone (review 2026-12-25 #16)
   const rows = () => [...w.document.querySelectorAll("#carrierCargo tbody tr")].map(r => r.dataset.cid).join(" ");
   const on = () => [...w.document.querySelectorAll("#carrierCargo th.on")].map(x => x.dataset.sort + (x.classList.contains("rev") ? " rev" : "")).join();
   const click = k => { w.document.querySelector(`#carrierCargo th[data-sort="${k}"]`).click(); return [rows(), on()]; };
@@ -618,8 +619,26 @@ t("The carrier's cargo sorts by its headings (2026-12-25)", () => {
   ev("__was ? sortKeys.cargo = __was : delete sortKeys.cargo; __sorts ? store.set('sorts', __sorts) : localStorage.removeItem('sorts')");
   assert.deepStrictEqual(got, [["oddity tritium gold water", "stock"], ["tritium water gold oddity", "category"], ["oddity gold water tritium", "category rev"],
     ["oddity tritium gold water", "stock"], ["gold oddity tritium water", "name"]]);
-  assert.deepStrictEqual([cell, focus], ["Metals", "name"]);
+  assert.deepStrictEqual([cell, focus, fresh], ["Metals", "name", '"stock"']);
 });
+t("Review 2026-12-25 #15: a ring's trips with no known hotspot are one line, whatever each refined", () => {
+  const g = (guess, stints, tons) => ({...HSG, system: "9", ring: "4 B Ring", hotspot: null, spot: null, guess, mineral: guess, note: null, stints, tons, seconds: 3600, refined: {[guess]: tons}, ships: [{id: 1, name: "Digger", tons, seconds: 3600}]});
+  const keep = ev("MINING.d");
+  ev(`MINING.d = ${JSON.stringify({names: {}, spots: {}, per_ton: {}, core_only: [], hotspots: [g("platinum", 2, 60), {...HSG, system: "9", ring: "4 B Ring", hotspot: "platinum"}, g("painite", 1, 40)]})}`);
+  const got = JSON.parse(ev(`JSON.stringify(ringRecord({name: "4", ring_details: [{name: "B Ring"}]}, "9")["B Ring"].map(hotspotLine))`));
+  w.__m = keep; ev("MINING.d = __m");
+  assert.strictEqual(got.length, 2);
+  assert.ok(got[1].startsWith("hotspot not known: 3 stints · 50 t/h"), got[1]);
+});
+later.push(["Review 2026-12-25 #14: Sessions' Hotspots follow a mark made in another window", async () => {
+  const keep = [ev("MINING.d"), ev("MINING.v"), ev("CM.data.sessions"), w.fetch];
+  w.fetch = async () => ({ok: true, json: async () => ({hotspots: [], names: {}, spots: {}, mark: "new"})});
+  ev(`CM.data.sessions = {hotspots: {mark: "old"}}`);
+  await ev("loadMining()");
+  const got = ev("CM.data.sessions.hotspots.mark");
+  w.fetch = keep[3]; w.__k3 = keep; ev("MINING.d = __k3[0]; MINING.v = __k3[1]; CM.data.sessions = __k3[2]");
+  assert.strictEqual(got, "new");
+}]);
 t("Core mining (2026-12-25): a hotspot rated by its cores", () => {
   const trip = (cores, seconds, tons, prospectors) => ({start: "2026-12-25T00:00:00Z", end: "2026-12-25T01:00:00Z", ship: "Digger", type: "python", seconds, tons, prospectors, rocks: [], cores, rated: prospectors * 2});
   const R = "rhodplumsite", a = trip([[R, 1, 16], [R, 0, 0], ["monazite", 1, 14]], 3600, 30, 9), none = trip([], 1800, 0, 6), laser = trip([], 7200, 300, 40);

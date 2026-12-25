@@ -2,6 +2,13 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · Review round 16, batch 2: the hotspot record in other windows, small page fixes
+- **Sessions' Hotspots** (#14) follow a mark or note made in another window.
+- **Here** (#15): a ring's trips with no known hotspot are one line, not one for each mineral.
+- **The carrier's cargo** (#16): Stock keeps its ▾ until you sort by another heading.
+- **The example config** (#11): `bio_min_footfall` covers the violet highlight and the FSS bio call-out too.
+- **Tests:** page_unit.
+
 ## 2026-12-25 · Review round 16, batch 1: a core's tons, and your word on a hotspot
 - **Laser tons counted as the core's** (#8) for as long as you mined on, where lasers give its mineral too: such a core now
   stops 10 minutes after the crack, or at 20 t.

@@ -90,7 +90,7 @@ const SORT_TABLES = {nearTable: "near", firstsTable: "firsts", bmTable: "bm", sT
 const SORT_DEFAULT = {near: "distance", firsts: "distance", bm: "distance", search: "distance", here: "max", left: "distance", cargo: "stock"};
 const sortKey = t => String(sortKeys[t] || SORT_DEFAULT[t]).replace(/^-/, "");
 const sortWith = (t, cmp) => String(sortKeys[t] || "").startsWith("-") ? (a, b) => cmp(b, a) : cmp;
-const sortKeys = Object.assign({near: store.get("sort", "distance"), firsts: "distance", bm: "distance", search: "distance", here: "max", left: "distance"},
+const sortKeys = Object.assign({near: store.get("sort", "distance"), firsts: "distance", bm: "distance", search: "distance", here: "max", left: "distance", cargo: "stock"},
                                store.get("sorts", {}));
 const showVisited = document.getElementById("showVisited");
 const showExplored = document.getElementById("showExplored");
@@ -4475,7 +4475,8 @@ async function loadMining() {
   const v = data && data.mining_version;
   try {
     const r = await fetch("api/mining/hotspots");
-    if (r.ok) { MINING.d = await r.json(); MINING.v = v; miningRedraw(); }
+    // Sessions draws its own answer's copy: the same record (a mark made in another window)
+    if (r.ok) { MINING.d = await r.json(); MINING.v = v; if (CM.data.sessions) CM.data.sessions.hotspots = MINING.d; miningRedraw(); }
   } catch {} finally { MINING.busy = false; }
 }
 const miningMaybeLoad = () => { if (data && data.mining_version != null && data.mining_version !== MINING.v) loadMining(); };
@@ -4710,7 +4711,7 @@ document.addEventListener("click", e => {
   miningPost({action: "trip", system: ml.system, start: ml.start, hotspot: ml.hotspot, spot}).then(ok => {
     if (ok && data.mining_live && data.mining_live.start === ml.start) { data.mining_live = {...data.mining_live, spot}; if (view === "now") renderNow(); } });
 });
-// "Alexandrite: 3 stints · 38 t/h · 41 % hits · found 53 % · 16 % per rock" (Here's ring hover and body card); a guessed
+// "Platinum: 3 stints · 38 t/h · 41 % hits · found 53 %, avg 29 % · 15 % per rock" (Here's ring hover and body card); a guessed
 // hotspot has no figures of its mineral here
 function hotspotLine(g) {
   const s = hotspotStats(g), n = g.stints, r = rockStats(g.hotspot ? groupRocks(g) : []), c = coreStats(g.trips, g.hotspot);
@@ -4722,7 +4723,8 @@ function hotspotLine(g) {
 // your records of a ring by its full or short name in system `sys`, the known hotspots only (of `minerals`, when given)
 const ringGroups = (sys, ring, minerals = null) => ((MINING.d && MINING.d.hotspots) || []).filter(g => g.hotspot && g.system === String(sys) &&
   (g.ring === ring || g.ring_full === ring) && (!minerals || minerals.includes(g.hotspot)));
-// your record of the rings of body `b` in system `sys` (an id64 string): {ring short name: [groups]}
+// your record of the rings of body `b` in system `sys` (an id64 string): {ring short name: [groups]}; the trips whose
+// hotspot is not known are one group, whatever each refined the most
 function ringRecord(b, sys) {
   const out = {};
   for (const g of (MINING.d && MINING.d.hotspots) || []) {
@@ -4732,6 +4734,10 @@ function ringRecord(b, sys) {
     const lone = !!hereData && b.name === hereData.name;
     for (const r of b.ring_details || [])
       if (g.ring === `${b.name} ${r.name}` || (lone && g.ring === r.name)) (out[r.name] = out[r.name] || []).push(g);
+  }
+  for (const [ring, gs] of Object.entries(out)) {
+    const guessed = gs.filter(g => g.hotspot == null);
+    if (guessed.length > 1) out[ring] = [...gs.filter(g => g.hotspot != null), {...hotspotsMerged(guessed), guess: null}];
   }
   return out;
 }
