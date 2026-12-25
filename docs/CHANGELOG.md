@@ -2,6 +2,10 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · The Hotspots table's Hits hover says what a hit is
+- "25 of 99 rocks not mined before" read as if 25 had not been mined (the author): it now says they met your call-out.
+- **Tests:** the smoke's mining block.
+
 ## 2026-12-25 · The hotspot record, by its own mineral
 - **Why:** which hotspot is worth going back to (the author). The game's High / Medium / Low content is engineering
   materials: of his 101 rocks, "High" had the least platinum. It is no longer shown.

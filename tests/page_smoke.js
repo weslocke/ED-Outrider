@@ -11978,6 +11978,7 @@ const releasePayloads = async () => {
       got.hCard = [...hcard.querySelectorAll(".hs.mrec")].map(x => x.textContent);
       const ht = new w.DOMParser().parseFromString(w.eval(`hotspotsHtml(MINING.d)`), "text/html");
       got.hTable = [...ht.querySelectorAll("#cmHotspots tbody tr")].map(tr => [1, 5, 6, 7, 9].map(i => tr.children[i].textContent.trim()));
+      got.hHitsTitle = ht.querySelector("#cmHotspots tbody tr").children[5].title;
       // 2026-12-25: the figures of its own mineral on a Search hit (a mined hotspot only) and in the body panel; Now's 1 | 2
       got.hSearch = w.eval(`(() => { const keep = MINING.d, was = [window.fetch, data]; const g = {...MINING.d.hotspots[0], ring_full: "Sys 4 B Ring", mineral: "alexandrite", trips: [{start: "S", rocks: [40, 0]}]};
         MINING.d = {...MINING.d, hotspots: [g], spots: {}};
@@ -12090,6 +12091,7 @@ const releasePayloads = async () => {
              ["nothing", [], [[100, "price", false], [10000, "near", true]]],
              ["ownHere", [["Your carrier, here in the system: somewhere to unload.", "limpets"]], [[100, "price", false], [10000, "near", true]]]],
       sellLeft: [],
+      hHitsTitle: "1 of 2 rocks were hits: they met your call-out in Settings → Mining. Rocks already mined are not counted.",
       hSearch: JSON.stringify([["yours, Alexandrite: 20 % per rock", "", "", "", "1*,2", true, ""],
         [["api/mining/hotspots", {action: "trip", system: "9", start: "S2", hotspot: "platinum", spot: null}], ["api/mining/hotspots", {action: "trip", system: "9", start: "S2", hotspot: "platinum", spot: 2}]]]),
       hTable: [["2", "50 %", "40 Digger", "6.0M*", "80 t"], ["1", "", "", "", "0 t"]],

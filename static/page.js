@@ -16142,7 +16142,7 @@ function hotspotsHtml(d) {
       `${sysAimBtn(g.system_name, g.system)}</td><td class="num c1hide">${cmNum(g.stints)}</td>` +
       `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `${r.found}/${r.rocks} <span class="c1hide">· ${r.pct} %</span>` : ""}</td><td class="num${dim}"${rt}>${pc0(r.avg)}</td>` +
       `<td class="num${dim}"${rt}>${r.rocks && g.mineral ? `<b>${r.per.toFixed(1)} %</b>` : ""}</td>` +
-      `<td class="num c2hide" title="${s.hits != null ? `${s.hits} of ${s.rated} rocks not mined before` : "tick the call-out's minerals in Settings → Mining"}">${s.rate != null ? `${s.rate} %` : ""}</td>` +
+      `<td class="num c2hide" title="${s.hits != null ? `${s.hits} of ${s.rated} rock${s.rated === 1 ? " was a hit: it" : "s were hits: they"} met your call-out in Settings → Mining. Rocks already mined are not counted.` : "tick the call-out's minerals in Settings → Mining"}">${s.rate != null ? `${s.rate} %` : ""}</td>` +
       `<td class="num">${s.tph != null ? `<b>${Math.round(s.tph)}</b> <span class="unk c1hide">${esc(shipLabel(s.best.name, s.best.type) || "")}</span>` : ""}</td>` +
       `<td class="num c2hide"${s.partial ? ` title="only the minerals you have sold are priced"` : ""}>${s.crh != null ? `${esc(credits(s.crh))}${s.partial ? "*" : ""}` : ""}</td>` +
       `<td class="num c2hide" title="tons refined for each prospector limpet launched">${g.prospectors && g.tons ? (g.tons / g.prospectors).toFixed(1) : ""}</td>` +
