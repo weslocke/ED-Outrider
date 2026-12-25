@@ -102,6 +102,7 @@ it holds most, limpets, minutes to full and this stint's hits.
 
 - **Limpets:** under 10, how many more your materials could make: "limpets 4 (+12 by synthesis)".
 - **Hits:** with minerals ticked for the call-out, this stint's hits ("hits 3/8").
+- **Cores:** once you have found one, "cores 3 found · 2 cracked · 31 t · last Alexandrite 18 t".
 - **Which hotspot:** at a ring with several of the mineral you dropped on, "Platinum: 1 2": click the one you are at, since
   the game names them alike.
 - **Your note on it:** ✎ opens a field on the line. ✓, Enter or a tap elsewhere saves it, as does closing a

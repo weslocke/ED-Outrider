@@ -889,7 +889,7 @@ def strip_panel(info, pal, size="normal"):
     top row, which stays centred, a name costs its width twice and ordinary systems had no room), Hostile in red. info: {name, region, star, sol_ly, reference: {name, ly} or None, total, found,
     all_found, honked, value_now,
     value_max, first, firsts, mapped, planets, in_spansh, standing: {security, faction, rep}, mining}. While you mine in a
-    ring (mining D), a third line: `mining`, the mining strip in words. Its width follows its text."""
+    ring (mining D), a third line (more if long): `mining`, the mining strip in words. Its width follows its text."""
     if not info or not info.get("name"):
         return None
     sep = ("  ·  ", pal["muted"], size, False)
@@ -920,11 +920,16 @@ def strip_panel(info, pal, size="normal"):
         rest.append(("Spansh ✓ (pre-Odyssey)" if old else "Spansh ✓" if info["in_spansh"] else "Spansh ✗ (new to it)",
                      "warn" if old else "muted" if info["in_spansh"] else "warn"))
     two = line(None, rest)
-    three = [(info["mining"], pal["accent"], size, False)] if info.get("mining") else None
+    mining = []   # broken at a " · " where the canvas ends (a core run's figures are long)
+    for bit in (info.get("mining") or "").split(" · ") if info.get("mining") else ():
+        if mining and text_width(f"{mining[-1]} · {bit}", size) <= CANVAS_W - 40 - PAD * 2 - 10:
+            mining[-1] += f" · {bit}"
+        else:
+            mining.append(bit)
     st = info.get("standing") or {}
     level = rep_level(st.get("rep"))
     standing = [(f"{level} with {st['faction']}", pal["bad"] if level == "Hostile" else pal["muted"], size, False)] if level and st.get("faction") else None
-    lines = [one] + ([two] if two else []) + ([standing] if standing else []) + ([three] if three else [])
+    lines = [one] + ([two] if two else []) + ([standing] if standing else []) + [[(t, pal["accent"], size, False)] for t in mining]
     right = [(st["security"], pal["muted"], size, False)] if st.get("security") else []
     wide = lambda ln: sum(text_width(t, s) for t, _, s, _ in ln)
     # the top row stays centred: room for the right side on both sides of it, so the two never meet

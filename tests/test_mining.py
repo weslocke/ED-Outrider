@@ -351,16 +351,87 @@ class Stints(unittest.TestCase):
         self.prospect(5, platinum=30.0)
         self.refine(10, "platinum")
         self.leave(20)
-        self.drop(30, dest=dict(self.HOT, Name="$SAA_RingHotspot:#type=$Opal_name;;"))
-        self.prospect(35, opal=10.0)
+        self.drop(30, dest=dict(self.HOT, Name="$SAA_RingHotspot:#type=$Painite_name;;"))
+        self.prospect(35, painite=10.0)
         self.relog(40)                                   # LoadGame at 60
         self.prospect(70, gold=50.0)
         self.leave(80)
         got = self.state.commander_sessions(now=ed_outrider.ts_seconds(self.at(100)))["sessions"]
         rows = [[(h["ring"], h["hotspot"], h["tons"], h["prospected"], h["rocks"]) for h in s["mining"]["hotspots"]] for s in got]
         self.assertEqual(got[1]["mining"]["hotspots"][0]["prospects"], [[{"platinum": 30.0}, 1]])   # every mineral: the page's hits
-        self.assertEqual(rows, [[("4 B Ring", "opal", None, 1, [0])],
-                                [("4 B Ring", "platinum", 1, 1, [30.0]), ("4 B Ring", "opal", None, 1, [10.0])]])
+        self.assertEqual(rows, [[("4 B Ring", "painite", None, 1, [0])],
+                                [("4 B Ring", "platinum", 1, 1, [30.0]), ("4 B Ring", "painite", None, 1, [10.0])]])
+
+    def crack(self, s):
+        self.j.handle({"event": "AsteroidCracked", "timestamp": self.at(s), "Body": "Sys 4 B Ring"})
+
+    def cores(self):
+        return [c for h in self.state.mining_hotspots()["hotspots"] for t in h["trips"] for c in t["cores"]]
+
+    def test_each_core_and_its_tons(self):
+        """2026-12-25: a trip keeps each core: a rock prospected twice is one core, the tons go to the core cracked last, one
+        left uncracked gives none, laser tons are nobody's; the hotspot's figures are not percentages of a mineral that no
+        rock ever lists; Now's line and the recap say them."""
+        self.jump(-50)
+        self.j.handle({"event": "Loadout", "timestamp": self.at(1), "Ship": "python", "ShipID": 7, "ShipName": "Digger",
+                       "ShipIdent": "DG", "CargoCapacity": 128, "MaxJumpRange": 20.0, "Modules": [{"Slot": "Slot01", "Item": "int_refinery_size4_class5"}]})
+        self.drop(2, dest=dict(self.HOT, Name="$SAA_RingHotspot:#type=$Rhodplumsite_name;;"))
+        self.j.status_json = {"live": True, "flags": 0}
+        text = lambda: self.state.mining_live(now=ed_outrider.ts_seconds(self.at(1000)))["text"]   # noqa: E731
+        self.prospect(5, gold=12.0)
+        self.assertNotIn("cores", text())
+        self.prospect(10, lode="Rhodplumsite", gold=12.5)
+        self.prospect(15, lode="Rhodplumsite", gold=12.5)        # the same rock again
+        self.assertIn(" · cores 1 found", text())
+        self.crack(60)
+        for i in range(12):
+            self.refine(70 + i, "rhodplumsite")
+        self.refine(85, "gold")
+        self.prospect(100, lode="Serendibite", gold=3.0)         # left alone
+        self.prospect(200, lode="Monazite", gold=7.0)
+        self.crack(260)
+        for i in range(10):
+            self.refine(270 + i, "monazite")
+        self.assertIn(" · cores 3 found · 2 cracked · 22 t · last Monazite 10 t", text())
+        self.refine(900, "monazite")                             # long after: not the core's
+        self.assertEqual(self.cores(), [["rhodplumsite", 1, 12], ["serendibite", 0, 0], ["monazite", 1, 10]])
+        d = self.state.mining_hotspots()
+        self.assertEqual((d["hotspots"][0]["motherlodes"], d["hotspots"][0]["trips"][0]["rocks"]), (3, []))
+        self.assertTrue({"rhodplumsite", "opal"} <= set(d["core_only"]) and "platinum" not in d["core_only"])
+        self.assertEqual(d["names"]["serendibite"], "Serendibite")
+        self.leave(1000)
+        self.dock(1100)
+        self.assertEqual([(m["cracked"], m["core_tons"]) for m in self.j.moments if m["kind"] == "mining_recap"], [(2, 22)])
+
+    def test_a_core_put_right_by_its_tons(self):
+        """The journal never says which asteroid was cracked: the newest core found is taken, and the first ton of an
+        earlier one puts it right; one cracked unprospected is named by its first ton."""
+        self.drop(0)
+        self.prospect(5, lode="Opal", water=12.0)
+        self.prospect(10, lode="Alexandrite", water=9.0)
+        self.crack(60)
+        self.refine(70, "opal")
+        self.refine(71, "opal")
+        self.crack(100)
+        self.refine(110, "alexandrite")
+        self.crack(200)
+        self.refine(205, "water")                                # a laser's
+        self.refine(210, "lowtemperaturediamond")
+        self.assertEqual(self.cores(), [["opal", 1, 2], ["alexandrite", 1, 1], ["lowtemperaturediamond", 1, 1]])
+
+    def test_a_logins_own_cores(self):
+        """Sessions: a trip that went on through a relog gives each login the cores cracked in it."""
+        self.login(-5)
+        self.drop(0, dest=self.HOT)
+        self.prospect(5, lode="Opal", water=12.0)
+        self.crack(10)
+        self.refine(20, "opal")
+        self.relog(40)                                   # LoadGame at 60
+        self.prospect(70, lode="Alexandrite", water=8.0)
+        self.crack(75)
+        self.leave(80)
+        got = self.state.commander_sessions(now=ed_outrider.ts_seconds(self.at(100)))["sessions"]
+        self.assertEqual([[h["cores"] for h in s["mining"]["hotspots"]] for s in got], [[[["alexandrite", 1, 0]]], [[["opal", 1, 1]]]])
 
     def recaps(self):
         return [(m["ring"], m["tons"], m["seconds"], m["motherlodes"], m["stints"], m["top"], m["how"], m["system"])
@@ -569,6 +640,14 @@ class Stints(unittest.TestCase):
             info = {"name": "Sys", "mining": m["text"]}
             texts = [r[0] for it in O.strip_panel(info, pal)["items"] for r in it.get("runs", [])]
             self.assertIn(m["text"], texts)
+            # the cores make it longer: rows of its own, never past the canvas
+            long = " · ".join(["⛏ 4 B Ring", "cores 12 found", "last Low Temperature Diamonds 18 t", "limpets 80 (+12 by synthesis)"] * 3)
+            p = O.strip_panel(dict(info, mining=long), pal)
+            rows = [it["runs"][0][0] for it in p["items"] if it.get("runs")][1:]
+            rows = [r for r in rows if r in long]
+            self.assertEqual(" · ".join(rows), long)
+            self.assertGreater(len(rows), 1)
+            self.assertTrue(all(O.text_width(r, "normal") <= O.CANVAS_W - 40 - O.PAD * 2 - 10 for r in rows))
 
     def test_synthesised_limpets_reach_the_hold(self):
         """Review 8: the strip says "(+N by synthesis)"; following it, the game writes Synthesis and a Cargo count only

@@ -990,9 +990,25 @@ class Figures(unittest.TestCase):
         path = os.path.join(d, "x.sqlite")
         ed_outrider.open_db(path).close()
         s = types.SimpleNamespace(state=types.SimpleNamespace(db_path=path), db=None)
-        before = set(ed_outrider._CODEX_EN)
+        ed_outrider._CODEX_EN.clear()   # other tests' closed connections, whose id the worker's may be given
         self.assertEqual(asyncio.run(ed_outrider.Searcher.off_loop(s, lambda db: list(ed_outrider.codex_en(db)))), [])
-        self.assertEqual(set(ed_outrider._CODEX_EN), before)
+        self.assertEqual(ed_outrider._CODEX_EN, {})
+
+    def test_a_new_database_never_gets_a_closed_ones_codex(self):
+        """2026-12-25: the copy is kept by id(db), which Python gives out again: a test now and then read the codex of
+        the test before."""
+        import sqlite3
+        import unittest.mock
+        connect = sqlite3.connect
+
+        def reused(*a, **kw):
+            db = connect(*a, **kw)
+            ed_outrider._CODEX_EN[id(db)] = ((None, None), ["a closed one's"])
+            return db
+        with unittest.mock.patch.object(sqlite3, "connect", reused):
+            db = ed_outrider.open_db(":memory:")
+        self.addCleanup(db.close)
+        self.assertNotIn(id(db), ed_outrider._CODEX_EN)
 
     def test_sales_at_two_docks_are_two_trips(self):
         """#35: sales under an hour apart were one, whatever lay between."""

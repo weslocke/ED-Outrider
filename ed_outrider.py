@@ -2056,7 +2056,8 @@ def line_wanted(line, name=...):
 #     hotspot record: a rock prospected twice counts once, a trip through a relog is split between its logins
 # 80: a promotion keeps the two readings the rank before was measured over (rank_track's prev), for the CMDR tab's credits
 #     to the next Explorer rank until this rank has its own
-PARSER_VERSION = 80
+# 81: each core of a mining trip is kept (mining_stints' cores: its mineral, found, cracked, tons), for the hotspot record
+PARSER_VERSION = 81
 # 54: ore you mined keeps counting as mined through your carrier (meta mined_carrier: moved there and back, then sold;
 #     the author, 2026-10-14: about half of his mining income went through it)
 # 53: a Vista Genomics sale keeps what each species paid and its name (bio_sales.bio_data: the Earnings' species, exact);
@@ -2082,6 +2083,7 @@ PARSER_VERSION = 80
 # Why each version reads the journals again, in the player's words: said at the start that re-reads (reread_message).
 # Every bump adds its line here too (a test checks PARSER_VERSION has one).
 PARSER_CHANGES = {
+    81: "core mining is tracked: each core you found, cracked and what it gave, so a core hotspot is rated by its cores in CMDR → Sessions",
     80: "right after a promotion past Elite, CMDR's credits to the next Explorer rank go by your own rate in the rank before",
     79: "each hotspot you mined is rated by its own mineral: how many rocks had it and how much, trip by trip, in CMDR → Sessions",
     78: "a body first scanned before the journals told whether anyone had walked there gets its first footfall bonus once a "
@@ -2360,11 +2362,11 @@ CREATE TABLE IF NOT EXISTS own_ring_signals (
     PRIMARY KEY (system, name));
 -- Mining stints (the hotspot record, mining B): a drop into a ring (SupercruiseExit, or a login there) until leaving it,
 -- with every prospect ([{mineral: %}, untouched, ts], untouched: Remaining 100), the tons refined by mineral, motherlodes,
--- cores cracked and limpets launched. From the journal (a re-read rebuilds it); one with no mining in it is not kept.
+-- cores cracked, limpets launched and each core (outrider.mining.core_found). From the journal (a re-read rebuilds it); one with no mining in it is not kept.
 CREATE TABLE IF NOT EXISTS mining_stints (
     start_ts TEXT PRIMARY KEY, system INTEGER, system_name TEXT, ring TEXT, body_id INTEGER, ship_id INTEGER, ship TEXT,
     ship_type TEXT, end_ts TEXT, last_ts TEXT, prospects TEXT, refined TEXT, motherlodes INTEGER, cracked INTEGER,
-    prospectors INTEGER, collectors INTEGER, open INTEGER);
+    prospectors INTEGER, collectors INTEGER, open INTEGER, cores TEXT);
 -- The hotspot a live drop was aimed at (Status.json's Destination; the journal never says): its mineral's commodity id,
 -- "" for none (the ring itself, or nothing targeted). Live only, so kept through a journal re-read.
 CREATE TABLE IF NOT EXISTS mining_hotspot_drops (
@@ -2626,6 +2628,7 @@ def open_db(path, rescan=False, on_reread=None, before_reset=None, reset=True):
     reset False: no re-read here; run() does it in steps (reread_due, its backup off the event loop, reset_journal_data),
     so the starting page answers during the backup (S9)."""
     db = sqlite3.connect(path)
+    _CODEX_EN.pop(id(db), None)   # a closed connection's codex, under an id Python has given out again
     db.row_factory = sqlite3.Row
     try:
         db.executescript(SCHEMA + outrider.uploads.SCHEMA)
@@ -6287,7 +6290,9 @@ class Journals:
                 db.execute("INSERT OR IGNORE INTO mining_marks VALUES (?, ?, ?, ?)", (system, ts, *mark))
             if drop:   # back in the same ring after a long break: still the hotspot you dropped on
                 db.execute("INSERT OR REPLACE INTO mining_hotspot_drops VALUES (?, ?, ?, ?)", (system, ev.get("BodyID"), ts, drop[0]))
-            db.execute("INSERT OR REPLACE INTO mining_stints VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, '[]', '{}', 0, 0, 0, 0, ?)",
+            db.execute("INSERT OR REPLACE INTO mining_stints (start_ts, system, system_name, ring, body_id, ship_id, ship, ship_type, last_ts, "
+                       "prospects, refined, motherlodes, cracked, prospectors, collectors, open, cores) "
+                       "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '{}', 0, 0, 0, 0, ?, '[]')",
                        (ts, system, ev.get("StarSystem"), ev.get("Body"), ev.get("BodyID"), ship.get("ship_id"),
                         ship.get("name"), ship.get("type"), ts, opened))
             if live_event(ts) and name == "SupercruiseExit":
@@ -6305,16 +6310,20 @@ class Journals:
             return
         if name == "MiningRefined" and self.vehicle and ts >= (self.vehicle.get("ts") or ""):
             return   # the SRV's refinery: surface mining, not the ring's
-        fields = {"last_ts": ts}
+        fields, cores = {"last_ts": ts}, json.loads(row["cores"] or "[]")
         if name == "ProspectedAsteroid":
             shares = {outrider.cargo.cid(m.get("Name")): float(m.get("Proportion") or 0)
                       for m in ev.get("Materials") or [] if isinstance(m, dict) and m.get("Name")}
             mats = {k: round(v, 1) for k, v in shares.items()}
             untouched = (ev.get("Remaining") or 0) >= 100
             earlier = json.loads(row["prospects"] or "[]")
-            fields["prospects"] = json.dumps(earlier + [[{k: round(v, 2) for k, v in shares.items()}, int(untouched), ts]])
+            kept = {k: round(v, 2) for k, v in shares.items()}
+            fields["prospects"] = json.dumps(earlier + [[kept, int(untouched), ts]])
             if ev.get("MotherlodeMaterial"):
-                fields["motherlodes"] = (row["motherlodes"] or 0) + 1
+                got = outrider.mining.core_found(cores, outrider.cargo.cid(ev["MotherlodeMaterial"]), ts,
+                                                 again=bool(kept) and any(p[0] == kept for p in earlier))
+                fields["cores"] = json.dumps(got)
+                fields["motherlodes"] = (row["motherlodes"] or 0) + len(got) - len(cores)
             if live_event(ts):
                 lode = ev.get("MotherlodeMaterial")
                 self.moment("prospect", ts, materials=mats, names={k: self.mineral_name(k) for k in mats}, untouched=untouched,
@@ -6326,8 +6335,10 @@ class Journals:
             t = outrider.cargo.cid(ev.get("Type"))
             got[t] = got.get(t, 0) + 1
             fields["refined"] = json.dumps(got)
+            fields["cores"] = json.dumps(outrider.mining.core_ton(cores, t, ts))
         elif name == "AsteroidCracked":
             fields["cracked"] = (row["cracked"] or 0) + 1
+            fields["cores"] = json.dumps(outrider.mining.core_cracked(cores, ts))
         elif name == "LaunchDrone":
             kind = {"Prospector": "prospectors", "Collection": "collectors"}.get(ev.get("Type"))
             if not kind:
@@ -6385,13 +6396,15 @@ class Journals:
         meta_set(self.db, "recap_mark", ts)
         cid, top = refined.most_common(1)[0]
         seconds = sum(max(0, ts_seconds(r["end_ts"] or r["last_ts"] or r["start_ts"]) - ts_seconds(r["start_ts"])) for r in rows)
+        cores = [c for r in rows for c in json.loads(r["cores"] or "[]") if c[2]]
         rocks = prospect_best([p for r in rows for p in json.loads(r["prospects"] or "[]")])
         bk = (cid if cid in rocks else max(rocks, key=rocks.get)) if rocks else None
         self.moment("mining_recap", ts, system=str(pos["id64"]), system_name=pos.get("name") or "",
                     ring=short_name(pos.get("name") or "", ring or ""), tons=tons, seconds=round(seconds),
                     motherlodes=sum(r["motherlodes"] or 0 for r in rows), stints=len(rows),
                     top=[cid, self.mineral_name(cid), refined[cid]], how="dock" if name == "Docked" else "jump",
-                    best=[bk, self.mineral_name(bk), rocks[bk]] if bk else None)
+                    best=[bk, self.mineral_name(bk), rocks[bk]] if bk else None,
+                    cracked=len(cores), core_tons=sum(c[3] for c in cores))
 
     def note_station(self, name, ev, ts):
         """A station's name by its market (the stations table): where you docked, and the station a shipyard or outfitting
@@ -12883,6 +12896,15 @@ class State:
         bits = [f"⛏ {ring}" + (f" · {name}{f' {spot}' if spot else ''}" if name else "")]
         if tph:
             bits.append(f"{round(tph)} t/h")
+        cores = json.loads(row["cores"] or "[]")
+        if cores:   # core mining: from the first core found on
+            open_ = [c for c in cores if c[2]]
+            bits.append(f"cores {len(cores)} found")
+            if open_:
+                last = max(open_, key=lambda c: c[2])
+                bits += [f"{len(open_)} cracked", f"{sum(c[3] for c in open_)} t"]
+                if last[0]:
+                    bits.append(f"last {j.mineral_name(last[0])} {last[3]} t")
         if free is not None:
             bits.append(f"hold {count:g}/{cap:g} t" + (f" ({', '.join(f'{j.mineral_name(k)} {v}' for k, v in held)})" if held else ""))
         synth = j.limpets_synth(free)
@@ -12908,7 +12930,8 @@ class State:
     def mining_trips(self):
         """Every mining trip (a stint), oldest first: {system, system_name, ring (its full name), start, end, open, ship_id,
         ship, ship_type, seconds (drop to last activity), tons, refined, motherlodes, cracked, prospectors, collectors,
-        hotspot, spot, guess (outrider.mining.place), marked (by you), note, counted (outrider.mining.rocks)}."""
+        hotspot, spot, guess (outrider.mining.place), marked (by you), note, counted (outrider.mining.rocks), cores
+        (outrider.mining.core_found)}."""
         db = self.db
         drops = {(r["system"], r["body_id"], r["start_ts"]): r["hotspot"] for r in db.execute("SELECT * FROM mining_hotspot_drops")}
         marks = {(r["system"], r["start_ts"]): (r["hotspot"], r["spot"]) for r in db.execute("SELECT * FROM mining_marks")}
@@ -12924,7 +12947,7 @@ class State:
                         "refined": refined, "motherlodes": r["motherlodes"] or 0, "cracked": r["cracked"] or 0,
                         "prospectors": r["prospectors"] or 0, "collectors": r["collectors"] or 0, "hotspot": hotspot, "spot": spot,
                         "guess": guess, "marked": bool(mark), "note": notes.get((r["system"], r["ring"], hotspot, spot or 0)),
-                        "counted": outrider.mining.rocks(json.loads(r["prospects"] or "[]"))})
+                        "counted": outrider.mining.rocks(json.loads(r["prospects"] or "[]")), "cores": json.loads(r["cores"] or "[]")})
         return out
 
     def mining_hotspots(self, trips=None):
@@ -12936,12 +12959,12 @@ class State:
         stints, seconds (drop to last activity), tons and refined {mineral: t}, by_ship [{id, name, type, tons, seconds}],
         motherlodes, cracked, prospectors, prospects [[{mineral: %}, untouched]] (the page rates them against your
         call-out's minerals; a rock prospected again in its trip counts as touched), trips [{start, end, open, ship, type,
-        seconds, tons, prospectors, marked, rocks: the mineral's share in each untouched one}], first
+        seconds, tons, prospectors, marked, rocks: the mineral's share in each untouched one, cores: cores_shown}], first
         and last (the latest stint's start). last_end: the latest closed stint's end; open_stint {start, ship_id, tons,
         seconds, refined, prospects (how many of `prospects`, at their end), prospectors}: the stint under way, so the page
         can tell your record before it (the review's #9). per_ton: what your mined ore sold for, by mineral (mining_sales,
         your own carrier left out); names: the minerals' display names; spots: {system|ring: {mineral: hotspots}} of the
-        rings your DSS mapped (the choices for a trip)."""
+        rings your DSS mapped (the choices for a trip); core_only: the minerals only cores give."""
         groups, minerals, spots = {}, set(), {}
         for t in self.mining_trips() if trips is None else trips:
             ring = short_name(t["system_name"], t["ring"])
@@ -12976,7 +12999,9 @@ class State:
         for g in groups.values():
             g["mineral"] = g["hotspot"] or g["guess"] or outrider.mining.most(g["refined"])
             g["trips"] = [dict({k: t[k] for k in ("start", "end", "ship", "seconds", "tons", "prospectors", "marked")}, type=t["ship_type"],
-                               open=t["open"] == 1, rocks=outrider.mining.series(t["counted"], g["mineral"])) for t in g["trips"]]
+                               open=t["open"] == 1, rocks=outrider.mining.series(t["counted"], g["mineral"]),
+                               cores=outrider.mining.cores_shown(t["cores"])) for t in g["trips"]]
+            minerals.update(c[0] for t in g["trips"] for c in t["cores"] if c[0])
         minerals |= {k for x in spots.values() for k in x} | {g["mineral"] for g in groups.values() if g["mineral"]}
         per_ton = {r[0]: round(r[1] / r[2]) for r in self.db.execute(
             "SELECT commodity, sum(mined_total), sum(mined_tons) FROM mining_sales WHERE own_carrier = 0 AND mined_tons > 0 "
@@ -12984,7 +13009,7 @@ class State:
         out = [dict(g, ships=sorted(g["ships"].values(), key=lambda x: -(x["tons"] / x["seconds"] if x["seconds"] else 0)))
                for g in groups.values()]
         out.sort(key=lambda g: g["last"], reverse=True)
-        return {"hotspots": out, "per_ton": per_ton, "spots": spots,
+        return {"hotspots": out, "per_ton": per_ton, "spots": spots, "core_only": sorted(outrider.mining.CORE_ONLY),
                 "names": {k: self.journals.mineral_name(k) for k in minerals | set(per_ton)}}
 
     def mining_post(self, body):

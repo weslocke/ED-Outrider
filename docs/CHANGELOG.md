@@ -2,6 +2,18 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · Core mining is tracked: each core, and hotspots rated by their cores
+- **Each core is kept** (the author; everything so far was for laser mining): its mineral, whether you cracked it, what it
+  gave. A rock prospected twice is one core.
+- **Hotspots:** a Cores column and sort, "7.1/h · 9 × 16 t" (cracked an hour, how many, tons each), in the trips too; also
+  in Here, the body card, Search and the record said at the drop. A mineral only cores give has no found, average or per
+  rock: they always read 0.
+- **Now's mining line** (and the overlay's): "cores 3 found · 2 cracked · 31 t · last Alexandrite 18 t".
+- **Sessions:** "5 cores (3 cracked, 45 t, 15 each)". **The recap:** "9 cores, 16 tons a core".
+- PARSER_VERSION 81: needs a restart; the journals are read again.
+- A test that failed now and then: a new database could get a closed one's codex (`_CODEX_EN`, kept by `id(db)`).
+- **Tests:** test_mining, test_review15, page_unit.
+
 ## 2026-12-25 · Now's mining line stays with the system map up on a tablet
 - **The bug** (the author): no mining line on the tablet's Now. With Text | 🪐 Map on Map (a narrow window too) only the
   headline stayed above the map; the Mining row does now too, while you mine in a ring (`nowMiningRow`).

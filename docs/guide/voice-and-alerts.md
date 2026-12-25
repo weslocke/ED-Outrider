@@ -218,7 +218,7 @@ table (grouped Ring mining and Rhino mining), not under Alerts.
   minerals. Nothing at a hotspot new to you.
 - **A mining recap** (under **Rings to mine** in Settings → Mining): when you jump away or dock after mining in a
   system, the ring you mined since arriving, 20 tons at least: "4 B Ring: 86 tons in an hour and ten, 74 an hour,
-  3 motherlodes."
+  3 motherlodes." With cores cracked it says what they gave: "144 tons in 2 hours, 72 an hour, 9 cores, 16 tons a core."
   - Never at each ring exit, so hopping between hotspots says nothing. None after a death, or in a ship with no mining
     kit.
   - Its card adds the best untouched rock prospected, in the mineral you refined most ("best rock: Platinum 38 %";

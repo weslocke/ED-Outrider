@@ -246,6 +246,10 @@ the code; the constants named are in `ed_outrider.py` unless another file is giv
   `Name_Localised` is the words, "Alexandrite Hotspot", which `State.destination` shows instead of the symbol), so a
   hotspot is a ring and a mineral (five of one mineral in a ring cannot be told apart). Status.json in a ring has no
   Latitude / Longitude / Altitude. The SRV's `MiningRefined` stays out of a ring's stint.
+- **Cores**: `AsteroidCracked` has only the ring's `Body`: no mineral, no id; nothing is written for the scanner, the
+  fissures or the charges. The minerals only cores give (`outrider.mining.CORE_ONLY`) are never in a
+  `ProspectedAsteroid`'s `Materials`, only its `MotherlodeMaterial`. In the author's journals (2023-05 to 2025-11): 47
+  found, 41 cracked, 12 to 19 t each (15.6 on average), all refined within about 7 minutes of the crack, a ton at a time.
 - The game logs nothing when a Rhino mining rig is placed, fills, is picked up (empty or full), is placed again or is
   targeted (preparing one only opens a panel: `GuiFocus` 2). Checked live on 2026-11-15, game 4.4.2.1 (Status.json
   only shows the cargo scoop opening during a pickup), and again on 2026-12-12, game 4.5.0.0 (build r337337: two rigs,

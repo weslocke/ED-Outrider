@@ -735,6 +735,7 @@ to the next.
     places, named in its hover.
   - **Prospected** says how many rocks had the hotspot's own mineral and how much of it on average: "102 · Platinum 52/99
     (53 %) · avg 29 % · hits 25 %" (the hit rate, below). A session at several hotspots has a row for each under it.
+    Core mining adds "5 cores (3 cracked, 45 t, 15 each)".
   - What the SRV's refinery collected on a planet is shown apart, and is not in the tons an hour.
   - **Sold** is what the ore you mined sold for in that login, wherever and whenever you mined it (a login where you
     only sold shows 0 t refined).
@@ -748,16 +749,24 @@ it counts as a stint.
   - **Per rock:** its share over every rock, with it or without: the figure to compare hotspots by, and the first sort.
     One that finds platinum in half its rocks at 40 % beats one that finds it in nearly all of them at 20 %.
   - Under 30 rocks the figures are dimmed: too few to go by.
+- **Rated by its cores** when you core-mine: **Cores** (there once you have found one) says "7.1/h · 9 × 16 t": cores
+  cracked an hour, how many, and the tons each gave. Its hover adds the prospector limpets for each core found and the
+  cores by mineral.
+  - Void Opals, Alexandrite, Rhodplumsite and the others only cores give never show in a prospected rock's percentages,
+    so their hotspots have no found, average or per rock, and no hit rate once you cracked a core there.
+  - The hour counts the trips you cracked a core in, and at a hotspot of such a mineral the trips that brought nothing
+    too. A trip that only lasered is left out. Under 5 cores the figures are dimmed.
+  - The game never says which core a ton came from: it is counted to the last one you cracked.
 - **Also per hotspot:** stints, the **hit rate**, your best ship's tons an hour there, **≈ cr/h**, tons refined for each
   prospector limpet, tons refined and the last visit.
   - The **hit rate** is the rocks not mined before that met the call-out's minerals and thresholds in Settings →
     Mining (a mineral's own where it has one), so it fills in once you tick some.
   - **≈ cr/h** is at what your mined ore actually sold for (* when some of its minerals never sold).
-- **Sort** by per rock, t/h, hit rate or last visit; 🎯 targets the system.
+- **Sort** by per rock, cores/h, t/h, hit rate or last visit; 🎯 targets the system.
 - **▸ opens a hotspot:**
   - **a note** of yours ("closest to the planet"), shown on hover wherever the hotspot is listed;
   - **the graph:** every rock in the order you prospected it, trip after trip, with the average of the last 10;
-  - **a line per trip:** its rocks, tons, tons an hour and per limpet, and the hotspot it was at, yours to choose.
+  - **a line per trip:** its rocks, cores, tons, tons an hour and per limpet, and the hotspot it was at, yours to choose.
 - **Which hotspot:** the one you dropped on. Outrider reads it live; the game's journal never says which, so older
   mining is filed by the mineral you refined most, as a guess ("Platinum?"), until you choose its hotspot on the trip's
   line. A guess is never in the figures Here and Search show. A drop on the ring itself is "no hotspot".
