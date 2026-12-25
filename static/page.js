@@ -5317,12 +5317,15 @@ function unsoldThresholds(u) {
   const [dw, du] = (u && u.thresholds) || [50000000, 250000000];
   return [unsoldCfg.warn ?? dw, unsoldCfg.urgent ?? du];
 }
+// What a fleet carrier's Universal Cartographics, your own too, pays of a station's price (the server's CARRIER_UC_SHARE);
+// Vista Genomics pays in full everywhere
+const CARRIER_UC = 0.75;
+const cartoAtCarrier = n => `<span class="unk ucAt" title="at a fleet carrier, your own too: Universal Cartographics pays 75 % there (Vista Genomics pays exobiology in full)">(${credits(n * CARRIER_UC)} 🚢)</span>`;
 // What the station you are docked at buys of your unsold data (cartographics at Universal Cartographics,
 // exobiology at Vista Genomics), and its level: a UC-only carrier is no place to sell 300M of bio.
 function sellableHere(dk, u) {
   if (!dk || !(dk.has_uc || dk.has_vista) || !u || u.error || u.total == null) return null;
-  // a fleet carrier's Universal Cartographics, your own too, pays 75 % (the server's CARRIER_UC_SHARE)
-  const value = (dk.has_uc ? ((u.carto || {}).estimated_payout || 0) * (dk.type === "FleetCarrier" ? 0.75 : 1) : 0) + (dk.has_vista ? (u.bio || {}).estimated_value || 0 : 0);
+  const value = (dk.has_uc ? ((u.carto || {}).estimated_payout || 0) * (dk.type === "FleetCarrier" ? CARRIER_UC : 1) : 0) + (dk.has_vista ? (u.bio || {}).estimated_value || 0 : 0);
   return {value, level: unsoldLevel({...u, total: value})};
 }
 const leftToSell = u => [(u.carto || {}).estimated_payout && `${credits(u.carto.estimated_payout)} cr cartographics (Universal Cartographics)`,
@@ -5367,11 +5370,14 @@ function renderUnsold() {
   if (!u) { el.innerHTML = `<div class="val"><span class="unk">estimating…</span></div>` + vl; fl.innerHTML = ""; return; }
   if (u.error) { el.innerHTML = `<div class="val"><span class="unk">unavailable</span></div>` + vl; fl.innerHTML = esc(u.error).slice(0, 80); return; }
   const f = u.firsts;
-  const rebuy = riskRebuy(), ss = data.since_sale;
+  const rebuy = riskRebuy(), ss = data.since_sale, carto = u.carto.estimated_payout ?? u.carto.estimated_value;
   el.innerHTML = `<div class="val">${credits(u.total)} cr${rebuy ? ` <span class="unk" title="what the data on board is worth, in rebuys of your ship (${credits(rebuy)} cr)">= ${(u.total / rebuy).toFixed(u.total / rebuy < 10 ? 1 : 0)}× rebuy</span>` : ""}</div>` +
-    `<div class="ln">🗺 <b>${credits(u.carto.estimated_payout ?? u.carto.estimated_value)}</b> · 🧬 <b>${credits(u.bio.estimated_value)}</b></div>` +
+    `<div class="ln">🗺 <b>${credits(carto)}</b>${carto > 0 ? ` ${cartoAtCarrier(carto)}` : ""} · 🧬 <b>${credits(u.bio.estimated_value)}</b></div>` +
     (ss ? `<div class="ln" title="since your last sale to Universal Cartographics (${esc(ss.ts.slice(0, 10))})"><b>${ss.days}</b> d · <b>${Math.round(ss.ly).toLocaleString()}</b> ly since you last sold</div>` : "") +
     sellersLine() + vl;
+  // no room beside the exobiology (a narrow window, large text): the carrier's figure goes to the line's hover
+  const at = el.querySelector(".ucAt"), ln = at && at.parentElement;
+  if (at && ln.scrollWidth > ln.clientWidth) { ln.title = `${at.textContent}: ${at.title}`; at.hidden = true; }
   fl.innerHTML = (!f || !(f.systems || f.planets || f.mapped) ? "no unsold firsts" :
     `🏁 <b>${f.systems}</b> system${f.systems === 1 ? "" : "s"} · <b>${f.planets}</b> planet${f.planets === 1 ? "" : "s"} · <b>${f.mapped}</b> mapped unsold`) +
     firstsSeenLine(data.firsts_watch);
@@ -15841,10 +15847,21 @@ function cmdrCarrierHtml(c) {
 function cmRankHow(r) {
   const how = r.basis === "measured"
     ? "your own rate in this rank: what you sold between two of your logins, per % the game's percentage moved"
+    : r.basis === "previous" ? "your own rate in the rank before this one, until two of your logins in this rank are 5% apart"
     : r.basis === "guess" ? "about 320M per step past Elite (the fan wiki's figures; Frontier has published none)"
     : "the rank's step by the community's post-Update-14 table (the Frontier forum, 2 Jan 2023)";
   return `an estimate: about this much more ${r.earned_by || ""}: ${how}, times the share your game says is still to go, ` +
     `less what you sold since you logged in${r.uncertain ? ". This step's figure is itself an estimate" : ""}`;
+}
+
+// ...and what the cartographics aboard would do for Explorer: rank counts what you are paid, so a carrier's 25 % is lost
+// to it too. Nothing without a figure to go, or with nothing aboard. Pure but for the payload's unsold
+function cmRankAboard(r) {
+  const u = data && data.unsold, c = u && !u.error && u.carto, n = c ? c.estimated_payout ?? c.estimated_value : 0;
+  if (r.key !== "Explore" || r.to_next == null || !(n > 0)) return "";
+  const of = v => v >= r.to_next ? "enough for the next rank" : `about ${Math.round(v / r.to_next * 100)}% of what is still to go`;
+  return ` · <span title="${esc(`your unsold cartographics (an estimate). Rank counts what you are paid:\nat a station ${credits(n)} cr, ${of(n)}\nat a fleet carrier, your own too, ${credits(n * CARRIER_UC)} cr (75 %), ${of(n * CARRIER_UC)}`)}">` +
+    `aboard <b>${credits(n)}</b> <span class="unk">(${credits(n * CARRIER_UC)} 🚢)</span></span>`;
 }
 
 // CMDR: who you are in the game: ranks with the way to the next, credits and assets, the fleet, the career. Pure but
@@ -15856,7 +15873,7 @@ function cmdrProfileHtml(d) {
   const rank = r => `<tr><td class="unk">${esc(r.title)}</td><td><b>${esc(r.name)}</b></td>` +
     `<td class="cmbarcell">${r.progress == null ? "" : `<span class="cmbar" title="${Math.round(r.progress)}% of the way to ${esc(r.next || "")}"><span style="width:${Math.round(r.progress)}%"></span></span> <span class="unk">${Math.round(r.progress)}%</span>`}</td>` +
     `<td>${r.next ? `<span class="unk">next:</span> ${esc(r.next)}` : `<span class="ok">the top</span>`}` +
-    `${r.to_next != null ? ` <span title="${esc(cmRankHow(r))}">in about <b>${esc(credits(r.to_next))} cr</b>${r.uncertain ? ` <span class="unk">(uncertain)</span>` : ""}</span>` : ""}</td></tr>`;
+    `${r.to_next != null ? ` <span title="${esc(cmRankHow(r))}">in about <b>${esc(credits(r.to_next))} cr</b>${r.uncertain ? ` <span class="unk">(uncertain)</span>` : ""}</span>` : ""}${cmRankAboard(r)}</td></tr>`;
   const rep = Object.entries(p.reputation || {}).map(([k, v]) => `${esc(k)} <b class="${v >= 35 ? "ok" : v <= -35 ? "short" : ""}">${Math.round(v)}%</b>`).join(" · ");
   const ship = x => { const label = shipLabel(x.name, x.type), type = x.type_name || shipLabel(null, x.type);
     return `<tr><td><b>${esc(label)}</b>${type !== label ? ` <span class="unk">${esc(type)}</span>` : ""}${cmHot(x)}${cmBuild(x)}</td>` +

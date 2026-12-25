@@ -2,6 +2,15 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-25 · Credits to the next Explorer rank right after a promotion; what a carrier pays for the data aboard
+- **The bug** (the author): 140.2M to Elite IV before a sale, 167.3M after 104.2M of it. The rate was measured from the
+  promotion, whose own sale page also pays for part of the new rank. Never now: `rank_span` takes logins' readings only.
+- **Until the rank has its own two readings:** your rate in the rank before (`rank_track`'s `prev`, both past Elite,
+  uncertain), then the wiki's 320M. PARSER_VERSION 80: needs a restart; the journals are read again.
+- **The Unsold tile:** "🗺 160.0M (120.0M 🚢) · 🧬 100.0M": cartographics at a fleet carrier (75 %); exobiology is paid in full.
+- **CMDR's Exploration row:** "aboard 160.0M (120.0M 🚢)"; the hover says how much of the way to the next rank each is.
+- **Tests:** test_commander (`test_promotion_page_is_no_measure`), page_unit.
+
 ## 2026-12-25 · A mining session's line says its hit rate
 - **Sessions' Prospected** (the author): "Platinum 52/99 (53 %) · avg 29 % · hits 25 %", per hotspot; nothing with no
   call-out mineral ticked. A session's hotspots carry `prospects` (every mineral). Needs a restart.

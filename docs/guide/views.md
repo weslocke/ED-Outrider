@@ -158,7 +158,10 @@ works for any drive, engineered or not, from your own Loadout and jumps.
 
 The **Unsold tile**'s values are estimates (see [What the values mean](#what-the-values-mean)). It also has a line while you hold bounty vouchers or combat bonds.
 
-- **The line:** "⚖ vouchers 2.4M (bounties 1.8M · bonds 600k)", from your journals since your last death or
+- **Cartographics at a carrier:** "🗺 160.0M (120.0M 🚢) · 🧬 100.0M" is a station's price, then what a fleet carrier pays,
+  your own too: 75 %. Exobiology has no such figure, as Vista Genomics pays it in full everywhere.
+  A tile too narrow for it has the carrier's figure in the line's hover.
+- **Vouchers:** "⚖ vouchers 2.4M (bounties 1.8M · bonds 600k)", from your journals since your last death or
   redemption (a death loses them). Its hover, and the tile's details, list them by faction.
 - **Docked:** at a station whose controlling faction you hold vouchers from, it says so ("Hub Independents controls
   this station: its 1.8M here"). Else, where there is one, it says "Interstellar Factors here (25 % cut)", for vouchers
@@ -635,11 +638,16 @@ Who you are in the game, as of your last login (the game writes ranks and statis
   still have to sell for the next rank, less what you sold since you logged in (the game gives the percentage only at
   login). The hover says where the figure comes from:
   - **Your own rate:** what you sold between two of your logins in this rank, per % the bar moved. It needs two
-    logins at least 5 % apart since your last promotion, so right after one it has to wait a few sessions.
+    logins at least 5 % apart since your last promotion. Until then, past Elite, exploration goes by your own rate in
+    the rank before, marked uncertain.
   - **Exobiology's table:** the community's figures for each rank's step (Elite IV and V are themselves estimates, so
     there your own rate comes first, and the table is marked uncertain).
-  - **Exploration past Elite, until your own rate is measured:** about 320M per rank, the figure fan sites give.
+  - **Exploration past Elite, with no rate of your own yet:** about 320M per rank, the figure fan sites give.
     Frontier has published none, so it is marked uncertain. Below Elite, exploration shows its percentage only.
+
+  Exploration also says what the cartographics aboard are worth: "aboard 160.0M (120.0M 🚢)", at a station and at a
+  fleet carrier. Rank counts what you are paid, so a carrier's 25 % is lost to it too. The hover says how much of the
+  way each would take you. Exobiology is paid in full everywhere.
 
   Every rank but these two shows its percentage only.
 - **Reputation, Powerplay and squadron.** Powerplay shows the merits you earned this cycle, which ends Thursday 07:00

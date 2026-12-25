@@ -10923,12 +10923,13 @@ const releasePayloads = async () => {
     holdPayloads();
     const w = dom.window, d = w.document, before = errors.length, got = {}, asked = [];
     w.__cmAsked = asked;
-    w.eval(`window.__cmKeep = {api: apiJson, cm: data.commander, car: data.carrier, ver: data.commander_version, mat: data.materials, view};
+    w.eval(`window.__cmKeep = {api: apiJson, cm: data.commander, car: data.carrier, ver: data.commander_version, mat: data.materials, uns: data.unsold, view};
       const soon = new Date(Date.now() + 1200e3 + 10e3).toISOString().slice(0, 19) + "Z";
       data.commander = {name: "Tester", credits: 1300000000, credits_login: 1234567890, earned: 65432110, login_ts: "2026-10-12T08:00:00Z", loan: 0, ranks: {}};
       data.carrier = {name: "SAMPLE CARRIER", callsign: "X1X-X1X", fuel: 800, decommission: null,
                       finance: {balance: 250000000, reserve: 0, available: 250000000, weeks: 12.5, warn: false, ts: "2026-10-12T08:00:07Z"}};
-      data.commander_version = 7; data.materials = Object.assign({}, data.materials, {version: 3});
+      data.unsold = Object.assign({}, data.unsold, {error: null, carto: Object.assign({}, (data.unsold || {}).carto, {estimated_payout: 160e6})});
+       data.commander_version = 7; data.materials = Object.assign({}, data.materials, {version: 3});
       apiJson = async (u, o) => {
         const s = String(u);
         if (!s.startsWith("api/commander/")) return __cmKeep.api(u, o);
@@ -11102,7 +11103,7 @@ const releasePayloads = async () => {
       await tab("profile"); await settle(3000);
       got.real = [text(body().querySelector(".hwyttl")).replace(/ as of .*/, ""), !!body().querySelector(".cmranks"), text(d.getElementById("cmdrStatus"))];
     } finally {
-      w.eval(`apiJson = __cmKeep.api; Object.assign(data, {commander: __cmKeep.cm, carrier: __cmKeep.car, commander_version: __cmKeep.ver, materials: __cmKeep.mat});
+      w.eval(`apiJson = __cmKeep.api; Object.assign(data, {commander: __cmKeep.cm, carrier: __cmKeep.car, commander_version: __cmKeep.ver, materials: __cmKeep.mat, unsold: __cmKeep.uns});
         CM.data = {}; CM.key = {}; CM.q = ""; CM.craft = false; CM.tab = "profile"; store.set("cmdrTab", "profile");
         document.getElementById("cmFilter").value = ""; document.getElementById("cmCraft").checked = false;`);
       d.querySelector('[data-view="overview"]').click();
@@ -11112,7 +11113,7 @@ const releasePayloads = async () => {
       shown: [false, ["CMDR*", "Inventory", "[engineer]Engineeringtrue", "[mission]Missionstrue", "Sessions", "Earnings"], true, true],
       profile: ["CMDR Tester · Sample Wing · pledged to Aisling Duval, rank NaN, 4,500 merits as of 2026-10-12 08:00",
                 ["Exobiology | Geneticist | 64% | next: Elite in about 1.59B cr", "Combat | Expert | 0% | next: Master",
-                 "Exploration | Elite III | 10% | next: Elite IV in about 4.00B cr (uncertain)", "Federal Navy | Admiral |  | the top",
+                 "Exploration | Elite III | 10% | next: Elite IV in about 4.00B cr (uncertain) · aboard 160.0M (120.0M 🚢)", "Federal Navy | Admiral |  | the top",
                  "Sample Ship Krait Phantom ⚖\uFE0E EDSY ↗ Coriolis ↗ | you fly it | 100.0M cr", "Anaconda no build | Colonia | 150.0M cr"],
                 ["Credits≈ 1.30B cr", "Net worth9.00B cr", "Fleet250.0M cr · 2 ships", "Stored modules5.1M cr", "Carrier balance250.0M cr",
                  "Time played2,000 h", "Distance jumped987,654 ly", "Spent on ships500.0M cr", "Systems visited12,345"],

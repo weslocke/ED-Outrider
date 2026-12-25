@@ -333,6 +333,7 @@ t("CMDR ranks: the hover says where the credits to the next rank come from", () 
   const how = b => ev(`cmRankHow(${JSON.stringify({earned_by: "exploration data sold", basis: b, uncertain: b === "guess"})})`);
   assert.match(how("measured"), /your own rate in this rank: what you sold between two of your logins/);
   assert.match(how("guess"), /about 320M per step past Elite .*itself an estimate$/);
+  assert.match(how("previous"), /your own rate in the rank before this one/);
   assert.match(how("table"), /post-Update-14 table/);
   assert.match(how("measured"), /less what you sold since you logged in/);
   const row = {key: "Explore", title: "Exploration", rank: 10, name: "Elite II", progress: 85, next: "Elite III", to_next: 36900000,
@@ -342,6 +343,23 @@ t("CMDR ranks: the hover says where the credits to the next rank come from", () 
   const span = [...box.querySelectorAll("span[title]")].find(x => x.textContent.startsWith("in about"));
   assert.strictEqual(span.textContent, "in about 36.9M cr");
   assert.match(span.title, /your own rate in this rank/);
+});
+t("Unsold cartographics at a carrier: 75 % on the tile and in Explorer's rank row, exobiology in full", () => {
+  ev(`window.__d = data; data = Object.assign({}, data || {}, {unsold: {total: 260e6, carto: {estimated_payout: 160e6}, bio: {estimated_value: 100e6}}}); renderUnsold()`);
+  assert.match(ev(`document.getElementById("unsold").textContent`), /🗺 160\.0M \(120\.0M 🚢\) · 🧬 100\.0M/);
+  // a tile too narrow for it: in the line's hover, the exobiology still in sight
+  ev(`Object.defineProperty(HTMLElement.prototype, "scrollWidth", {configurable: true, get: () => 201}); Object.defineProperty(HTMLElement.prototype, "clientWidth", {configurable: true, get: () => 168}); renderUnsold(); delete HTMLElement.prototype.scrollWidth; delete HTMLElement.prototype.clientWidth`);
+  eq(`[document.querySelector("#unsold .ucAt").hidden, document.querySelector("#unsold .ucAt").parentElement.title.slice(0, 32)]`, [true, "(120.0M 🚢): at a fleet carrier,"]);
+  const row = o => { const b = w.document.createElement("div"); b.innerHTML = ev(`cmRankAboard(${JSON.stringify({key: "Explore", to_next: 150e6, ...o})})`); return b; };
+  assert.strictEqual(row({}).textContent, " · aboard 160.0M (120.0M 🚢)");
+  assert.match(row({}).querySelector("[title]").title, /at a station 160\.0M cr, enough for the next rank\nat a fleet carrier.* 120\.0M cr \(75 %\), about 80% of what is still to go/);
+  assert.strictEqual(row({key: "Exobiologist"}).textContent + row({to_next: null}).textContent, "");
+  ev(`data.unsold = {total: 1e6, carto: {estimated_payout: 0}, bio: {estimated_value: 1e6}}; renderUnsold()`);   // none aboard: no carrier figure
+  assert.doesNotMatch(ev(`document.getElementById("unsold").textContent`), /🚢/);
+  assert.strictEqual(row({}).textContent, "");
+  ev(`data.unsold = null`);
+  assert.strictEqual(row({}).textContent, "");
+  ev(`data = __d`);
 });
 t("CMDR pane: drawn again only when its markup changed (batch 5)", () => {
   ev(`CM.tab = "earnings"; CM.data.earnings = {}; window.__cmh = CM_HTML.earnings; CM_HTML.earnings = () => '<svg><rect x="1"/></svg><details open></details>'`);

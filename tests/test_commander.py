@@ -922,11 +922,36 @@ class Profile(unittest.TestCase):
         x = r["Exobiologist"]
         self.assertEqual((x["to_next"], x["basis"], x["uncertain"]), (3_500_000_000, "measured", False))
 
-        # a promotion: the sale at its second is the old rank's; no second reading yet, so the wiki's step for now
+        # a promotion: the sale at its second is the old rank's; no second reading yet, so your own rate in the
+        # rank before (3.14M per %), marked uncertain
         _, state = setup(self, events + [ev(D("03", "10:00:00"), "Promotion", Explore=11), carto(D("03", "10:00:00"), 50_000_000),
                                          carto(D("03", "11:00:00"), 10_000_000)])
         e = {x["key"]: x for x in state.commander_profile()["profile"]["ranks"]}["Explore"]
-        self.assertEqual((e["name"], e["progress"], e["to_next"], e["basis"], e["uncertain"]), ("Elite III", 0, 310_000_000, "guess", True))
+        self.assertEqual((e["name"], e["progress"], e["to_next"], e["basis"], e["uncertain"]), ("Elite III", 0, 304_000_000, "previous", True))
+
+    def test_promotion_page_is_no_measure(self):
+        """The author, 2026-12-18: a 62.4M page over the line to Elite III, 22.8M after it, 14% at the next login. Measured
+        from the promotion that was 1.63M per % and 140.2M to go, where about 271M was; 104.2M later the login's own two
+        readings said 167.3M."""
+        track = None
+        for name, rank, ts in (("Rank", 10, "a"), ("Progress", 24, "a"), ("Rank", 10, "b"), ("Progress", 88, "b"), ("Promotion", 11, "c"),
+                               ("Rank", 11, "d"), ("Progress", 14, "d")):
+            track = C.rank_track(track, name, {"Explore": rank}, ts)
+        self.assertEqual(track["Explore"], {"rank": 11, "promoted": "c", "readings": [["c", 0], ["d", 14]],
+                                            "prev": {"rank": 10, "readings": [["a", 24], ["b", 88]]}})
+        sales = [("a1", 202_240_000), ("c", 62_374_938), ("c1", 22_824_004)]
+        row = lambda t, pct, s: C.rank_rows({"Explore": 11}, {"Explore": pct}, t, {"Explore": s})[0]
+        r = row(track, 14, sales)
+        self.assertEqual((r["to_next"], r["basis"], r["uncertain"]), (271_760_000, "previous", True))   # 3.16M per %, 86 to go
+        none = {"Explore": {k: v for k, v in track["Explore"].items() if k != "prev"}}
+        self.assertEqual((row(none, 14, sales)["to_next"], row(none, 14, sales)["basis"]), (275_200_000, "guess"))
+        # a rank below Elite is another price: not used
+        low = {"Explore": dict(track["Explore"], prev={"rank": 7, "readings": [["a", 24], ["b", 88]]})}
+        self.assertEqual(row(low, 14, sales)["basis"], "guess")
+        sales.append(("d1", 104_195_717))
+        self.assertEqual(row(track, 14, sales)["to_next"], 271_760_000 - 104_195_717)   # sold since the login: taken off
+        r = row(C.rank_track(track, "Progress", {"Explore": 47}, "e"), 47, sales)
+        self.assertEqual((r["to_next"], r["basis"], r["uncertain"]), (round(104_195_717 / 33 * 53), "measured", False))
 
     def test_rank_track(self):
         """The readings since the last promotion; a Rank that differs (a promotion the journals missed) starts over."""
@@ -935,25 +960,29 @@ class Profile(unittest.TestCase):
         t = C.rank_track(t, "Progress", {"Explore": 40, "Exobiologist": 9}, "b")   # no Exobiologist rank yet: not tracked
         t = C.rank_track(C.rank_track(t, "Rank", {"Explore": 10}, "c"), "Progress", {"Explore": 50}, "c")
         self.assertEqual(t, {"Explore": {"rank": 10, "promoted": None, "readings": [["b", 40], ["c", 50]]}})
-        self.assertEqual(C.rank_track(t, "Rank", {"Explore": 11}, "d")["Explore"], {"rank": 11, "promoted": None, "readings": []})
+        prev = {"rank": 10, "readings": [["b", 40], ["c", 50]]}   # what the rank before was measured over
+        self.assertEqual(C.rank_track(t, "Rank", {"Explore": 11}, "d")["Explore"], {"rank": 11, "promoted": None, "readings": [], "prev": prev})
         t = C.rank_track(t, "Promotion", {"Explore": 11}, "d")
-        self.assertEqual(t["Explore"], {"rank": 11, "promoted": "d", "readings": [["d", 0]]})
+        self.assertEqual(t["Explore"], {"rank": 11, "promoted": "d", "readings": [["d", 0]], "prev": prev})
+        # a rank with no measure of its own keeps the one before's
+        self.assertEqual(C.rank_track(t, "Promotion", {"Explore": 12}, "e")["Explore"]["prev"], prev)
         self.assertEqual(C.rank_track(t, "Rank", {"Explore": 11}, "e"), t)   # the next login's Rank: the same rank
         for i in range(C.RANK_READINGS + 5):
             t = C.rank_track(t, "Progress", {"Explore": 1}, f"p{i:04d}")
         r = t["Explore"]["readings"]
         self.assertEqual((len(r), r[0], r[-1]), (C.RANK_READINGS, ["d", 0], [f"p{C.RANK_READINGS + 4:04d}", 1]))   # the first kept
-        self.assertEqual(C.rank_since(t), {"Explore": "d"})
+        self.assertEqual(C.rank_since(t), {"Explore": "b"})   # the rank before's sales too
+        self.assertEqual(C.rank_since({"Explore": {"rank": 11, "readings": [["d", 0]]}}), {"Explore": "d"})
 
     def test_rank_rate(self):
-        """The earliest login reading RANK_MEASURE_MIN % back or more; the promotion's only when no login's is."""
+        """The earliest login reading RANK_MEASURE_MIN % back or more, never the promotion's."""
         sales = [("b1", 10e6), ("c1", 20e6), ("d1", 30e6)]
         t = {"rank": 10, "promoted": "a", "readings": [["a", 0], ["b", 2], ["c", 8], ["d", 12]]}
         self.assertEqual(C.rank_rate(t, sales), 30e6 / 10)   # from b (2%) to d (12%): b1 and c1 (d1 is after the newest)
-        self.assertEqual(C.rank_rate(dict(t, readings=[["a", 0], ["b", 2], ["d", 6]]), sales), 30e6 / 6)   # only the promotion is 5 back
+        self.assertIsNone(C.rank_rate(dict(t, readings=[["a", 0], ["b", 2], ["d", 6]]), sales))   # only the promotion is 5 back
         self.assertIsNone(C.rank_rate(dict(t, readings=[["a", 0], ["d", 4]]), sales))   # too close to measure
         self.assertIsNone(C.rank_rate(dict(t, readings=[["d", 4]]), sales))
-        self.assertIsNone(C.rank_rate(dict(t, readings=[["a", 0], ["d", 9]]), []))   # nothing sold: no rate
+        self.assertIsNone(C.rank_rate(dict(t, readings=[["b", 0], ["d", 9]]), []))   # nothing sold: no rate
         # the table's confirmed step beats a measure; past the figure: nothing said
         g = C.rank_rows({"Exobiologist": 7}, {"Exobiologist": 64}, {"Exobiologist": {"rank": 7, "promoted": None,
                                                                                      "readings": [["a", 50], ["d", 64]]}},

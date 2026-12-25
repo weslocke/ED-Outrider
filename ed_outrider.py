@@ -2054,7 +2054,9 @@ def line_wanted(line, name=...):
 #     still open no longer hides the older ones read after it (review 2026-12-23)
 # 79: each prospected rock keeps when it was prospected and two decimals of its shares (mining_stints' prospects), for the
 #     hotspot record: a rock prospected twice counts once, a trip through a relog is split between its logins
-PARSER_VERSION = 79
+# 80: a promotion keeps the two readings the rank before was measured over (rank_track's prev), for the CMDR tab's credits
+#     to the next Explorer rank until this rank has its own
+PARSER_VERSION = 80
 # 54: ore you mined keeps counting as mined through your carrier (meta mined_carrier: moved there and back, then sold;
 #     the author, 2026-10-14: about half of his mining income went through it)
 # 53: a Vista Genomics sale keeps what each species paid and its name (bio_sales.bio_data: the Earnings' species, exact);
@@ -2080,6 +2082,7 @@ PARSER_VERSION = 79
 # Why each version reads the journals again, in the player's words: said at the start that re-reads (reread_message).
 # Every bump adds its line here too (a test checks PARSER_VERSION has one).
 PARSER_CHANGES = {
+    80: "right after a promotion past Elite, CMDR's credits to the next Explorer rank go by your own rate in the rank before",
     79: "each hotspot you mined is rated by its own mineral: how many rocks had it and how much, trip by trip, in CMDR → Sessions",
     78: "a body first scanned before the journals told whether anyone had walked there gets its first footfall bonus once a "
         "later scan says nobody has, and mining runs in an old folder's journals are kept",
