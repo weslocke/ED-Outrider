@@ -2,6 +2,10 @@
 
 Newest first, one entry per commit.
 
+## 2026-12-26 · Version 2026.12.26: Boxing Day Release
+- **Release:** `__version__` 2026.12.26; whats-new.md's section for it (the hotspot record, core mining, EDDB2, Count
+  first footfall, the page, fixes). The first start re-reads the journals once (PARSER_VERSION 77 -> 82), after a backup.
+
 ## 2026-12-25 · Auto-target pastes the name on a keyboard that is not a US one (issue #37)
 - **`autotarget_entry` is "auto" by default:** typed on a US or UK layout (or an unknown one), pasted on any other. A
   German keyboard typed "Synuefae ADßV c5ß0" for "Synuefae AD-V c5-0" (Nugman).

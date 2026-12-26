@@ -11,6 +11,77 @@ Outrider behaves. When a new release is out, a small **⬆ Update** pill appears
 
 ---
 
+## 2026.12.26 · 26 December 2026 · Boxing Day Release
+
+**Every hotspot you mine rated by its own mineral, core mining followed core by core, EDDB2 with its flight plans, bio
+levels that can count the first-footfall ×5, and about 200 fixes from three reviews of the code.**
+
+> [!IMPORTANT]
+> **The first start re-reads your journals once** (for the hotspot record, your cores, and first footfall bonuses on
+> bodies scanned long ago): a few seconds, or a few minutes for years of journals. Outrider **backs up your database
+> first**, and the page shows how far it has got. Your bookmarks, pins, routes and settings are kept. To go back to
+> 2026.12.20 afterwards, restore that backup: see [Install and run](install.md).
+
+### ⛏ Mining
+
+- **Which hotspot is worth going back to:** CMDR → Sessions → Hotspots rates each one by its own mineral: how many rocks
+  had it, its share in those, and **per rock**, its share over all of them, the figure to compare by. Open one for a graph
+  of every rock, a line per trip and a note of your own. See [The views](views.md#sessions-and-hotspots).
+- **Two Platinum hotspots in one ring** have the same name in the game: click **1** or **2** on Now's mining line and
+  each keeps its own record. Write its note there too ("far side").
+- **Core mining:** each core is kept, with its mineral, whether you cracked it and what it gave. Hotspots are rated by
+  cores an hour and tons a core, and Now, the overlay, the recap and Sessions all say how the run is going.
+- **A mining session's line** says found, average and hit rate, hotspot by hotspot.
+- **On the tablet,** Now's mining line stays while the system map is up.
+
+### 🌐 EDDB2
+
+- **EDDB2** ([eddb2.io](https://eddb2.io/)) is a fourth upload, off until you give it your key: your position, ship and
+  route go to your own account there, seen by nobody else.
+- **Its flight plans become your trade route** in Plot Route, followed and talked through like any other, and its copy
+  buttons can reach your game PC's clipboard. See [Uploads](uploads.md).
+
+### 🧬 Biology and what a world is worth
+
+- **Count first footfall** (Zafford, #34) in Settings → Worth stopping for: the bio levels, the FSS call-out and Here's
+  violet highlight judge a body with the ×5 it would pay you. Off until you tick it.
+- **Call-outs say what you would be paid:** a valuable planet with its first-discovery and first-mapped bonuses, a
+  body's biology with the ×5.
+- **Leaving a body** no longer warns of species that together fall short of your bio minimum.
+
+### 🧑‍🚀 Your CMDR and your carrier
+
+- **Data aboard at a carrier:** the Unsold tile says what a fleet carrier would pay beside a station's price, and the
+  Exploration rank says how far the data aboard would take you.
+- **Credits to the next Explorer rank** are right straight after a promotion.
+- **Your carrier's cargo** has a Category column, and sorts by any heading.
+
+### 🖥 The page
+
+- **Where I am** shows the system's security and your standing in a populated system (Kurbo26, #35).
+- **A key for Nearby's icons** under the list, in Boxel mode too.
+- **Cancel plot** under a route's list, so the plot form need not be opened to drop it.
+- **Auto-target pastes the system name on a keyboard that isn't a US or UK one** (Nugman, #37): a German one typed "ß"
+  for "-". This is the new **automatic**, in Settings → Auto-target; if you had chosen "pasted", it stays.
+- **Auto-target says "already the target"** instead of seeming to do nothing.
+- **The sound button is a bell** (🔔 / 🔕): it only ever switched the alert sounds; the voice is 🗣.
+- **The Data tile** lays the uploads out in two columns.
+- **An upload EDMC is already sending** is greyed out, with the reason under it.
+- **The Copperhead** has its name (Kurbo26, #36). Its picture is still to come.
+
+### 🔧 Fixes
+
+- **The overlay in the wrong place on KDE Plasma under Wayland** (#33): the log now says which window it follows, and
+  Outrider tells you when a missing `xwininfo` is why. A scaled second monitor is handled too.
+- **First footfall bonuses** on bodies first scanned before the game recorded them.
+- **Security:** a device allowed into Settings could have had a backup, keys and all, written where the page serves it;
+  a new address for the AI or the MCP bridge now asks for its key again.
+- **EDSM's Fill gaps** sends what it had left out, and the flight log import takes more than one commander.
+- **The voice** reads system codes, callsigns and small gravities properly, and answers "nearest" and "what's left
+  here" by the same rules as the page.
+- **Plot Route** plots from another tab with the ship and cargo you have now, not the form as last filled.
+- **History** no longer reads a sale at a fleet carrier as 25% under its estimate, and "everything" goes back past ten years.
+
 ## 2026.12.20 · 20 December 2026 · Bugfixes for Xmas
 
 **Auto-target works in normal space again after Elite's 4.5 update, the overlay on your OBS stream, degrees on the
